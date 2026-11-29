@@ -43,4 +43,10 @@ describe('parseCLI', () => {
     expect(args).toEqual(['src/index.ts'])
     expect(options.outDir).toBe('lib')
   })
+
+  it('does not set `failOnWarn` unless the flag is passed', () => {
+    expect(parse().failOnWarn).toBeUndefined()
+    expect(parse('--fail-on-warn').failOnWarn).toBe(true)
+    expect(parse('--no-fail-on-warn').failOnWarn).toBe(false)
+  })
 })

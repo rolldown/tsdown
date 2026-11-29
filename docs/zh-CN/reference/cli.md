@@ -282,7 +282,7 @@ tsdown --copy public
 
 ## `--fail-on-warn`
 
-遇到警告时使构建失败。默认启用。
+遇到警告时使构建失败。默认禁用。
 
 另请参阅 [CI 环境](../advanced/ci.md)。
 
