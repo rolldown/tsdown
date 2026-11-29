@@ -73,6 +73,66 @@ describe('css', () => {
     expect(code).not.toContain('require(')
   })
 
+  test('unbundle with cjs and minify keeps valid syntax when ESM namespace marker precedes multiple css imports', async (context) => {
+    const { outputDir } = await testBuild({
+      context,
+      snapshot: false,
+      files: {
+        'index.ts': `export { x } from 'external-pkg'\nimport './a.css'\nimport './b.css'`,
+        'a.css': `.a { color: red }`,
+        'b.css': `.b { color: blue }`,
+      },
+      options: {
+        unbundle: true,
+        format: 'cjs',
+        minify: true,
+        deps: { neverBundle: ['external-pkg'] },
+      },
+    })
+    const code = await readFile(path.join(outputDir, 'index.cjs'), 'utf8')
+    expect(code).not.toContain('./a.css')
+    expect(code).not.toContain('./b.css')
+    const exportsObj: Record<string, unknown> = {}
+    expect(() =>
+      new Function('exports', 'require', code)(exportsObj, () => ({ x: 1 })),
+    ).not.toThrow()
+    expect(exportsObj.x).toBe(1)
+  })
+
+  test.for(['esm', 'cjs'] as const)(
+    'unbundle preserves JS imports sharing suffix or basename with pure css chunks (%s)',
+    async (format, context) => {
+      const { outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts':
+            `import './style.css'\n` +
+            `import './use-style.css.ts'\n` +
+            `import './Button/theme.css'\n` +
+            `import './Modal/theme.css.ts'\n`,
+          'style.css': `.base { color: red }`,
+          'use-style.css.ts': `globalThis.__useStyleLoaded = true`,
+          'Button/theme.css': `.btn { color: blue }`,
+          'Modal/theme.css.ts': `globalThis.__modalLoaded = true`,
+        },
+        options: {
+          unbundle: true,
+          format,
+        },
+      })
+      const ext = format === 'esm' ? 'mjs' : 'cjs'
+      const entryCode = await readFile(
+        path.join(outputDir, `index.${ext}`),
+        'utf8',
+      )
+      expect(entryCode).toContain(`./use-style.css.${ext}`)
+      expect(entryCode).toContain(`./Modal/theme.css.${ext}`)
+      expect(entryCode).not.toContain(`./style.css.${ext}`)
+      expect(entryCode).not.toContain(`./Button/theme.css.${ext}`)
+    },
+  )
+
   test('with dts', async (context) => {
     const { outputFiles } = await testBuild({
       context,

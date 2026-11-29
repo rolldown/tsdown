@@ -55,6 +55,28 @@ export function findPureCssChunks(
   return pureCssChunks
 }
 
+function toRelativeImport(fromChunk: string, targetChunk: string): string {
+  const relativePath = path.posix.relative(
+    path.posix.dirname(fromChunk.replaceAll('\\', '/')),
+    targetChunk.replaceAll('\\', '/'),
+  )
+  return relativePath.startsWith('./') || relativePath.startsWith('../')
+    ? relativePath
+    : `./${relativePath}`
+}
+
+function padEmptyCssComment(length: number, prefix = ''): string {
+  const minLen = prefix.length + 15 // `${prefix}/* empty css */`
+  if (length >= minLen) {
+    return `${prefix}/* empty css ${''.padEnd(length - minLen)}*/`
+  }
+  const shortMinLen = prefix.length + 4 // `${prefix}/**/`
+  if (length >= shortMinLen) {
+    return `${prefix}/*${''.padEnd(length - shortMinLen)}*/`
+  }
+  return prefix.padEnd(length)
+}
+
 /**
  * Remove pure CSS chunks and their imports from other chunks.
  */
@@ -63,33 +85,31 @@ export function removePureCssChunks(
   styles: CssStyles,
   outputFormat: InternalModuleFormat,
 ): void {
-  const pureCssChunkNames = [...findPureCssChunks(bundle, styles)]
+  const pureCssChunks = findPureCssChunks(bundle, styles)
 
-  if (!pureCssChunkNames.length) return
-
-  const replaceEmptyChunk = getEmptyChunkReplacer(
-    pureCssChunkNames,
-    outputFormat,
-  )
+  if (!pureCssChunks.size) return
 
   for (const chunk of Object.values(bundle)) {
     if (chunk.type !== 'chunk') continue
 
-    let chunkImportsPureCssChunk = false
+    const removedImports: string[] = []
     chunk.imports = chunk.imports.filter((importFile) => {
-      if (pureCssChunkNames.includes(importFile)) {
-        chunkImportsPureCssChunk = true
+      if (pureCssChunks.has(importFile)) {
+        removedImports.push(toRelativeImport(chunk.fileName, importFile))
         return false
       }
       return true
     })
 
-    if (chunkImportsPureCssChunk) {
-      chunk.code = replaceEmptyChunk(chunk.code)
+    if (removedImports.length > 0) {
+      chunk.code = getEmptyChunkReplacer(
+        removedImports,
+        outputFormat,
+      )(chunk.code)
     }
   }
 
-  for (const fileName of pureCssChunkNames) {
+  for (const fileName of pureCssChunks) {
     delete bundle[fileName]
     delete bundle[`${fileName}.map`]
   }
@@ -97,37 +117,25 @@ export function removePureCssChunks(
 
 /**
  * Create a replacer function that replaces import statements (ESM) or require
- * calls (CJS) for pure CSS chunks with block comments of the same length,
- * preserving source map offsets.
+ * calls (CJS) for exact relative pure CSS chunk specifiers while preserving
+ * character length and valid JavaScript syntax for source map offsets.
  */
 export function getEmptyChunkReplacer(
-  pureCssChunkNames: string[],
+  pureCssImports: string[],
   outputFormat: InternalModuleFormat,
 ): (code: string) => string {
-  const emptyChunkFiles = pureCssChunkNames
-    .map((file) => escapeRegex(path.basename(file)))
+  const escapedImports = pureCssImports
+    .map((specifier) => escapeRegex(specifier))
     .join('|')
 
-  // For CJS, a minifier may chain require calls with the comma operator. In
-  // that case keep one comma if another require follows, or keep a semicolon
-  // to terminate the chain.
   const emptyChunkRE = new RegExp(
     outputFormat === 'es'
-      ? String.raw`\bimport\s*["'][^"']*(?:${emptyChunkFiles})["'];`
-      : String.raw`(\b|,\s*)require\(\s*["'\`][^"'\`]*(?:${emptyChunkFiles})["'\`]\)(;|,)`,
+      ? String.raw`(?<![.$\w])import\s*["'](?:${escapedImports})["'];?`
+      : String.raw`(?<![.$\w])require\(\s*["'\`](?:${escapedImports})["'\`]\s*\)`,
     'g',
   )
 
+  const prefix = outputFormat === 'es' ? '' : '0'
   return (code: string) =>
-    code.replace(emptyChunkRE, (m, p1: string, p2: string) => {
-      if (outputFormat === 'es') {
-        return `/* empty css ${''.padEnd(m.length - 15)}*/`
-      }
-      if (p2 === ';') {
-        // Ends with `;`: move it to the front and drop the leading `,`
-        return `${p2}/* empty css ${''.padEnd(m.length - 16)}*/`
-      }
-      // Ends with `,`: drop it but keep the leading `,` if any
-      return `${p1}/* empty css ${''.padEnd(m.length - 15 - p1.length)}*/`
-    })
+    code.replace(emptyChunkRE, (m) => padEmptyCssComment(m.length, prefix))
 }
