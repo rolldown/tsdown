@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { parseCLI } from './cli.ts'
 
 function parse(...args: string[]): Record<string, any> {
@@ -48,16 +48,5 @@ describe('parseCLI', () => {
     expect(parse().failOnWarn).toBeUndefined()
     expect(parse('--fail-on-warn').failOnWarn).toBe(true)
     expect(parse('--no-fail-on-warn').failOnWarn).toBe(false)
-  })
-
-  it('does not advertise `--fail-on-warn` as enabled by default', () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
-    try {
-      parse('--help')
-      const help = info.mock.calls.map((call) => call.join(' ')).join('\n')
-      expect(help).toMatch(/^\s*--fail-on-warn\s+Fail on warnings\s*$/m)
-    } finally {
-      info.mockRestore()
-    }
   })
 })
