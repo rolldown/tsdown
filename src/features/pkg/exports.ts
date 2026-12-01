@@ -512,13 +512,6 @@ function generateBin(
   if (bin === false) return
 
   if (bin === true || bin === undefined || typeof bin === 'string') {
-    if (!pkg.name)
-      throw new Error(
-        'Package name is required when using string form for `bin`',
-      )
-
-    const binName = pkg.name[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
-
     if (bin === true || bin === undefined) {
       let detected: string | undefined
       const seen = new Set<string>()
@@ -558,7 +551,13 @@ function generateBin(
         }
         return
       }
-      return { [binName]: detected }
+      if (bin === undefined && !pkg.name) {
+        logger.warn(
+          'An entry chunk with a shebang was found, but `bin` cannot be generated because `package.json` has no `name`. Use `exports.bin: { command: "./src/file.ts" }` to configure it explicitly.',
+        )
+        return
+      }
+      return { [getBinName()]: detected }
     }
 
     if (typeof bin === 'string') {
@@ -566,7 +565,7 @@ function generateBin(
       if (!match) {
         throw new Error(`Could not find output chunk for bin entry "${bin}"`)
       }
-      return { [binName]: devExports ? normalizeSource(bin) : match }
+      return { [getBinName()]: devExports ? normalizeSource(bin) : match }
     }
   }
 
@@ -582,6 +581,15 @@ function generateBin(
     result[cmdName] = devExports ? normalizeSource(sourcePath) : match
   }
   return result
+
+  function getBinName(): string {
+    if (!pkg.name) {
+      throw new Error(
+        'Package name is required to derive the command name for `bin`. Use `exports.bin: { command: "./src/file.ts" }` instead.',
+      )
+    }
+    return pkg.name[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
+  }
 
   function normalizeSource(sourcePath: string): string {
     const resolved = path.resolve(cwd, sourcePath)
