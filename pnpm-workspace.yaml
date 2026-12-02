@@ -78,11 +78,6 @@ catalogs:
     void: ^1.14.0
     vue: ^3.5.47
     vue-tsc: ^3.4.1
-  migrate:
-    '@antfu/ni': ^30.6.0
-    '@ast-grep/napi': ^0.51.3
-    consola: ^3.4.2
-    diff: ^9.0.0
   peer:
     '@arethetypeswrong/core': ^0.18.5
     '@vitejs/devtools': ^0.9.1
