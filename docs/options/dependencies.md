@@ -192,17 +192,6 @@ export default defineConfig({
 })
 ```
 
-## Migration from Deprecated Options
-
-The following top-level options are deprecated. Please migrate to the `deps` namespace:
-
-| Deprecated Option | New Option          |
-| ----------------- | ------------------- |
-| `external`        | `deps.neverBundle`  |
-| `noExternal`      | `deps.alwaysBundle` |
-
-Note that a deprecated option cannot be mixed with its replacement: setting both `external` and `deps.neverBundle` (or both `noExternal` and `deps.alwaysBundle`) throws an error.
-
 ## Summary
 
 - **Default Behavior**:

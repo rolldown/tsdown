@@ -41,7 +41,6 @@ import type {
 import type { Hookable } from 'hookable'
 import type {
   ChecksOptions,
-  ExternalOption,
   InputOptions,
   InternalModuleFormat,
   MinifyOptions,
@@ -664,21 +663,6 @@ export interface UserConfig {
   workspace?: Workspace | Arrayable<string> | true
 
   //#endregion
-  //#region Deprecated Options
-  // tsup compatibility
-
-  /**
-   * Cannot be combined with `deps.neverBundle`; setting both throws an error.
-   * @deprecated Use {@linkcode DepsConfig.neverBundle | deps.neverBundle} instead.
-   */
-  external?: ExternalOption
-  /**
-   * Cannot be combined with `deps.alwaysBundle`; setting both throws an error.
-   * @deprecated Use {@linkcode DepsConfig.alwaysBundle | deps.alwaysBundle} instead.
-   */
-  noExternal?: Arrayable<string | RegExp> | NoExternalFn
-
-  //#endregion
 }
 
 export interface InlineConfig extends UserConfig {
@@ -723,8 +707,6 @@ export type ResolvedConfig = Overwrite<
       UserConfig,
       | 'workspace' // merged
       | 'fromVite' // merged
-      | 'external' // deprecated, merged to `deps`
-      | 'noExternal' // deprecated, merged to `deps`
       | 'logLevel' // merge to `logger`
       | 'failOnWarn' // merge to `logger`
       | 'suppressWarnings' // merge to `logger`

@@ -349,22 +349,6 @@
           ],
           "description": "**[experimental]** Enable workspace mode.\nThis allows you to build multiple packages in a monorepo."
         },
-        "external": {
-          "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
-          ],
-          "description": "Cannot be combined with `deps.neverBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.neverBundle deps.neverBundle} instead.",
-          "deprecated": true
-        },
-        "noExternal": {
-          "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
-          ],
-          "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
-          "deprecated": true
-        },
         "$schema": { "type": "string" }
       },
       "required": [],
@@ -723,22 +707,6 @@
               { "$ref": "#/$defs/Workspace" }
             ],
             "description": "**[experimental]** Enable workspace mode.\nThis allows you to build multiple packages in a monorepo."
-          },
-          "external": {
-            "anyOf": [
-              { "type": "string" },
-              { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
-            ],
-            "description": "Cannot be combined with `deps.neverBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.neverBundle deps.neverBundle} instead.",
-            "deprecated": true
-          },
-          "noExternal": {
-            "anyOf": [
-              { "type": "string" },
-              { "type": "array", "items": { "type": "string" } }
-            ],
-            "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
-            "deprecated": true
           },
           "$schema": { "type": "string" }
         },
@@ -2557,9 +2525,9 @@
         "legalComments": {
           "anyOf": [
             { "const": "none" },
-            { "const": "external" },
             { "const": "inline" },
             { "const": "eof" },
+            { "const": "external" },
             {
               "type": "object",
               "properties": { "linked": { "type": "string" } },
@@ -5382,22 +5350,6 @@
           "$ref": "#/$defs/WithEnabled_e5683b6a",
           "description": "**[experimental]** Bundle as executable using Node.js SEA (Single Executable Applications).\n\nThis will bundle the output into a single executable file using Node.js SEA.\nNote that this is only supported on Node.js 25.7.0 and later, and is not supported in Bun or Deno.",
           "default": false
-        },
-        "external": {
-          "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
-          ],
-          "description": "Cannot be combined with `deps.neverBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.neverBundle deps.neverBundle} instead.",
-          "deprecated": true
-        },
-        "noExternal": {
-          "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
-          ],
-          "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
-          "deprecated": true
         }
       },
       "required": [],

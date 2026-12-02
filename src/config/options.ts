@@ -298,7 +298,7 @@ async function resolveFormatConfig(
     return ignore
   })
 
-  const depsConfig = resolveDepsConfig(userConfig, logger)
+  const depsConfig = resolveDepsConfig(userConfig)
 
   devtools = resolveFeatureOption(devtools, {})
   if (devtools) {
