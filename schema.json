@@ -129,7 +129,7 @@
             { "type": "array", "items": { "$ref": "#/$defs/ModuleFormat" } },
             { "$ref": "#/$defs/Partial" }
           ],
-          "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nPass an object to override options per format. Each format is built as if\nit were a separate config: the format's options are deep-merged into the\nrest of this config before resolution, so options derived from others\n(e.g. `clean` from `outDir`) follow the per-format values. `copy` and\n`onSuccess` inherited from this config only run for the first format.",
+          "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nAn object sets options per format; each format is built like a separate\nconfig. Top-level `copy` and `onSuccess` run for the first format only.",
           "default": "esm"
         },
         "globalName": { "type": "string" },
@@ -497,7 +497,7 @@
               { "type": "array", "items": { "$ref": "#/$defs/ModuleFormat" } },
               { "$ref": "#/$defs/Partial" }
             ],
-            "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nPass an object to override options per format. Each format is built as if\nit were a separate config: the format's options are deep-merged into the\nrest of this config before resolution, so options derived from others\n(e.g. `clean` from `outDir`) follow the per-format values. `copy` and\n`onSuccess` inherited from this config only run for the first format.",
+            "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nAn object sets options per format; each format is built like a separate\nconfig. Top-level `copy` and `onSuccess` run for the first format only.",
             "default": "esm"
           },
           "globalName": { "type": "string" },

@@ -369,11 +369,8 @@ export interface UserConfig {
    * - `iife`: IIFE
    * - `umd`: UMD
    *
-   * Pass an object to override options per format. Each format is built as if
-   * it were a separate config: the format's options are deep-merged into the
-   * rest of this config before resolution, so options derived from others
-   * (e.g. `clean` from `outDir`) follow the per-format values. `copy` and
-   * `onSuccess` inherited from this config only run for the first format.
+   * An object sets options per format; each format is built like a separate
+   * config. Top-level `copy` and `onSuccess` run for the first format only.
    *
    * @default 'esm'
    */

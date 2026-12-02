@@ -50,11 +50,10 @@ export async function resolveUserConfig(
   runBuild: ConcurrencyExecutor = createConcurrencyExecutor(),
 ): Promise<ResolvedConfig[]> {
   const resolvedConfigs: ResolvedConfig[] = []
-  // Resolved sequentially to keep log output deterministic.
+  // sequential, for deterministic log order
   for (const formatConfig of expandFormatConfig(userConfig)) {
     const config = await dispatchConfigHook(formatConfig, inlineConfig)
-    // A `tsdownConfig` hook may introduce an object-form `format`; expand it
-    // without dispatching the hook again.
+    // a hook may return an object-form `format`
     for (const expanded of expandFormatConfig(config)) {
       resolvedConfigs.push(
         ...(await resolveFormatConfig(
@@ -70,12 +69,8 @@ export async function resolveUserConfig(
 }
 
 /**
- * Expand the object form of `format` into one user config per format, each
- * being the base config deep-merged with that format's overrides.
- *
- * `copy` and `onSuccess` inherited from the base config are kept only for the
- * first format, so they run once; a format that sets them explicitly keeps its
- * own.
+ * Split object-form `format` into one user config per format.
+ * Inherited `copy` and `onSuccess` are kept for the first format only.
  */
 function expandFormatConfig(userConfig: UserConfig): UserConfig[] {
   const { format } = userConfig
@@ -116,9 +111,7 @@ async function dispatchConfigHook(
   return userConfig
 }
 
-/**
- * Resolve a user config whose `format` is not in object form.
- */
+/** `format` must not be in object form here. */
 async function resolveFormatConfig(
   userConfig: UserConfig,
   inlineConfig: InlineConfig,

@@ -19,10 +19,10 @@ const debug = createDebug('tsdown:config')
 // InlineConfig (CLI)
 //  -> loadConfigFile: InlineConfig + UserConfig[]
 //  -> resolveWorkspace: InlineConfig (applied) + UserConfig[]
-//  -> resolveUserConfig: ResolvedConfig[]
+//  -> resolveUserConfig: ResolvedConfig[] (one per format)
 //  -> build
 
-// resolved configs count = 1 (inline config) * root config count * workspace count * sub config count
+// resolved configs count = 1 (inline config) * root config count * workspace count * sub config count * format count
 
 export async function resolveConfig(
   inlineConfig: InlineConfig,
