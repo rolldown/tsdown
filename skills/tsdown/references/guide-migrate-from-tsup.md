@@ -6,43 +6,17 @@ Migration guide for switching from tsup to tsdown.
 
 tsdown is built on Rolldown (Rust-based) vs tsup's esbuild, providing faster and more powerful bundling while maintaining compatibility.
 
-## Automatic Migration
+## AI-Assisted Migration
 
-### Single Package
-
-```bash
-npx tsdown-migrate
-```
-
-### Monorepo
+Use an AI coding agent with the `tsdown-migrate` skill, which has the complete option mappings and migration rules:
 
 ```bash
-# Using glob patterns
-npx tsdown-migrate packages/*
-
-# Multiple directories
-npx tsdown-migrate packages/foo packages/bar
+npx skills add rolldown/tsdown --skill tsdown-migrate
 ```
 
-### Migration Options
+Then ask the agent: "Migrate my tsup project to tsdown".
 
-- `[...dirs]` - Directories to migrate (supports globs)
-- `--dry-run` or `-d` - Preview changes without modifying files
-- `--yes` or `-y` - Skip confirmation (required in non-interactive environments)
-- `--package-manager <name>` - Override package manager auto-detection
-- `--no-install` - Skip dependency installation
-
-For non-interactive callers that install dependencies separately:
-
-```bash
-npx tsdown-migrate --yes --no-install
-```
-
-When installation is enabled, the tool detects the package manager from the
-project's `packageManager` field or lockfile. If detection fails without a TTY,
-pass `--package-manager <name>` or `--no-install`.
-
-**Important:** Commit your changes before running migration.
+**Important:** Commit your changes before migrating.
 
 ## Key Differences
 
@@ -71,7 +45,7 @@ pass `--package-manager <name>` or `--no-install`.
 | `external: [...]` | `deps: { neverBundle: [...] }` |
 | `noExternal: [...]` | `deps: { alwaysBundle: [...] }` |
 
-The old names were accepted (with deprecation warnings) up to tsdown v0.22.14 and have been removed since — v0.23+ silently ignores them, so a leftover tsup option won't error. Migrate in two stages: install `tsdown@0.22.14` first and resolve every deprecation warning (a warning-free build proves the mapping is complete), then upgrade to the latest version. The `tsdown-migrate` tool installs v0.22.14 for this reason. `external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23.
+None of the old names work in tsdown 1.0: they fail type checking and are ignored at runtime.
 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 
@@ -134,11 +108,11 @@ export default defineConfig({
 ## Migration Checklist
 
 1. **Backup your code** - Commit all changes
-2. **Run migration tool** - `npx tsdown-migrate`
-3. **Review changes** - Check modified config files
+2. **Install tsdown v0.22.14** - Replace `tsup` with `tsdown@0.22.14`
+3. **Migrate config** - Rename `tsup.config.*` to `tsdown.config.*` and map options (see above)
 4. **Update scripts** - Change `tsup` to `tsdown` in package.json
-5. **Test build** - Run `pnpm build` to verify
-6. **Adjust config** - Fine-tune based on your needs
+5. **Test build** - Run `pnpm build` and resolve every deprecation warning
+6. **Upgrade** - Update tsdown to the latest version
 
 ## Common Migration Patterns
 
@@ -251,7 +225,7 @@ tsdown should be faster than tsup. If not:
 
 - [GitHub Issues](https://github.com/rolldown/tsdown/issues) - Report bugs or request features
 - [Documentation](https://tsdown.dev) - Full documentation
-- [Migration Tool](https://github.com/rolldown/tsdown/tree/main/packages/migrate) - Source code
+- [tsdown-migrate skill](https://github.com/rolldown/tsdown/tree/main/skills/tsdown-migrate) - AI-assisted migration
 
 ## Acknowledgements
 

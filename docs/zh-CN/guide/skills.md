@@ -39,7 +39,7 @@ skills 的源码在[这里](https://github.com/rolldown/tsdown/tree/main/skills)
 用 tsdown 的 workspace 支持搭建 monorepo 构建
 ```
 
-## 迁移 Skill
+## 迁移 Skill {#migration-skill}
 
 安装 `rolldown/tsdown` 时已包含迁移 skill。你也可以单独安装：
 

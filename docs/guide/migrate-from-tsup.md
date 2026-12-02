@@ -4,55 +4,30 @@
 
 ## Migration Guide
 
-If you're currently using `tsup` and want to migrate to `tsdown`, the process is straightforward thanks to the dedicated `migrate` command:
+To migrate a project from `tsup` to `tsdown`, use an AI coding agent with the `tsdown-migrate` skill. It gives the agent the full option mappings, default value differences, and `package.json` rules listed below. See [Work with AI](./skills.md#migration-skill) for details.
+
+Install the skill:
 
 ```bash
-npx tsdown-migrate
+npx skills add rolldown/tsdown --skill tsdown-migrate
 ```
 
-For monorepos, you can specify directories using glob patterns:
+Then ask your agent:
 
-```bash
-npx tsdown-migrate packages/*
 ```
-
-Or specify multiple directories explicitly:
-
-```bash
-npx tsdown-migrate packages/foo packages/bar
+Migrate my tsup project to tsdown
 ```
 
 > [!WARNING]
-> Please save your changes before migration. The migration process may modify your configuration files, so it's important to ensure all your changes are committed or backed up beforehand.
-
-> [!TIP]
-> The migration tool will automatically install dependencies after migration. Make sure to run the command from within your project directory.
+> Commit or back up your changes before migrating. The agent will modify your configuration files.
 
 > [!IMPORTANT]
-> Migration is a **two-stage** process. The migration tool installs **tsdown v0.22.14**, the last version that still accepts deprecated tsup-compatible options (with warnings). Newer versions of tsdown have removed these options entirely — they fail type checking and are silently ignored at runtime.
+> Migration is a **two-stage** process. Install **tsdown v0.22.14** first: it is the last version that still accepts deprecated tsup-compatible options (with warnings). Newer versions of tsdown have removed these options entirely — they fail type checking and are silently ignored at runtime.
 >
 > 1. Run your build on v0.22.14 and resolve **every** deprecation warning — zero warnings means your config is fully migrated.
-> 2. Only then upgrade `tsdown` to the latest version (`^0.23.0` or later).
+> 2. Only then upgrade `tsdown` to the latest version.
 
-### Migration Options
-
-The `migrate` command supports the following options to customize the migration process:
-
-- `[...dirs]`: Specify directories to migrate. Supports glob patterns (e.g., `packages/*`). Defaults to the current directory if not specified.
-- `--dry-run` (or `-d`): Perform a dry run to preview the migration without making any changes.
-- `--yes` (or `-y`): Skip the migration confirmation prompt. This is required in non-interactive environments.
-- `--package-manager <name>`: Override package manager auto-detection for dependency installation.
-- `--no-install`: Skip dependency installation, for example when another migration tool will install dependencies afterward.
-
-For non-interactive environments, explicitly confirm the migration:
-
-```bash
-npx tsdown-migrate --yes --no-install
-```
-
-When installation is enabled, the migration tool detects the package manager from the project's `packageManager` field or lockfile. If detection fails in a non-interactive environment, pass `--package-manager <name>` or `--no-install`.
-
-With these options, you can easily tailor the migration process to fit your specific project setup.
+You can also migrate by hand using the differences below.
 
 ## Differences from tsup
 
@@ -146,9 +121,6 @@ If you find an option missing that you need, please [open an issue](https://gith
 - **`globImport`**: Support for `import.meta.glob` (Vite-style glob imports)
 
 Please review your configuration after migration to ensure it matches your expectations.
-
-> [!TIP]
-> An AI skill is available for guided migration assistance: `npx skills add rolldown/tsdown --skill tsdown-migrate`
 
 ## Acknowledgements
 
