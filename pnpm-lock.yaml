@@ -323,19 +323,6 @@ catalogs:
     vue-tsc:
       specifier: ^3.4.4
       version: 3.4.4
-  migrate:
-    '@antfu/ni':
-      specifier: ^30.7.0
-      version: 30.7.0
-    '@ast-grep/napi':
-      specifier: ^0.51.4
-      version: 0.51.4
-    consola:
-      specifier: ^3.4.2
-      version: 3.4.2
-    diff:
-      specifier: ^10.0.1
-      version: 10.0.1
   peer:
     '@arethetypeswrong/core':
       specifier: ^0.18.5
@@ -679,27 +666,6 @@ importers:
         specifier: catalog:prod
         version: 0.5.0
 
-  packages/migrate:
-    dependencies:
-      '@antfu/ni':
-        specifier: catalog:migrate
-        version: 30.7.0
-      '@ast-grep/napi':
-        specifier: catalog:migrate
-        version: 0.51.4
-      cac:
-        specifier: catalog:prod
-        version: 7.1.1
-      consola:
-        specifier: catalog:migrate
-        version: 3.4.2
-      diff:
-        specifier: catalog:migrate
-        version: 10.0.1
-      tinyglobby:
-        specifier: catalog:prod
-        version: 0.2.17
-
 packages:
 
   '@11ty/gray-matter@3.1.1':
@@ -720,76 +686,9 @@ packages:
   '@antfu/install-pkg@2.1.0':
     resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
 
-  '@antfu/ni@30.7.0':
-    resolution: {integrity: sha512-Wi0+mq2YZLg5tPgrjrW/rVywggZ3aL0vMxy2NLUcpfg8rTgfGNFpdefN/pZAabWCn67ppLvZ/0FsDXFnvHPrhA==}
-    engines: {node: '>=20.19.0'}
-    hasBin: true
-
   '@arethetypeswrong/core@0.18.5':
     resolution: {integrity: sha512-9ytjzGwxjm9Uz7I9avfbt5vlQt6uk9uRRESzJjqrznl6WKvI6dwYTo+vJ3U02Wrq/mR3iql/PzhvHhKdJIAjDQ==}
     engines: {node: '>=20'}
-
-  '@ast-grep/napi-darwin-arm64@0.51.4':
-    resolution: {integrity: sha512-Zz3z0CLONPsbciTtAsmZaKl6EKQbnOX5f0qoJCwDoXNf0BsdMOKkctukJtmCB3lZZ2eE3ALDo6styqNhwedxhw==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@ast-grep/napi-darwin-x64@0.51.4':
-    resolution: {integrity: sha512-39spQn8Dnx4yJpVb2ttVixB1OJzz7Dq0jUDZOzF1ufSddCZg4Elk7hqtrrneGET/PmF8vI1EKJ2pKQPSJipbDg==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@ast-grep/napi-linux-arm64-gnu@0.51.4':
-    resolution: {integrity: sha512-qVZLvtXO6QFfqDW3YL+Ng/a0wEvK4x6MQ5PjX3LS53Rz9FUb0sx4MdkxjY7paZUAtY6igb6uEk8xe5d+2GpM5A==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@ast-grep/napi-linux-arm64-musl@0.51.4':
-    resolution: {integrity: sha512-LNsi+XnFDPL+cEtSJs2pSQ6/YWDu9xmf/FgnXIQBhhPSoCGKN4mRd+XHe1gGaO4mWZIToCG6E+o5bVevkhbOOA==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@ast-grep/napi-linux-x64-gnu@0.51.4':
-    resolution: {integrity: sha512-pJc1q7ZBZnvY4NWqrxI+1lsVl5B2l8UbYngw+z/wUQT60cgeCOrS3groCykAVCWkrVLTQQcs78wT2VTZaQ3tog==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@ast-grep/napi-linux-x64-musl@0.51.4':
-    resolution: {integrity: sha512-BMg5UbUOzGD3JNiRbnxaCuZMmRYiIPjH6Rhk9tlQjCGqTKTJ/EXVoHUh1ppmDnjAIdzEsiT19iAmJC7jrVCbVA==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@ast-grep/napi-win32-arm64-msvc@0.51.4':
-    resolution: {integrity: sha512-/cfxtUe7Kt59J2pLslfuwA2Gn1K8hhbdTysZVcwfKSpnt5ERut7apby8n17w3XiG7iF5o/Jy5uWvNhi1eCFLpA==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [arm64]
-    os: [win32]
-
-  '@ast-grep/napi-win32-ia32-msvc@0.51.4':
-    resolution: {integrity: sha512-rlyjY+ITiFG93RpUSFf0yE2DWHmH4Sivu8nQSYxh8THd6+KAstTWo/Y+OsXxU6iVbuNkKi1ZntNa3s4xgR6uxA==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [ia32]
-    os: [win32]
-
-  '@ast-grep/napi-win32-x64-msvc@0.51.4':
-    resolution: {integrity: sha512-bhefejpJL9NIHNn94qTVNMVk2gDLyMDh6Rc2Ferxh/bdWkx0C6MIzNOrZ1DQotAfPh8U/BmWwnNqWqJYDQvuCQ==}
-    engines: {node: '>= 20.0.0'}
-    cpu: [x64]
-    os: [win32]
-
-  '@ast-grep/napi@0.51.4':
-    resolution: {integrity: sha512-iB9e0z0bQXIwU5yy6yBXNvWzIpY90uOE3pCGW5/gs2ycIWBevofG+dXrIAxqmzVyQ0HJr1zBcaR5/EHmA+25dA==}
-    engines: {node: '>= 20.0.0'}
 
   '@babel/helper-string-parser@7.29.20':
     resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
@@ -3490,9 +3389,6 @@ packages:
     resolution: {integrity: sha512-EjePK1srD3P08o2j4f0ExnylqRs5B9tJjcp9t1krH2qRi8CCdsYfwe9JgSLurFBWwq4uOlipzfk5fHNvwFKr8Q==}
     engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
 
-  diff@10.0.1:
-    resolution: {integrity: sha512-fWUzbsVHDNoW/++dd0s3nrRiidk2uU12VJYV+km5D1KrDmYeBytG2aNcdHQqB/M2dHGBtrKAV2/sFVCvk1392w==}
-
   dotenv@16.3.1:
     resolution: {integrity: sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ==}
     engines: {node: '>=12'}
@@ -5978,13 +5874,6 @@ snapshots:
       package-manager-detector: 1.10.0
       tinyexec: 1.6.0
 
-  '@antfu/ni@30.7.0':
-    dependencies:
-      fzf: 0.5.2
-      package-manager-detector: 1.10.0
-      tinyexec: 1.6.0
-      tinyglobby: 0.2.17
-
   '@arethetypeswrong/core@0.18.5':
     dependencies:
       '@andrewbranch/untar.js': 1.0.4
@@ -5995,45 +5884,6 @@ snapshots:
       semver: 7.8.6
       typescript: 5.6.1-rc
       validate-npm-package-name: 5.0.1
-
-  '@ast-grep/napi-darwin-arm64@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-darwin-x64@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-linux-arm64-gnu@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-linux-arm64-musl@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-linux-x64-gnu@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-linux-x64-musl@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-win32-arm64-msvc@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-win32-ia32-msvc@0.51.4':
-    optional: true
-
-  '@ast-grep/napi-win32-x64-msvc@0.51.4':
-    optional: true
-
-  '@ast-grep/napi@0.51.4':
-    optionalDependencies:
-      '@ast-grep/napi-darwin-arm64': 0.51.4
-      '@ast-grep/napi-darwin-x64': 0.51.4
-      '@ast-grep/napi-linux-arm64-gnu': 0.51.4
-      '@ast-grep/napi-linux-arm64-musl': 0.51.4
-      '@ast-grep/napi-linux-x64-gnu': 0.51.4
-      '@ast-grep/napi-linux-x64-musl': 0.51.4
-      '@ast-grep/napi-win32-arm64-msvc': 0.51.4
-      '@ast-grep/napi-win32-ia32-msvc': 0.51.4
-      '@ast-grep/napi-win32-x64-msvc': 0.51.4
 
   '@babel/helper-string-parser@7.29.20': {}
 
@@ -8357,8 +8207,6 @@ snapshots:
       dequal: 2.0.3
 
   diff-sequences@29.6.3: {}
-
-  diff@10.0.1: {}
 
   dotenv@16.3.1: {}
 
