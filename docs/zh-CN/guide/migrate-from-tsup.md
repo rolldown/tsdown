@@ -21,11 +21,8 @@ Migrate my tsup project to tsdown
 > [!WARNING]
 > 在迁移之前，请提交或备份您的更改。AI 会修改您的配置文件。
 
-> [!IMPORTANT]
-> 迁移是一个**两阶段**过程。请先安装 **tsdown v0.22.14**——这是最后一个仍接受已弃用的 tsup 兼容选项（并发出警告）的版本。更新的 tsdown 版本已完全移除这些选项——它们会导致类型检查失败，并在运行时被静默忽略。
->
-> 1. 先在 v0.22.14 上运行构建，解决**每一个**弃用警告——零警告即表示配置已完全迁移。
-> 2. 之后再将 `tsdown` 升级到最新版本。
+> [!TIP]
+> 请使用 `tsdown.config.ts` 和 `defineConfig` 编写配置，并对其进行类型检查。任何未知属性都是尚未映射的 tsup 选项。
 
 您也可以参照下文的差异手动迁移。
 
@@ -60,7 +57,7 @@ Migrate my tsup project to tsdown
 | `external: [...]`          | `deps: { neverBundle: [...] }`  | 移入 deps 命名空间            |
 | `noExternal: [...]`        | `deps: { alwaysBundle: [...] }` | 移入 deps 命名空间            |
 
-以上旧名称在最新版 tsdown 中均不可用——它们会导致类型检查失败，并在运行时被静默忽略。其中曾发出弃用警告的选项（`entryPoints`、`outExtension`、`skipNodeModulesBundle`、`publicDir`、`bundle`、`removeNodeProtocol`、`injectStyle`）在 tsdown v0.22.14 及之前的版本中仍可使用——如果您的配置仍在使用它们，请先在 v0.22.14 上完成迁移。`external` 和 `noExternal` 在 tsdown v0.23 及之前的版本中仍可使用（会发出弃用警告）。
+以上旧名称在 tsdown 1.0 中均不可用：它们会导致类型检查失败，并在运行时被忽略。
 
 tsdown 还新增了 `deps.onlyBundle`，用于白名单指定允许打包的依赖。
 
