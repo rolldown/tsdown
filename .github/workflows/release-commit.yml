@@ -29,6 +29,7 @@ jobs:
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: false
 
       - name: Install dependencies
         shell: bash

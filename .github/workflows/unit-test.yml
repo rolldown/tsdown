@@ -32,6 +32,7 @@ jobs:
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: false
 
       - name: Install dependencies
         shell: bash
@@ -56,7 +57,7 @@ jobs:
           - 22
           - 24
           - 26
-          - latest
+          - 27
       fail-fast: false
     runs-on: ${{ matrix.os }}
     steps:
@@ -76,6 +77,7 @@ jobs:
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: ${{ startsWith((matrix.node-version), '27') }}
 
       - name: Install dependencies
         shell: bash
