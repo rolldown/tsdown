@@ -55,7 +55,7 @@ export default defineConfig({
 
 在此示例中，ESM 输出将以 ES2015 为目标，CJS 输出将以 Node.js 20 为目标。通过这种方式，您可以对不同模块格式的构建过程进行精细化控制。
 
-每种格式都会像单独的配置一样构建。格式下的选项属于用户选项：它们会在配置解析**之前**与其余配置进行深度合并（以该格式的值为准；数组会被替换，`plugins` 除外，它会被拼接）。因此，依赖其他选项的选项会跟随各格式的值。例如，默认的 [`clean`](./cleaning.md) 会清理每种格式各自的 `outDir`：
+每种格式都相当于一份独立的配置：它的选项会在解析前深度合并到顶层配置中，由此推导出的选项也会随之变化。例如 [`clean`](./cleaning.md) 会清理每种格式各自的 `outDir`：
 
 ```ts
 export default defineConfig({
@@ -69,4 +69,4 @@ export default defineConfig({
 ```
 
 > [!NOTE]
-> 在顶层设置的 `copy` 和 `onSuccess` 只会在第一个格式中执行，以避免重复。如果某个格式自行设置了 `copy` 或 `onSuccess`，则会执行它自己的配置。
+> 顶层的 `copy` 和 `onSuccess` 只在第一个格式中执行。
