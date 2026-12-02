@@ -108,10 +108,12 @@ async function resolveObjectEntry(
               )
             }
 
+            // `files` are relative to `cwd`, while pattern bases may be
+            // absolute, so resolve both against `cwd` before comparing them
             let valueGlobBase: string | undefined
             for (const pattern of patterns) {
               if (pattern.startsWith('!')) continue
-              const base = picomatch.scan(pattern).base
+              const base = resolveGlobBase(cwd, picomatch.scan(pattern).base)
               if (valueGlobBase === undefined) {
                 valueGlobBase = base
               } else if (valueGlobBase !== base) {
@@ -126,16 +128,13 @@ async function resolveObjectEntry(
               )
             }
 
-            // `files` are relative to `cwd`, while `valueGlobBase` may be
-            // absolute, so resolve both against `cwd` before comparing them
-            const globBase = resolveGlobBase(cwd, valueGlobBase)
             return files.toSorted().map((file) => {
               const resolved = path.resolve(cwd, file)
               return [
                 slash(
                   key.replaceAll(
                     '*',
-                    stripExtname(path.relative(globBase, resolved)),
+                    stripExtname(path.relative(valueGlobBase, resolved)),
                   ),
                 ),
                 resolved,

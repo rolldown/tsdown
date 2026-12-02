@@ -257,6 +257,21 @@ describe('toObjectEntry', () => {
     )
   })
 
+  test('object entry with relative and absolute patterns of the same base', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/foo.ts': '',
+      'src/bar.tsx': '',
+    })
+    const [result] = await toObjectEntry(
+      { 'lib/*': ['src/*.ts', `${slash(testDir)}/src/*.tsx`] },
+      testDir,
+    )
+    expect(result).toEqual({
+      'lib/bar': path.join(testDir, 'src/bar.tsx'),
+      'lib/foo': path.join(testDir, 'src/foo.ts'),
+    })
+  })
+
   test('object entry with no positive pattern should throw', async (context) => {
     const { testDir } = await writeFixtures(context, {
       'src/hooks/useAuth.ts': '',
