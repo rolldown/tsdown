@@ -108,11 +108,11 @@ export default defineConfig({
 ## Migration Checklist
 
 1. **Backup your code** - Commit all changes
-2. **Install tsdown v0.22.14** - Replace `tsup` with `tsdown@0.22.14`
-3. **Migrate config** - Rename `tsup.config.*` to `tsdown.config.*` and map options (see above)
+2. **Install tsdown** - Replace `tsup` with `tsdown` in package.json
+3. **Migrate config** - Move it to `tsdown.config.ts` with `defineConfig` and map every option (see above)
 4. **Update scripts** - Change `tsup` to `tsdown` in package.json
-5. **Test build** - Run `pnpm build` and resolve every deprecation warning
-6. **Upgrade** - Update tsdown to the latest version
+5. **Type-check the config** - Unknown properties are tsup options that still need mapping
+6. **Test build** - Run `pnpm build` and check the output
 
 ## Common Migration Patterns
 

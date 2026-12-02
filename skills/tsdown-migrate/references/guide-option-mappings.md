@@ -56,7 +56,7 @@ The callback shape is compatible for the `js` key; tsdown's version can addition
 
 ## Removed Compatibility Options
 
-tsdown v0.23 removed these previously-deprecated tsup compatibility options entirely. They are no longer recognized — TypeScript reports them as unknown properties and they are **silently ignored at runtime**, so leftovers make builds misbehave without any error. Always replace them with the tsdown equivalents, and verify on `tsdown@0.22.14` (the last version that flags each of them with a deprecation warning): a zero-warning build confirms the mapping is complete before upgrading to v0.23+ (see SKILL.md's two-stage flow).
+None of these tsup options work in tsdown 1.0: they fail type checking and are ignored at runtime. Always replace them with the tsdown equivalents, then type-check the config; an unknown-property error means an option is still unmapped (see SKILL.md).
 
 ### entryPoints → entry
 
@@ -160,7 +160,7 @@ export default defineConfig({
 
 ## Dependency Options
 
-`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored — always emit the replacements.
+`external` and `noExternal` do not work in tsdown 1.0 either. Always emit the replacements.
 
 ### external → deps.neverBundle
 
