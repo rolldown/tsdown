@@ -54,3 +54,19 @@ export default defineConfig({
 ```
 
 在此示例中，ESM 输出将以 ES2015 为目标，CJS 输出将以 Node.js 20 为目标。通过这种方式，您可以对不同模块格式的构建过程进行精细化控制。
+
+每种格式都相当于一份独立的配置：它的选项会在解析前深度合并到顶层配置中，由此推导出的选项也会随之变化。例如 [`clean`](./cleaning.md) 会清理每种格式各自的 `outDir`：
+
+```ts
+export default defineConfig({
+  entry: ['./src/index.ts'],
+  clean: true,
+  format: {
+    esm: { outDir: 'dist/esm' },
+    cjs: { outDir: 'dist/cjs' },
+  },
+})
+```
+
+> [!NOTE]
+> 顶层的 `copy` 和 `onSuccess` 只在第一个格式中执行。

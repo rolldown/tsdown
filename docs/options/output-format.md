@@ -54,3 +54,19 @@ export default defineConfig({
 ```
 
 In this example, the ESM output will target ES2015, while the CJS output will target Node.js 20. This approach gives you fine-grained control over the build process for different module formats.
+
+Each format is built like a separate config: its options are deep-merged into the top-level config before resolution, so derived options follow them. For example, [`clean`](./cleaning.md) cleans each format's own `outDir`:
+
+```ts
+export default defineConfig({
+  entry: ['./src/index.ts'],
+  clean: true,
+  format: {
+    esm: { outDir: 'dist/esm' },
+    cjs: { outDir: 'dist/cjs' },
+  },
+})
+```
+
+> [!NOTE]
+> Top-level `copy` and `onSuccess` only run for the first format.

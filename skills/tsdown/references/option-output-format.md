@@ -70,7 +70,7 @@ export default defineConfig({
 })
 ```
 
-This allows different targets, platforms, or other settings per format.
+This allows different targets, platforms, or other settings per format. Each format behaves like a separate config: its options are deep-merged into the top-level config before resolution (e.g. `clean` cleans each format's own `outDir`). Top-level `copy` and `onSuccess` only run for the first format.
 
 ## Common Patterns
 

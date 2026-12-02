@@ -369,9 +369,15 @@ export interface UserConfig {
    * - `iife`: IIFE
    * - `umd`: UMD
    *
+   * An object sets options per format; each format is built like a separate
+   * config. Top-level `copy` and `onSuccess` run for the first format only.
+   *
    * @default 'esm'
    */
-  format?: Format | Format[] | Partial<Record<Format, Partial<ResolvedConfig>>>
+  format?:
+    | Format
+    | Format[]
+    | Partial<Record<Format, Omit<UserConfig, 'format' | 'workspace'>>>
   globalName?: string
   /**
    * @default 'dist'

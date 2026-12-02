@@ -25,7 +25,7 @@ import {
 import { createLogger, generateColor, getNameLabel } from '../utils/logger.ts'
 import { normalizeFormat, readPackageJson } from '../utils/package.ts'
 import { loadViteConfig } from './file.ts'
-import type { Awaitable } from '../utils/types.ts'
+import type { Arrayable, Awaitable } from '../utils/types.ts'
 import type {
   CIOption,
   Format,
@@ -49,19 +49,75 @@ export async function resolveUserConfig(
   configDeps: Set<string>,
   runBuild: ConcurrencyExecutor = createConcurrencyExecutor(),
 ): Promise<ResolvedConfig[]> {
-  // Dispatch `tsdownConfig` hook on user plugins before any resolution work.
-  // Plugins are snapshotted: new plugins added by a hook don't re-dispatch,
-  // preventing infinite recursion and matching Vite's `config` semantics.
-  {
-    const flat = await flattenPlugins(userConfig.plugins)
-    for (const plugin of flat) {
-      const result = await plugin.tsdownConfig?.(userConfig, inlineConfig)
-      if (result) {
-        userConfig = mergeConfig(userConfig, result)
-      }
+  const resolvedConfigs: ResolvedConfig[] = []
+  // sequential, for deterministic log order
+  for (const formatConfig of expandFormatConfig(userConfig)) {
+    const config = await dispatchConfigHook(formatConfig, inlineConfig)
+    // a hook may return an object-form `format`
+    for (const expanded of expandFormatConfig(config)) {
+      resolvedConfigs.push(
+        ...(await resolveFormatConfig(
+          expanded,
+          inlineConfig,
+          configDeps,
+          runBuild,
+        )),
+      )
     }
   }
+  return resolvedConfigs
+}
 
+/**
+ * Split object-form `format` into one user config per format.
+ * Inherited `copy` and `onSuccess` are kept for the first format only.
+ */
+function expandFormatConfig(userConfig: UserConfig): UserConfig[] {
+  const { format } = userConfig
+  if (typeof format !== 'object' || Array.isArray(format)) {
+    return [userConfig]
+  }
+
+  return Object.entries(format).map(([fmt, overrides], idx) => {
+    const base: UserConfig =
+      idx === 0
+        ? { ...userConfig, format: undefined }
+        : {
+            ...userConfig,
+            format: undefined,
+            copy: undefined,
+            onSuccess: undefined,
+          }
+    return mergeConfig(base, overrides || {}, { format: fmt as Format })
+  })
+}
+
+/**
+ * Dispatch `tsdownConfig` hook on user plugins before any resolution work.
+ * Plugins are snapshotted: new plugins added by a hook don't re-dispatch,
+ * preventing infinite recursion and matching Vite's `config` semantics.
+ */
+async function dispatchConfigHook(
+  userConfig: UserConfig,
+  inlineConfig: InlineConfig,
+): Promise<UserConfig> {
+  const flat = await flattenPlugins(userConfig.plugins)
+  for (const plugin of flat) {
+    const result = await plugin.tsdownConfig?.(userConfig, inlineConfig)
+    if (result) {
+      userConfig = mergeConfig(userConfig, result)
+    }
+  }
+  return userConfig
+}
+
+/** `format` must not be in object form here. */
+async function resolveFormatConfig(
+  userConfig: UserConfig,
+  inlineConfig: InlineConfig,
+  configDeps: Set<string>,
+  runBuild: ConcurrencyExecutor,
+): Promise<ResolvedConfig[]> {
   let {
     entry,
     format,
@@ -307,14 +363,12 @@ export async function resolveUserConfig(
     validateSea(config)
   }
 
-  const objectFormat = typeof format === 'object' && !Array.isArray(format)
-  const formats = objectFormat
-    ? (Object.keys(format) as Format[])
-    : resolveComma(toArray<Format>(format, 'esm'))
+  const formats = resolveComma(
+    toArray<Format>(format as Arrayable<Format> | undefined, 'esm'),
+  )
 
   const resolvedConfigs = formats.map((fmt, idx): ResolvedConfig => {
     const once = idx === 0
-    const overrides = objectFormat ? format[fmt] : undefined
     return {
       ...config,
       // only copy once
@@ -322,8 +376,6 @@ export async function resolveUserConfig(
       // only execute once
       onSuccess: once ? config.onSuccess : undefined,
       format: normalizeFormat(fmt),
-      ...overrides,
-      runBuild,
     }
   })
 

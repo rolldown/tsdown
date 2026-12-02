@@ -24,7 +24,7 @@ export interface UserConfig {
   inputOptions?: InputOptions | ((_: InputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
   }) => Awaitable<InputOptions | void | null>);
-  format?: Format | Format[] | Partial<Record<Format, Partial<ResolvedConfig>>>;
+  format?: Format | Format[] | Partial<Record<Format, Omit<UserConfig, "format" | "workspace">>>;
   globalName?: string;
   outDir?: string;
   write?: boolean;

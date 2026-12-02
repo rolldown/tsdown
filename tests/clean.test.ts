@@ -251,4 +251,29 @@ describe('clean', () => {
     expect(logExists).toBe(false)
     expect(keepExists).toBe(true) // This file should be preserved
   })
+
+  // #843
+  test('should clean per-format outDir', async (context) => {
+    const testDir = getTestDir(context.task)
+    for (const dir of ['esm', 'cjs']) {
+      await mkdir(path.join(testDir, dir), { recursive: true })
+      await writeFile(path.join(testDir, dir, 'old-file.js'), 'old content')
+    }
+
+    await testBuild({
+      context,
+      files: { 'index.ts': 'export const hello = "world"' },
+      options: {
+        clean: true,
+        format: { esm: { outDir: 'esm' }, cjs: { outDir: 'cjs' } },
+      },
+      snapshot: false,
+    })
+
+    for (const dir of ['esm', 'cjs']) {
+      expect(await fsExists(path.join(testDir, dir, 'old-file.js'))).toBe(false)
+    }
+    expect(await fsExists(path.join(testDir, 'esm/index.mjs'))).toBe(true)
+    expect(await fsExists(path.join(testDir, 'cjs/index.cjs'))).toBe(true)
+  })
 })
