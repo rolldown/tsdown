@@ -39,9 +39,6 @@ npx tsdown --config tsdown.config.ts
 
 # Watch mode
 npx tsdown --watch
-
-# Migrate from tsup
-npx tsdown-migrate
 ```
 
 ## Basic Configuration
@@ -336,7 +333,6 @@ export default defineConfig({
 tsdown                          # Build once
 tsdown --watch                  # Watch mode
 tsdown --config custom.ts       # Custom config
-npx tsdown-migrate              # Migrate from tsup
 
 # Output options
 tsdown --format esm,cjs        # Multiple formats
