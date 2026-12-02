@@ -134,6 +134,24 @@ describe('toObjectEntry', () => {
     })
   })
 
+  // `/*.ts` on POSIX, `C:/*.ts` on Windows (where picomatch scans base `C:`)
+  test('object entry with glob pattern at filesystem root', async (context) => {
+    const { testDir } = await writeFixtures(context, {})
+    const root = path.parse(testDir).root
+    const file = path.join(root, 'foo.ts')
+    // avoid touching the real filesystem root
+    const glob = vi
+      .spyOn(tinyglobby, 'glob')
+      .mockResolvedValueOnce([slash(path.relative(testDir, file))])
+    context.onTestFinished(() => glob.mockRestore())
+
+    const [result] = await toObjectEntry(
+      { 'lib/*': `${slash(root)}*.ts` },
+      testDir,
+    )
+    expect(result).toEqual({ 'lib/foo': file })
+  })
+
   test('glob pattern', async (context) => {
     const { testDir } = await writeFixtures(context, {
       'src/foo.ts': '',
