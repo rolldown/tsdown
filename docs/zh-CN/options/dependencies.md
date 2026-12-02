@@ -192,17 +192,6 @@ export default defineConfig({
 })
 ```
 
-## 从旧版选项迁移
-
-以下顶层选项已被废弃，请迁移到 `deps` 命名空间：
-
-| 废弃选项     | 新选项              |
-| ------------ | ------------------- |
-| `external`   | `deps.neverBundle`  |
-| `noExternal` | `deps.alwaysBundle` |
-
-请注意，废弃选项不能与其替代选项混用：同时设置 `external` 和 `deps.neverBundle`（或同时设置 `noExternal` 和 `deps.alwaysBundle`）会抛出错误。
-
 ## 总结
 
 - **默认行为**：

@@ -101,7 +101,7 @@ describe('node protocol', () => {
       files,
       options: {
         nodeProtocol: true,
-        external: ['express'],
+        deps: { neverBundle: ['express'] },
       },
     })
     expect(snapshot).toMatch(/from ['"]node:fs['"]/)

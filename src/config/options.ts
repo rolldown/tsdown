@@ -302,7 +302,7 @@ async function resolveFormatConfig(
     return ignore
   })
 
-  const depsConfig = resolveDepsConfig(userConfig, logger)
+  const depsConfig = resolveDepsConfig(userConfig)
 
   if (userConfig.cjsDefault != null) {
     logger.warn(

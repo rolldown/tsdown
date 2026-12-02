@@ -16,7 +16,6 @@ import { styleText } from '../utils/style.ts'
 import { shimFile } from './shims.ts'
 import type { ResolvedConfig, UserConfig } from '../config/types.ts'
 import type { TsdownBundle } from '../utils/chunks.ts'
-import type { Logger } from '../utils/logger.ts'
 import type { Arrayable } from '../utils/types.ts'
 import type { PackageJson } from 'pkg-types'
 import type { ExternalOption, Plugin, ResolvedId } from 'rolldown'
@@ -117,31 +116,10 @@ export interface ResolvedDepsConfig extends Pick<
   dts: Pick<ResolvedDepsConfig, 'alwaysBundle' | 'neverBundle'>
 }
 
-export function resolveDepsConfig(
-  config: UserConfig,
-  logger?: Logger,
-): ResolvedDepsConfig {
+export function resolveDepsConfig(config: UserConfig): ResolvedDepsConfig {
   let { neverBundle, alwaysBundle, onlyBundle, onlyImport, resolveDepSubpath } =
     config.deps || {}
 
-  if (config.external != null) {
-    if (neverBundle != null) {
-      throw new TypeError(
-        '`external` is deprecated. Cannot be used with `deps.neverBundle`.',
-      )
-    }
-    logger?.warn('`external` is deprecated. Use `deps.neverBundle` instead.')
-    neverBundle = config.external
-  }
-  if (config.noExternal != null) {
-    if (alwaysBundle != null) {
-      throw new TypeError(
-        '`noExternal` is deprecated. Cannot be used with `deps.alwaysBundle`.',
-      )
-    }
-    logger?.warn('`noExternal` is deprecated. Use `deps.alwaysBundle` instead.')
-    alwaysBundle = config.noExternal
-  }
   if (onlyBundle != null && onlyBundle !== false) {
     onlyBundle = toArray(onlyBundle)
   }
