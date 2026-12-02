@@ -2,7 +2,7 @@
 
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-require("./shared-Dgv-869i.cjs");
+require("./shared-D3j25QG8.cjs");
 // a.ts
 const a = 1;
 exports.a = a;
@@ -13,7 +13,7 @@ exports.a = a;
 
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-require("./shared-Dgv-869i.cjs");
+require("./shared-D3j25QG8.cjs");
 // b.ts
 const b = 2;
 exports.b = b;
@@ -39,12 +39,12 @@ globalThis.registered = true;
 
 ```
 
-## shared-Dgv-869i.cjs
+## shared-D3j25QG8.cjs
 
 ```cjs
 require("./style.css");
-require("./register-C9of2vfi.cjs");
 require("polyfill");
+require("./register-C9of2vfi.cjs");
 
 ```
 
