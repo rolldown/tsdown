@@ -22,7 +22,7 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 | `dts` | `false` | Auto if `types`/`typings` in package.json | Types generated automatically — usually desired |
 | `target` | _(none)_ | Reads `engines.node` from package.json | Compilation target auto-detected — usually desired |
 
-### Dependency Handling Defaults (tsdown v0.23+)
+### Dependency Handling Defaults (tsdown 1.0)
 
 - `dependencies`, `peerDependencies`, and `optionalDependencies` are all externalized by default. tsup only externalizes `dependencies` and `peerDependencies`, so `optionalDependencies` may switch from bundled to external after migration.
 - Other imports resolved from `node_modules` are bundled with a warning, unless whitelisted via `deps.onlyBundle`.
@@ -59,14 +59,14 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 | CSS inject | `injectStyle` | `css: { inject: true }` | Moved to css namespace |
 | Skip node_modules | `skipNodeModulesBundle` | `deps.neverBundle: true` | Externalize all dependencies |
 
-None of the old names in this table are recognized by tsdown v0.23+. The compatibility options (`outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted with deprecation warnings up to v0.22.14 and removed entirely in v0.23 — on v0.23+ leftovers are silently ignored at runtime. Always emit the tsdown names, and migrate in two stages (build on `tsdown@0.22.14` until zero deprecation warnings remain, then upgrade to `^0.23.0`+ — see SKILL.md).
+None of the old names in this table work in tsdown 1.0: they fail type checking and are ignored at runtime. Always emit the tsdown names and type-check the config (see SKILL.md).
 
 ### Dependency Options
 
-`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored — always emit the replacements.
+`external` and `noExternal` do not work in tsdown 1.0 either. Always emit the replacements.
 
-| Feature | tsup (deprecated) | tsdown (preferred) | Change |
-|---------|-------------------|--------------------|--------|
+| Feature | tsup | tsdown | Change |
+|---------|------|--------|--------|
 | External deps | `external` | `deps.neverBundle` | Moved to deps namespace |
 | Inline deps | `noExternal` | `deps.alwaysBundle` | Moved to deps namespace |
 

@@ -21,11 +21,8 @@ Migrate my tsup project to tsdown
 > [!WARNING]
 > Commit or back up your changes before migrating. The agent will modify your configuration files.
 
-> [!IMPORTANT]
-> Migration is a **two-stage** process. Install **tsdown v0.22.14** first: it is the last version that still accepts deprecated tsup-compatible options (with warnings). Newer versions of tsdown have removed these options entirely — they fail type checking and are silently ignored at runtime.
->
-> 1. Run your build on v0.22.14 and resolve **every** deprecation warning — zero warnings means your config is fully migrated.
-> 2. Only then upgrade `tsdown` to the latest version.
+> [!TIP]
+> Write the config as `tsdown.config.ts` with `defineConfig` and type-check it. Any unknown property is a tsup option that still needs mapping.
 
 You can also migrate by hand using the differences below.
 
@@ -60,7 +57,7 @@ Some options have been renamed for clarity:
 | `external: [...]`          | `deps: { neverBundle: [...] }`  | Moved to deps namespace            |
 | `noExternal: [...]`        | `deps: { alwaysBundle: [...] }` | Moved to deps namespace            |
 
-None of the old names work in the latest tsdown — they fail type checking and are silently ignored at runtime. Those that previously emitted deprecation warnings (`entryPoints`, `outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted up to tsdown v0.22.14 — if your config still uses any of them, migrate on v0.22.14 first. `external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23.
+None of the old names work in tsdown 1.0: they fail type checking and are ignored at runtime.
 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 

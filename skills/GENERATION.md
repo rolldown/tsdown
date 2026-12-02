@@ -157,6 +157,7 @@ git log --oneline 826755e..HEAD -- docs/
 | 2026-03-16 | — | Added tsdown-migrate skill with 3 reference files for AI-driven migration |
 | 2026-07-27 | 826755e | Refresh for v0.23: removed tsup compat options, `skipNodeModulesBundle`, `deps.onlyAllowBundle`, `dts.cjsReexport`; added `option-copy.md`; new `deps` options (`neverBundle: true`, `onlyImport`, `resolveDepSubpath`), `tsx` config loader, `--concurrency`, CSS modules, exe custom Node source; Node.js `^22.18.0 \|\| ^24.11.0 \|\| >=26.0.0`; two-stage tsup migration via v0.22.14 |
 | 2026-12-02 | — | Removed the `tsdown-migrate` CLI from `guide-migrate-from-tsup.md` and `SKILL.md`; migration now goes through the `tsdown-migrate` skill |
+| 2026-12-02 | — | Dropped the two-stage tsup migration via v0.22.14: migrate straight to tsdown 1.0 and verify by type-checking `tsdown.config.ts` (`tsdown-migrate` skill, `guide-migrate-from-tsup.md`) |
 
 ---
 

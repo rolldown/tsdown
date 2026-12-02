@@ -7,12 +7,12 @@ description: Migrate TypeScript library projects from tsup to tsdown. Provides c
 
 Knowledge base for AI agents to migrate tsup projects to tsdown — the Rolldown-powered library bundler.
 
-## Target Version: Two-Stage Migration
+## Target Version and Verification
 
-tsdown v0.23 removed all previously-deprecated tsup compatibility options — `bundle`, `outExtension`, `publicDir`, `removeNodeProtocol`, `injectStyle`, and `skipNodeModulesBundle` are no longer recognized. They fail TypeScript type checking and are **silently ignored at runtime**, so a missed mapping on v0.23+ produces wrong output without any error. Migrating directly to v0.23+ is therefore unsafe. tsdown **v0.22.14** is the last version that still accepts these options and flags each one with a deprecation warning, making it the safe migration checkpoint. Migrate in **two stages**:
+Migrate straight to the latest tsdown (`^1.0.0`). tsdown 1.0 accepts none of the tsup option names: leftovers fail type checking and are ignored at runtime, with no warning. Type checking is the completeness check:
 
-1. **Stage 1 — migrate on `tsdown@0.22.14`**: Install `tsdown@0.22.14`, migrate the config per the tables below, run a build, and resolve **every** deprecation warning by mapping each flagged tsup option to its real tsdown equivalent. The warnings are the completeness check — the migration is not done until the build produces **zero warnings**.
-2. **Stage 2 — upgrade to the latest tsdown (`^0.23.0` or newer)**: Only after a warning-free build on 0.22.14. Since the config no longer uses any removed compat options, the silent-ignore behavior of v0.23+ is no longer a risk.
+- Write the config as `tsdown.config.ts` and pass the config object directly to `defineConfig` from `tsdown`. JS/JSON configs and the package.json field are not type-checked, so convert them to `tsdown.config.ts` unless the user wants to keep them; in that case, check every key against the tables by hand.
+- After mapping, type-check the config (e.g. `tsc --noEmit` with `tsdown.config.ts` covered by the tsconfig). Each unknown-property error is a tsup option that still needs mapping. The migration is done when the config type-checks cleanly.
 
 ## Runtime Requirement
 
@@ -34,14 +34,14 @@ Recommended workflow when supporting Node.js 18 / 20:
 
 Follow these steps to migrate a tsup project:
 
-1. **Rename config file**: `tsup.config.*` → `tsdown.config.*`
+1. **Rename config file**: `tsup.config.*` → `tsdown.config.ts`
 2. **Update imports**: `'tsup'` → `'tsdown'`
 3. **Apply option mappings**: Rename/transform options per tables below
 4. **Preserve tsup defaults**: Explicitly set options that differ (format, clean, dts, target)
-5. **Update package.json**: Dependencies (Stage 1: `tsdown@0.22.14`), scripts, root config field
+5. **Update package.json**: Dependencies (`tsdown: ^1.0.0`), scripts, root config field
 6. **Remove unsupported options**: Replace with alternatives where available
-7. **Test build on 0.22.14**: Run `tsdown` and resolve every deprecation warning — zero warnings required
-8. **Upgrade to latest tsdown** (`^0.23.0` or newer) and verify the build again
+7. **Type-check the config**: No unknown-property errors may remain
+8. **Test build**: Run `tsdown` and verify the output
 
 ## Config File Migration
 
@@ -56,6 +56,8 @@ Follow these steps to migrate a tsup project:
 | `tsup.config.cjs` | `tsdown.config.cjs` |
 | `tsup.config.mjs` | `tsdown.config.mjs` |
 | `tsup.config.json` | `tsdown.config.json` |
+
+Prefer `tsdown.config.ts` for every source format, so the config can be type-checked.
 
 ### Import and Identifier Changes
 
@@ -87,14 +89,14 @@ Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 | `injectStyle: false` | _(remove)_ | Default behavior |
 | `skipNodeModulesBundle` | `deps: { neverBundle: true }` | Externalize all dependencies |
 
-None of the old names are recognized by tsdown v0.23+ — always emit the new names. The compatibility options (`outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted with deprecation warnings up to v0.22.14 and removed entirely in v0.23; on v0.23+ leftovers are silently ignored, not errors, so builds misbehave without warning. This is why Stage 1 runs on v0.22.14, where every leftover is flagged.
+None of the old names work in tsdown 1.0: they fail type checking and are ignored at runtime. Always emit the new names.
 
 ### Dependency Options
 
-`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored. Always emit the replacements.
+`external` and `noExternal` do not work in tsdown 1.0 either. Always emit the replacements.
 
-| tsup (deprecated) | tsdown (preferred) | Notes |
-|--------------------|--------------------|-------|
+| tsup | tsdown | Notes |
+|------|--------|-------|
 | `external: [...]` | `deps: { neverBundle: [...] }` | Moved to deps namespace |
 | `noExternal: [...]` | `deps: { alwaysBundle: [...] }` | Moved to deps namespace |
 
@@ -124,7 +126,7 @@ export default defineConfig({
 
 tsdown also adds `deps.onlyBundle` (whitelist of allowed bundled packages) — no tsup equivalent.
 
-Dependency handling defaults in tsdown v0.23+:
+Dependency handling defaults in tsdown 1.0:
 
 - `dependencies`, `peerDependencies`, and **`optionalDependencies`** are all externalized by default (tsup only externalizes `dependencies` and `peerDependencies`, so `optionalDependencies` may switch from bundled to external after migration).
 - `deps.resolveDepSubpath` (resolving subpath imports of externalized packages without an `exports` field) is **disabled by default**.
@@ -252,7 +254,7 @@ For detailed comparisons, see [guide-differences-detailed.md](references/guide-d
 Use this checklist when performing a migration:
 
 ```
-- [ ] Rename tsup.config.* → tsdown.config.*
+- [ ] Rename tsup.config.* → tsdown.config.ts
 - [ ] Update import from 'tsup' to 'tsdown'
 - [ ] Replace tsup/TSUP identifiers with tsdown/TSDOWN
 - [ ] Apply property renames (cjsInterop→cjsDefault, esbuildPlugins→plugins, outExtension→outExtensions, publicDir→copy, bundle→unbundle, removeNodeProtocol→nodeProtocol, injectStyle→css.inject)
@@ -261,9 +263,9 @@ Use this checklist when performing a migration:
 - [ ] Set explicit defaults to preserve tsup behavior (format, clean, dts, target)
 - [ ] Remove unsupported options (splitting, metafile, swc, etc.)
 - [ ] Update package.json scripts (tsup→tsdown)
-- [ ] Update package.json dependencies (Stage 1: tsdown@0.22.14)
+- [ ] Update package.json dependencies (tsdown ^1.0.0)
 - [ ] Rename root-level tsup config field if present
-- [ ] Run tsdown on 0.22.14 and resolve every deprecation warning (zero warnings required)
-- [ ] Upgrade to the latest tsdown (^0.23.0 or newer) and verify the build again
+- [ ] Type-check the config: no unknown-property errors (leftover tsup options)
+- [ ] Run tsdown and verify the build output
 - [ ] Suggest new tsdown features to the user
 ```
