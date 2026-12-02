@@ -71,28 +71,21 @@ npx tsdown-migrate --yes --no-install
 
 部分选项已重命名以提高清晰度：
 
-| tsup                       | tsdown                        | 说明                          |
-| -------------------------- | ----------------------------- | ----------------------------- |
-| `entryPoints`              | `entry`                       | 在 tsup 中也已弃用            |
-| `cjsInterop`               | `cjsDefault`                  | CJS 默认导出处理              |
-| `esbuildPlugins`           | `plugins`                     | 现使用 Rolldown/Unplugin 插件 |
-| `outExtension`             | `outExtensions`               | 自定义输出扩展名              |
-| `skipNodeModulesBundle`    | `deps: { neverBundle: true }` | 外部化所有依赖                |
-| `publicDir`                | `copy`                        | 复制静态文件到输出目录        |
-| `bundle: false`            | `unbundle: true`              | 转换为正向表达                |
-| `removeNodeProtocol: true` | `nodeProtocol: 'strip'`       | 更灵活，支持多种模式          |
-| `injectStyle: true`        | `css: { inject: true }`       | 移入 CSS 命名空间             |
+| tsup                       | tsdown                          | 说明                          |
+| -------------------------- | ------------------------------- | ----------------------------- |
+| `entryPoints`              | `entry`                         | 在 tsup 中也已弃用            |
+| `cjsInterop`               | `cjsDefault`                    | CJS 默认导出处理              |
+| `esbuildPlugins`           | `plugins`                       | 现使用 Rolldown/Unplugin 插件 |
+| `outExtension`             | `outExtensions`                 | 自定义输出扩展名              |
+| `skipNodeModulesBundle`    | `deps: { neverBundle: true }`   | 外部化所有依赖                |
+| `publicDir`                | `copy`                          | 复制静态文件到输出目录        |
+| `bundle: false`            | `unbundle: true`                | 转换为正向表达                |
+| `removeNodeProtocol: true` | `nodeProtocol: 'strip'`         | 更灵活，支持多种模式          |
+| `injectStyle: true`        | `css: { inject: true }`         | 移入 CSS 命名空间             |
+| `external: [...]`          | `deps: { neverBundle: [...] }`  | 移入 deps 命名空间            |
+| `noExternal: [...]`        | `deps: { alwaysBundle: [...] }` | 移入 deps 命名空间            |
 
-以上旧名称在最新版 tsdown 中均不可用——它们会导致类型检查失败，并在运行时被静默忽略。其中曾发出弃用警告的选项（`entryPoints`、`outExtension`、`skipNodeModulesBundle`、`publicDir`、`bundle`、`removeNodeProtocol`、`injectStyle`）在 tsdown v0.22.14 及之前的版本中仍可使用——如果您的配置仍在使用它们，请先在 v0.22.14 上完成迁移。
-
-### 已弃用但兼容的选项
-
-以下 tsup 选项在 tsdown 中仍然可用（向后兼容），但会发出弃用警告，**未来版本将会移除**。请立即迁移到推荐的替代方案。
-
-| tsup（已弃用）      | tsdown（推荐）                  | 说明               |
-| ------------------- | ------------------------------- | ------------------ |
-| `external: [...]`   | `deps: { neverBundle: [...] }`  | 移入 deps 命名空间 |
-| `noExternal: [...]` | `deps: { alwaysBundle: [...] }` | 移入 deps 命名空间 |
+以上旧名称在最新版 tsdown 中均不可用——它们会导致类型检查失败，并在运行时被静默忽略。其中曾发出弃用警告的选项（`entryPoints`、`outExtension`、`skipNodeModulesBundle`、`publicDir`、`bundle`、`removeNodeProtocol`、`injectStyle`）在 tsdown v0.22.14 及之前的版本中仍可使用——如果您的配置仍在使用它们，请先在 v0.22.14 上完成迁移。`external` 和 `noExternal` 在 tsdown v0.23 及之前的版本中仍可使用（会发出弃用警告）。
 
 tsdown 还新增了 `deps.onlyBundle`，用于白名单指定允许打包的依赖。
 

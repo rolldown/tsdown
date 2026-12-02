@@ -74,14 +74,6 @@ tsdown --tsconfig tsconfig.build.json
 
 另请参阅 [依赖处理](../options/dependencies.md)。
 
-## `--external <module>` {#external}
-
-::: warning 已废弃
-请使用 `--deps.never-bundle` 代替。
-:::
-
-`--deps.never-bundle` 的别名。
-
 ## `--minify`
 
 启用输出包的压缩以减少文件大小。压缩会移除不必要的字符并优化代码以用于生产环境。

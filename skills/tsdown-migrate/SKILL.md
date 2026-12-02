@@ -89,9 +89,9 @@ Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 
 None of the old names are recognized by tsdown v0.23+ — always emit the new names. The compatibility options (`outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted with deprecation warnings up to v0.22.14 and removed entirely in v0.23; on v0.23+ leftovers are silently ignored, not errors, so builds misbehave without warning. This is why Stage 1 runs on v0.22.14, where every leftover is flagged.
 
-### Deprecated but Still Accepted
+### Dependency Options
 
-`external` and `noExternal` are the **only** tsup option names tsdown v0.23 still accepts. They emit deprecation warnings, will be removed in a future version, and cannot be combined with their replacements (mixing `external` with `deps.neverBundle`, or `noExternal` with `deps.alwaysBundle`, throws an error). Always emit the replacements.
+`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored. Always emit the replacements.
 
 | tsup (deprecated) | tsdown (preferred) | Notes |
 |--------------------|--------------------|-------|

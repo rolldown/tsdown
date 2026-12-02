@@ -61,9 +61,9 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 
 None of the old names in this table are recognized by tsdown v0.23+. The compatibility options (`outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted with deprecation warnings up to v0.22.14 and removed entirely in v0.23 — on v0.23+ leftovers are silently ignored at runtime. Always emit the tsdown names, and migrate in two stages (build on `tsdown@0.22.14` until zero deprecation warnings remain, then upgrade to `^0.23.0`+ — see SKILL.md).
 
-### Deprecated but Still Accepted
+### Dependency Options
 
-`external` and `noExternal` are the only tsup option names tsdown v0.23 still accepts. They emit deprecation warnings, will be removed in a future version, and cannot be combined with their replacements (mixing them throws an error) — migrate immediately.
+`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored — always emit the replacements.
 
 | Feature | tsup (deprecated) | tsdown (preferred) | Change |
 |---------|-------------------|--------------------|--------|

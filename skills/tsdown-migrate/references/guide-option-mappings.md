@@ -158,9 +158,9 @@ export default defineConfig({
 
 `deps.neverBundle: true` externalizes **all** dependencies; use `deps.alwaysBundle` to opt specific imports back into the bundle.
 
-## Deprecated but Still Accepted
+## Dependency Options
 
-`external` and `noExternal` are the only tsup option names tsdown v0.23 still accepts. They emit deprecation warnings and will be removed in a future version — always emit the replacements. Combining the old and new forms (e.g. `external` together with `deps.neverBundle`) throws an error.
+`external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23 and removed in v1.0, where leftovers are silently ignored — always emit the replacements.
 
 ### external → deps.neverBundle
 
