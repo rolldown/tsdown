@@ -835,7 +835,7 @@
       "required": [],
       "additionalProperties": {}
     },
-    "ModuleSideEffectsRule": {
+    "ModuleSideEffectsRuleBase": {
       "type": "object",
       "properties": {
         "external": { "anyOf": [{ "const": false }, { "const": true }] },
@@ -843,6 +843,24 @@
       },
       "required": ["sideEffects"],
       "additionalProperties": false
+    },
+    "ModuleSideEffectsRule": {
+      "anyOf": [
+        { "$ref": "#/$defs/ModuleSideEffectsRuleBase" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/ModuleSideEffectsRuleBase" },
+            {
+              "type": "object",
+              "properties": {
+                "external": { "anyOf": [{ "const": false }, { "const": true }] }
+              },
+              "required": ["external"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
     },
     "TreeshakingOptions": {
       "type": "object",
@@ -858,7 +876,7 @@
             },
             { "const": "no-external" }
           ],
-          "description": "**Values:**\n\n- **`true`**: All modules are assumed to have side effects and will be included in the bundle even if none of their exports are used.\n- **`false`**: No modules have side effects. This enables aggressive tree-shaking, removing any modules whose exports are not used.\n- **`string[]`**: Array of module IDs that have side effects. Only modules in this list will be preserved if unused; all others can be tree-shaken when their exports are unused.\n- **`'no-external'`**: Assumes no external modules have side effects while preserving the default behavior for local modules.\n- **`ModuleSideEffectsRule[]`**: Array of rules with `test`, `external`, and `sideEffects` properties for fine-grained control.\n- **`function`**: Function that receives `(id, external)` and returns whether the module has side effects.\n\n**Important:** Setting this to `false` or using an array/string assumes that your modules and their dependencies have no side effects other than their exports. Only use this if you're certain that removing unused modules won't break your application.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
+          "description": "**Values:**\n\n- **`true`**: Uses package `sideEffects` metadata for bundled modules when available and static analysis otherwise. Rolldown generally treats external modules as having side effects.\n- **`false`**: Marks all modules as [side-effect-free](https://rolldown.rs/in-depth/dead-code-elimination#marking-entire-modules-as-side-effect-free).\n- **`string[]`**: Array of module IDs to treat as having side effects. All other modules are marked as side-effect-free.\n- **`'no-external'`**: Marks external modules as side-effect-free and bundled modules as having side effects, overriding package `sideEffects` metadata and static analysis. To mark only external modules as side-effect-free and preserve the default behavior for bundled modules, use `[{ external: true, sideEffects: false }]`.\n- **`ModuleSideEffectsRule[]`**: Uses the `sideEffects` value of the first matching rule. Each rule must set `test` or `external`. Unmatched modules use the same behavior as `true`.\n- **`function`**: Receives `(id, external)` and returns whether the module has side effects. Returning `undefined` uses the same behavior as `true`.\n\n**Important:** Mark a module as side-effect-free only if your application can skip evaluating it and any dependencies reached only through it.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
           "default": true
         },
         "annotations": {
@@ -1069,6 +1087,11 @@
         "invalidImportAttribute": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Whether to emit warnings when the options of a dynamic import are not statically analyzable while `experimental.importAttributes` is on.",
+          "default": true
+        },
+        "droppedImportAttribute": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Whether to emit warnings when the import attributes of an external module are dropped because the output format is not ESM.\n\nSee [Import attributes in Non-ESM Output Formats page](https://rolldown.rs/in-depth/non-esm-output-formats#import-attributes) for more details.",
           "default": true
         }
       },
@@ -1450,7 +1473,7 @@
               "additionalProperties": false
             }
           ],
-          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants.",
+          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants. `0` disables constant inlining.",
           "default": { "mode": "smart", "pass": 1 }
         },
         "pifeForModuleWrappers": {
@@ -1608,12 +1631,6 @@
                     "host": { "type": "string" },
                     "port": { "type": "number" },
                     "implement": { "type": "string" },
-                    "skipCommonRuntimeInjection": {
-                      "anyOf": [{ "const": false }, { "const": true }],
-                      "description": "Prevent Rolldown from prepending its common dev runtime to {@link implement }.\n\nDeprecated: Common runtime injection will be disabled by default in the future.\nInclude the common runtime in {@link implement } instead.",
-                      "deprecated": true,
-                      "default": false
-                    },
                     "lazy": {
                       "anyOf": [{ "const": false }, { "const": true }]
                     },
@@ -1631,7 +1648,7 @@
             },
             "chunkModulesOrder": {
               "anyOf": [{ "const": "exec-order" }, { "const": "module-id" }],
-              "description": "Control which order should be used when rendering modules in a chunk.\n\nAvailable options:\n- `exec-order`: Almost equivalent to the topological order of the module graph, but specially handling when module graph has cycle.\n- `module-id`: This is more friendly for gzip compression, especially for some javascript static asset lib (e.g. icon library)\n\n> [!NOTE]\n> Try to sort the modules by their module id if possible (Since rolldown scope hoist all modules in the chunk, we only try to sort those modules by module id if we could ensure runtime behavior is correct after sorting).",
+              "description": "Control which order should be used when rendering modules in a chunk.\n\nAvailable options:\n- `exec-order`: Almost equivalent to the topological order of the module graph, but specially handling when module graph has cycle.\n- `module-id`: This is more friendly for gzip compression, especially for some JavaScript static asset lib (e.g. icon library)\n\n> [!NOTE]\n> Try to sort the modules by their module id if possible (Since rolldown scope hoist all modules in the chunk, we only try to sort those modules by module id if we could ensure runtime behavior is correct after sorting).",
               "default": "exec-order"
             },
             "attachDebugInfo": {
@@ -1651,13 +1668,22 @@
                   "type": "object",
                   "properties": {
                     "baseUrl": { "type": "string" },
-                    "fileName": { "type": "string" }
+                    "fileName": { "type": "string" },
+                    "include": {
+                      "anyOf": [
+                        { "type": "string" },
+                        {
+                          "type": "array",
+                          "items": { "$ref": "#/$defs/StringOrRegExp" }
+                        }
+                      ]
+                    }
                   },
                   "required": [],
                   "additionalProperties": false
                 }
               ],
-              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `experimentalInlineCommonChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
+              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `experimentalInlineCommonChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nSet `include` to map only the chunks whose name matches, which keeps the map small in a\nlarge app. A string has to equal the chunk name. A regular expression is tested against\nit. Chunks outside the map are imported by their content-hashed filename as usual.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
               "default": false
             },
             "onDemandWrapping": {
@@ -2586,8 +2612,12 @@
       "properties": {
         "maxSize": {
           "type": "number",
-          "description": "Inline eligible automatic common chunks whose size is strictly smaller than this value.\nSize is the sum of their modules' transformed source sizes in bytes, before rendering,\nminification and compression.\n\nMust be a non-negative safe integer or `Infinity`. `0` disables inlining.\n`Infinity` removes the size limit.",
+          "description": "Inline eligible automatic common chunks whose size is strictly smaller than this value.\nSize is the sum of their modules' sizes in bytes, before rendering, minification and\ncompression. A module's size is the `declaredModuleSize` a `load` or `transform` hook\nreturns, or else the size of its transformed source.\n\nMust be a non-negative safe integer or `Infinity`. `0` disables inlining.\n`Infinity` removes the size limit.",
           "default": 0
+        },
+        "maxDuplicatedSize": {
+          "type": "number",
+          "description": "Keep a common chunk as a file when its size times the number of files beyond the first that\nwould print a copy reaches this value. Size is measured as for `maxSize`.\n\nMust be a non-negative safe integer or `Infinity`. `Infinity` removes the limit."
         },
         "exclude": {
           "anyOf": [
@@ -2933,7 +2963,7 @@
         },
         "strictExecutionOrder": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n{@linkcode CodeSplittingOptions.experimentalInlineCommonChunksexperimentalInlineCommonChunks}\nwith a `maxSize` above `0` turns this option on when it is omitted.",
+          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\nWithout this option, a module in an entry chunk runs after the common chunks that the entry imports, even when the entry imports it first. See [Respecting Execution Order doesn't take precedence](https://rolldown.rs/in-depth/automatic-code-splitting#respecting-execution-order-doesn-t-take-precedence).\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n{@linkcode CodeSplittingOptions.experimentalInlineCommonChunksexperimentalInlineCommonChunks}\nwith a `maxSize` above `0` turns this option on when it is omitted.",
           "default": false
         },
         "strict": {

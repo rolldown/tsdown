@@ -1,7 +1,7 @@
 ## a.mjs
 
 ```mjs
-import "./shared-D6Dgssvn.mjs";
+import "./shared-D6TcfI7r.mjs";
 // a.ts
 const a = 1;
 export { a };
@@ -11,7 +11,7 @@ export { a };
 ## b.mjs
 
 ```mjs
-import "./shared-D6Dgssvn.mjs";
+import "./shared-D6TcfI7r.mjs";
 // b.ts
 const b = 2;
 export { b };
@@ -37,11 +37,11 @@ export {};
 
 ```
 
-## shared-D6Dgssvn.mjs
+## shared-D6TcfI7r.mjs
 
 ```mjs
-import "./register-CTzf4skp.mjs";
 import "polyfill";
+import "./register-CTzf4skp.mjs";
 export {};
 
 ```

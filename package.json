@@ -151,7 +151,7 @@
     "verkit": "catalog:prod"
   },
   "inlinedDependencies": {
-    "package-manager-detector": "1.9.0",
+    "package-manager-detector": "1.10.0",
     "pkg-types": "2.4.0"
   },
   "devDependencies": {
