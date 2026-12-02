@@ -8,6 +8,7 @@ import {
 } from './exports.ts'
 import type { ResolvedConfig } from '../../config/types.ts'
 import type { ChunksByFormat, RolldownChunk } from '../../utils/chunks.ts'
+import type { PackageJson } from 'pkg-types'
 
 const cwd = process.cwd()
 const FAKE_PACKAGE_JSON = {
@@ -23,7 +24,7 @@ function generateExports(
     css?: ResolvedConfig['css']
     logger?: ResolvedConfig['logger']
   } = {},
-  pkg = FAKE_PACKAGE_JSON,
+  pkg: PackageJson = FAKE_PACKAGE_JSON,
 ) {
   return _generateExports(pkg, chunks, {
     exports: {},
@@ -1192,6 +1193,74 @@ describe('generateExports', () => {
     await expect(results).resolves.toMatchObject({
       bin: undefined,
     })
+  })
+
+  test('bin: implicit auto-detect without package name', async ({ expect }) => {
+    const pkg = { packageJsonPath: path.join(cwd, 'package.json') }
+    const results = generateExports(
+      { es: [genChunk('index.js')] },
+      { exports: {} },
+      pkg,
+    )
+    await expect(results).resolves.toMatchObject({
+      bin: undefined,
+      exports: { '.': './index.js' },
+    })
+
+    const warnings: string[] = []
+    const logger = {
+      ...globalLogger,
+      warn: (...msgs: any[]) => {
+        warnings.push(msgs.join(' '))
+      },
+    }
+    const withShebang = await generateExports(
+      {
+        es: [genChunk('cli.js', true, undefined, '#!/usr/bin/env node\n')],
+      },
+      { exports: {}, logger },
+      pkg,
+    )
+    expect(withShebang.bin).toBeUndefined()
+    expect(warnings).toEqual([
+      expect.stringContaining('`package.json` has no `name`'),
+    ])
+  })
+
+  test('bin: true without package name throws', async ({ expect }) => {
+    const results = generateExports(
+      {
+        es: [genChunk('cli.js', true, undefined, '#!/usr/bin/env node\n')],
+      },
+      { exports: { bin: true } },
+      { packageJsonPath: path.join(cwd, 'package.json') },
+    )
+    await expect(results).rejects.toThrow('Package name is required')
+  })
+
+  test('bin: object form works without package name', async ({ expect }) => {
+    const chunks = {
+      es: [
+        genChunk(
+          'cli.js',
+          true,
+          path.resolve('./src/cli.ts'),
+          '#!/usr/bin/env node\n',
+        ),
+      ],
+    }
+    const pkg = { packageJsonPath: path.join(cwd, 'package.json') }
+
+    await expect(
+      generateExports(chunks, { exports: { bin: './src/cli.ts' } }, pkg),
+    ).rejects.toThrow('Package name is required')
+    await expect(
+      generateExports(
+        chunks,
+        { exports: { bin: { tool: './src/cli.ts' } } },
+        pkg,
+      ),
+    ).resolves.toMatchObject({ bin: { tool: './cli.js' } })
   })
 
   test('generate css publish exports', async ({ expect }) => {
