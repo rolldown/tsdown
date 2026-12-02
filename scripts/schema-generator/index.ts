@@ -425,13 +425,19 @@ function parseLiteralDefault(
 
   const file = ts.createSourceFile(
     '__default.ts',
-    `(${source})`,
+    // The newline keeps a trailing `// comment` from swallowing the paren
+    `(${source}\n)`,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TS,
   )
   const statement = file.statements[0]
   if (!statement || !ts.isExpressionStatement(statement)) return undefined
+  // Prose such as "`true` with the 'es2015' preset" parses with error recovery
+  // into several statements; only accept text that is a single expression.
+  if (file.statements.length !== 1 || statement.end !== file.text.length) {
+    return undefined
+  }
   return parseLiteralExpression(statement.expression)
 }
 
