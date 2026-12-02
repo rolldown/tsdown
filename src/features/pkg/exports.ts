@@ -144,8 +144,10 @@ export interface ExportsOptions {
    *
    * - *Unset* (default): Soft auto-detect. Scans entry chunks for shebangs
    *   (e.g. `#!/usr/bin/env node`). If exactly one is found, it is used as
-   *   the bin entry. If multiple are found, a warning is shown and no `bin`
-   *   field is written. If none are found, nothing happens silently.
+   *   the bin entry, named after the package (a warning is shown instead if
+   *   `package.json` has no `name`). If multiple are found, a warning is
+   *   shown and no `bin` field is written. If none are found, nothing
+   *   happens silently.
    * - `true`: Strict auto-detect. Same as the default, but throws if
    *   multiple shebang entries are found, and warns if none are found.
    *   Use this when your package is known to ship a CLI and you want to
@@ -154,7 +156,8 @@ export interface ExportsOptions {
    *   present.
    * - `string`: Use the given source file path (relative to `cwd`) as the
    *   CLI entry. The command name is derived from the package name without
-   *   its scope. Warns if the source file does not contain a shebang.
+   *   its scope, so `package.json` must have a `name`. Warns if the source
+   *   file does not contain a shebang.
    * - `Record<string, string>`: Explicitly map command names to source file
    *   paths (relative to `cwd`). Warns for each source file that does not
    *   contain a shebang.
@@ -512,6 +515,16 @@ function generateBin(
   if (bin === false) return
 
   if (bin === true || bin === undefined || typeof bin === 'string') {
+    // The command name is derived from the package name, so an unnamed
+    // package can only use the object form. The default soft auto-detect
+    // skips with a warning below instead.
+    if (bin !== undefined && !pkg.name) {
+      throw new Error(
+        'Package name is required to derive the command name for `bin`. Use `exports.bin: { command: "./src/file.ts" }` instead.',
+      )
+    }
+    const binName = pkg.name?.[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
+
     if (bin === true || bin === undefined) {
       let detected: string | undefined
       const seen = new Set<string>()
@@ -551,13 +564,13 @@ function generateBin(
         }
         return
       }
-      if (bin === undefined && !pkg.name) {
+      if (!binName) {
         logger.warn(
           'An entry chunk with a shebang was found, but `bin` cannot be generated because `package.json` has no `name`. Use `exports.bin: { command: "./src/file.ts" }` to configure it explicitly.',
         )
         return
       }
-      return { [getBinName()]: detected }
+      return { [binName]: detected }
     }
 
     if (typeof bin === 'string') {
@@ -565,7 +578,7 @@ function generateBin(
       if (!match) {
         throw new Error(`Could not find output chunk for bin entry "${bin}"`)
       }
-      return { [getBinName()]: devExports ? normalizeSource(bin) : match }
+      return { [binName!]: devExports ? normalizeSource(bin) : match }
     }
   }
 
@@ -581,15 +594,6 @@ function generateBin(
     result[cmdName] = devExports ? normalizeSource(sourcePath) : match
   }
   return result
-
-  function getBinName(): string {
-    if (!pkg.name) {
-      throw new Error(
-        'Package name is required to derive the command name for `bin`. Use `exports.bin: { command: "./src/file.ts" }` instead.',
-      )
-    }
-    return pkg.name[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
-  }
 
   function normalizeSource(sourcePath: string): string {
     const resolved = path.resolve(cwd, sourcePath)
