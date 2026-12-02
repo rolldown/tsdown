@@ -129,7 +129,7 @@
             { "type": "array", "items": { "$ref": "#/$defs/ModuleFormat" } },
             { "$ref": "#/$defs/Partial" }
           ],
-          "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD",
+          "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nPass an object to override options per format. Each format is built as if\nit were a separate config: the format's options are deep-merged into the\nrest of this config before resolution, so options derived from others\n(e.g. `clean` from `outDir`) follow the per-format values. `copy` and\n`onSuccess` inherited from this config only run for the first format.",
           "default": "esm"
         },
         "globalName": { "type": "string" },
@@ -271,7 +271,7 @@
           "description": "Files or patterns to not watch while in watch mode."
         },
         "devtools": {
-          "$ref": "#/$defs/WithEnabled",
+          "$ref": "#/$defs/WithEnabled_275884b0",
           "description": "**[experimental]** Enable devtools.\n\nDevTools is still under development, and this is for early testers only.\n\nThis may slow down the build process significantly.",
           "default": false
         },
@@ -299,7 +299,7 @@
           "default": false
         },
         "report": {
-          "$ref": "#/$defs/WithEnabled_64c49380",
+          "$ref": "#/$defs/WithEnabled",
           "description": "Enable size reporting after bundling.",
           "default": true
         },
@@ -497,7 +497,7 @@
               { "type": "array", "items": { "$ref": "#/$defs/ModuleFormat" } },
               { "$ref": "#/$defs/Partial" }
             ],
-            "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD",
+            "description": "Output format(s). Available formats are\n- `esm`: ESM\n- `cjs`: CommonJS\n- `iife`: IIFE\n- `umd`: UMD\n\nPass an object to override options per format. Each format is built as if\nit were a separate config: the format's options are deep-merged into the\nrest of this config before resolution, so options derived from others\n(e.g. `clean` from `outDir`) follow the per-format values. `copy` and\n`onSuccess` inherited from this config only run for the first format.",
             "default": "esm"
           },
           "globalName": { "type": "string" },
@@ -639,7 +639,7 @@
             "description": "Files or patterns to not watch while in watch mode."
           },
           "devtools": {
-            "$ref": "#/$defs/WithEnabled",
+            "$ref": "#/$defs/WithEnabled_275884b0",
             "description": "**[experimental]** Enable devtools.\n\nDevTools is still under development, and this is for early testers only.\n\nThis may slow down the build process significantly.",
             "default": false
           },
@@ -667,7 +667,7 @@
             "default": false
           },
           "report": {
-            "$ref": "#/$defs/WithEnabled_64c49380",
+            "$ref": "#/$defs/WithEnabled",
             "description": "Enable size reporting after bundling.",
             "default": true
           },
@@ -1945,7 +1945,7 @@
       "required": [],
       "additionalProperties": {}
     },
-    "Omit": {
+    "Omit_98b22793": {
       "type": "object",
       "properties": {},
       "required": [],
@@ -1972,7 +1972,7 @@
             "unknown": {
               "anyOf": [
                 { "$ref": "#/$defs/UnknownVisitors" },
-                { "$ref": "#/$defs/Omit" }
+                { "$ref": "#/$defs/Omit_98b22793" }
               ]
             },
             "custom": {
@@ -2254,6 +2254,62 @@
       },
       "required": ["from"],
       "additionalProperties": false
+    },
+    "ReportOptions": {
+      "type": "object",
+      "properties": {
+        "gzip": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Enable/disable gzip-compressed size reporting.\nCompressing large output files can be slow, so disabling this may increase build performance for large projects.",
+          "default": true
+        },
+        "brotli": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Enable/disable brotli-compressed size reporting.\nCompressing large output files can be slow, so disabling this may increase build performance for large projects.",
+          "default": false
+        },
+        "maxCompressSize": {
+          "type": "number",
+          "description": "Skip reporting compressed size for files larger than this size.",
+          "default": 1000000
+        },
+        "summary": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Only report the total size, skipping the per-file breakdown.\nUseful for libraries that emit many files in unbundle mode.",
+          "default": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "WithEnabled": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/ReportOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
     },
     "CompressOptionsKeepNames": {
       "type": "object",
@@ -2975,562 +3031,6 @@
       "required": [],
       "additionalProperties": false
     },
-    "Partial_6b66b23d": {},
-    "PackageJsonScripts": {
-      "type": "object",
-      "properties": {
-        "format": { "type": "string" },
-        "watch": { "type": "string" },
-        "build": { "type": "string" },
-        "coverage": { "type": "string" },
-        "deploy": { "type": "string" },
-        "dev": { "type": "string" },
-        "lint": { "type": "string" },
-        "preview": { "type": "string" },
-        "release": { "type": "string" },
-        "typecheck": { "type": "string" },
-        "dependencies": { "type": "string" },
-        "prepublishOnly": { "type": "string" },
-        "install": { "type": "string" },
-        "pack": { "type": "string" },
-        "prepare": { "type": "string" },
-        "publish": { "type": "string" },
-        "restart": { "type": "string" },
-        "start": { "type": "string" },
-        "stop": { "type": "string" },
-        "test": { "type": "string" },
-        "version": { "type": "string" },
-        "preinstall": { "type": "string" },
-        "prepack": { "type": "string" },
-        "preprepare": { "type": "string" },
-        "prepublish": { "type": "string" },
-        "prerestart": { "type": "string" },
-        "prestart": { "type": "string" },
-        "prestop": { "type": "string" },
-        "pretest": { "type": "string" },
-        "preversion": { "type": "string" },
-        "postinstall": { "type": "string" },
-        "postpack": { "type": "string" },
-        "postprepare": { "type": "string" },
-        "postpublish": { "type": "string" },
-        "postrestart": { "type": "string" },
-        "poststart": { "type": "string" },
-        "poststop": { "type": "string" },
-        "posttest": { "type": "string" },
-        "postversion": { "type": "string" },
-        "pnpm:devPreinstall": { "type": "string" }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "PackageJsonPerson": {
-      "anyOf": [
-        { "type": "string" },
-        {
-          "type": "object",
-          "properties": {
-            "name": { "type": "string" },
-            "email": { "type": "string" },
-            "url": { "type": "string" }
-          },
-          "required": ["name"],
-          "additionalProperties": false
-        }
-      ]
-    },
-    "PackageJsonFunding": {
-      "anyOf": [
-        { "type": "string" },
-        {
-          "type": "object",
-          "properties": {
-            "url": { "type": "string" },
-            "type": { "type": "string" }
-          },
-          "required": ["url"],
-          "additionalProperties": false
-        }
-      ]
-    },
-    "PackageJsonExportsObject": {
-      "type": "object",
-      "properties": {
-        "node": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        "browser": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        "import": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        "default": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        ".": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        "require": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        },
-        "types": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ]
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "Record_8271238f": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": {
-        "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/Record_519c04ca" }]
-      }
-    },
-    "Record_a27e6bc8": {
-      "type": "object",
-      "properties": {},
-      "required": [],
-      "additionalProperties": { "$ref": "#/$defs/Record_37e242ce" }
-    },
-    "Pick_775af58d": {
-      "type": "object",
-      "properties": {
-        "browser": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/Record_2f375fb3" }
-          ],
-          "description": "If your module is meant to be used client-side the browser field should be used instead of the main field. This is helpful to hint users that it might rely on primitives that aren’t available in Node.js modules. (e.g. window)"
-        },
-        "module": {
-          "type": "string",
-          "description": "Non-Standard Node.js alternate entry-point to main.\nAn initial implementation for supporting CJS packages (from main), and use module for ESM modules."
-        },
-        "exports": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ],
-          "description": "Alternate and extensible alternative to \"main\" entry point.\n\nWhen using `{type: \"module\"}`, any ESM module file MUST end with `.mjs` extension.\n\nDocs:\n- https://nodejs.org/docs/latest-v14.x/api/esm.html#esm_exports_sugar"
-        },
-        "types": {
-          "type": "string",
-          "description": "TypeScript typings, typically ending by `.d.ts`."
-        },
-        "bin": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/Record_519c04ca" }
-          ],
-          "description": "A map of command name to local file name. On install, npm will symlink that file into `prefix/bin` for global installs, or `./node_modules/.bin/` for local installs."
-        },
-        "main": {
-          "type": "string",
-          "description": "The main field is a module ID that is the primary entry point to your program. That is, if your package is named `foo`, and a user installs it, and then does `require(\"foo\")`, then your main module’s exports object will be returned.\nThis should be a module ID relative to the root of your package folder.\nFor most modules, it makes the most sense to have a main script and often not much else."
-        },
-        "typings": {
-          "type": "string",
-          "description": "This field is synonymous with `types`."
-        },
-        "unpkg": {
-          "type": "string",
-          "description": "The `unpkg` field is used to specify the URL to a UMD module for your package. This is used by default in the unpkg.com CDN service."
-        },
-        "typesVersions": {
-          "$ref": "#/$defs/Record_a27e6bc8",
-          "description": "The field is used to specify different TypeScript declaration files for\ndifferent versions of TypeScript, allowing for version-specific type definitions."
-        },
-        "os": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "You can specify which operating systems your module will run on:\n```json\n{\n  \"os\": [\"darwin\", \"linux\"]\n}\n```\nYou can also block instead of allowing operating systems, just prepend the blocked os with a '!':\n```json\n{\n  \"os\": [\"!win32\"]\n}\n```\nThe host operating system is determined by `process.platform`\nIt is allowed to both block and allow an item, although there isn't any good reason to do this."
-        },
-        "cpu": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "If your code only runs on certain cpu architectures, you can specify which ones.\n```json\n{\n  \"cpu\": [\"x64\", \"ia32\"]\n}\n```\nLike the `os` option, you can also block architectures:\n```json\n{\n  \"cpu\": [\"!arm\", \"!mips\"]\n}\n```\nThe host architecture is determined by `process.arch`"
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "PackageJsonWithPath": {
-      "type": "object",
-      "properties": {
-        "packageJsonPath": { "type": "string" },
-        "name": {
-          "type": "string",
-          "description": "The name is what your thing is called.\nSome rules:\n- The name must be less than or equal to 214 characters. This includes the scope for scoped packages.\n- The name can’t start with a dot or an underscore.\n- New packages must not have uppercase letters in the name.\n- The name ends up being part of a URL, an argument on the command line, and a folder name. Therefore, the name can’t contain any non-URL-safe characters."
-        },
-        "version": {
-          "type": "string",
-          "description": "Version must be parseable by `node-semver`, which is bundled with npm as a dependency. (`npm install semver` to use it yourself.)"
-        },
-        "description": {
-          "type": "string",
-          "description": "Put a description in it. It’s a string. This helps people discover your package, as it’s listed in `npm search`."
-        },
-        "keywords": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Put keywords in it. It’s an array of strings. This helps people discover your package as it’s listed in `npm search`."
-        },
-        "homepage": {
-          "type": "string",
-          "description": "The url to the project homepage."
-        },
-        "bugs": {
-          "anyOf": [
-            { "type": "string" },
-            {
-              "type": "object",
-              "properties": {
-                "url": { "type": "string" },
-                "email": { "type": "string" }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ],
-          "description": "The url to your project’s issue tracker and / or the email address to which issues should be reported. These are helpful for people who encounter issues with your package."
-        },
-        "license": {
-          "type": "string",
-          "description": "You should specify a license for your package so that people know how they are permitted to use it, and any restrictions you’re placing on it."
-        },
-        "repository": {
-          "anyOf": [
-            { "type": "string" },
-            {
-              "type": "object",
-              "properties": {
-                "type": { "type": "string" },
-                "url": { "type": "string" },
-                "directory": {
-                  "type": "string",
-                  "description": "If the `package.json` for your package is not in the root directory (for example if it is part of a monorepo), you can specify the directory in which it lives:"
-                }
-              },
-              "required": ["type", "url"],
-              "additionalProperties": false
-            }
-          ],
-          "description": "Specify the place where your code lives. This is helpful for people who want to contribute. If the git repo is on GitHub, then the `npm docs` command will be able to find you.\nFor GitHub, GitHub gist, Bitbucket, or GitLab repositories you can use the same shortcut syntax you use for npm install:"
-        },
-        "scripts": {
-          "$ref": "#/$defs/PackageJsonScripts",
-          "description": "The `scripts` field is a dictionary containing script commands that are run at various times in the lifecycle of your package."
-        },
-        "private": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "If you set `\"private\": true` in your package.json, then npm will refuse to publish it."
-        },
-        "author": {
-          "anyOf": [
-            { "type": "string" },
-            {
-              "type": "object",
-              "properties": {
-                "name": { "type": "string" },
-                "email": { "type": "string" },
-                "url": { "type": "string" }
-              },
-              "required": ["name"],
-              "additionalProperties": false
-            }
-          ],
-          "description": "The “author” is one person."
-        },
-        "contributors": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/PackageJsonPerson" },
-          "description": "“contributors” is an array of people."
-        },
-        "funding": {
-          "anyOf": [
-            { "type": "string" },
-            {
-              "type": "object",
-              "properties": {
-                "url": { "type": "string" },
-                "type": { "type": "string" }
-              },
-              "required": ["url"],
-              "additionalProperties": false
-            },
-            {
-              "type": "array",
-              "items": { "$ref": "#/$defs/PackageJsonFunding" }
-            }
-          ],
-          "description": "An object containing a URL that provides up-to-date information\nabout ways to help fund development of your package,\na string URL, or an array of objects and string URLs"
-        },
-        "files": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "The optional `files` field is an array of file patterns that describes the entries to be included when your package is installed as a dependency. File patterns follow a similar syntax to `.gitignore`, but reversed: including a file, directory, or glob pattern (`*`, `**\\/*`, and such) will make it so that file is included in the tarball when it’s packed. Omitting the field will make it default to `[\"*\"]`, which means it will include all files."
-        },
-        "main": {
-          "type": "string",
-          "description": "The main field is a module ID that is the primary entry point to your program. That is, if your package is named `foo`, and a user installs it, and then does `require(\"foo\")`, then your main module’s exports object will be returned.\nThis should be a module ID relative to the root of your package folder.\nFor most modules, it makes the most sense to have a main script and often not much else."
-        },
-        "browser": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/Record_2f375fb3" }
-          ],
-          "description": "If your module is meant to be used client-side the browser field should be used instead of the main field. This is helpful to hint users that it might rely on primitives that aren’t available in Node.js modules. (e.g. window)"
-        },
-        "unpkg": {
-          "type": "string",
-          "description": "The `unpkg` field is used to specify the URL to a UMD module for your package. This is used by default in the unpkg.com CDN service."
-        },
-        "bin": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/Record_519c04ca" }
-          ],
-          "description": "A map of command name to local file name. On install, npm will symlink that file into `prefix/bin` for global installs, or `./node_modules/.bin/` for local installs."
-        },
-        "man": {
-          "anyOf": [
-            { "type": "string" },
-            { "type": "array", "items": { "type": "string" } }
-          ],
-          "description": "Specify either a single file or an array of filenames to put in place for the `man` program to find."
-        },
-        "dependencies": {
-          "$ref": "#/$defs/Record_519c04ca",
-          "description": "Dependencies are specified in a simple object that maps a package name to a version range. The version range is a string which has one or more space-separated descriptors. Dependencies can also be identified with a tarball or git URL."
-        },
-        "devDependencies": {
-          "$ref": "#/$defs/Record_519c04ca",
-          "description": "If someone is planning on downloading and using your module in their program, then they probably don’t want or need to download and build the external test or documentation framework that you use.\nIn this case, it’s best to map these additional items in a `devDependencies` object."
-        },
-        "optionalDependencies": {
-          "$ref": "#/$defs/Record_519c04ca",
-          "description": "If a dependency can be used, but you would like npm to proceed if it cannot be found or fails to install, then you may put it in the `optionalDependencies` object. This is a map of package name to version or url, just like the `dependencies` object. The difference is that build failures do not cause installation to fail."
-        },
-        "peerDependencies": {
-          "$ref": "#/$defs/Record_519c04ca",
-          "description": "In some cases, you want to express the compatibility of your package with a host tool or library, while not necessarily doing a `require` of this host. This is usually referred to as a plugin. Notably, your module may be exposing a specific interface, expected and specified by the host documentation."
-        },
-        "types": {
-          "type": "string",
-          "description": "TypeScript typings, typically ending by `.d.ts`."
-        },
-        "typings": {
-          "type": "string",
-          "description": "This field is synonymous with `types`."
-        },
-        "module": {
-          "type": "string",
-          "description": "Non-Standard Node.js alternate entry-point to main.\nAn initial implementation for supporting CJS packages (from main), and use module for ESM modules."
-        },
-        "type": {
-          "anyOf": [{ "const": "module" }, { "const": "commonjs" }],
-          "description": "Make main entry-point be loaded as an ESM module, support \"export\" syntax instead of \"require\"\n\nDocs:\n- https://nodejs.org/docs/latest-v14.x/api/esm.html#esm_package_json_type_field",
-          "default": "commonjs"
-        },
-        "exports": {
-          "anyOf": [
-            { "type": "string" },
-            { "$ref": "#/$defs/PackageJsonExportsObject" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  { "type": "string" },
-                  { "$ref": "#/$defs/PackageJsonExportsObject" }
-                ]
-              }
-            }
-          ],
-          "description": "Alternate and extensible alternative to \"main\" entry point.\n\nWhen using `{type: \"module\"}`, any ESM module file MUST end with `.mjs` extension.\n\nDocs:\n- https://nodejs.org/docs/latest-v14.x/api/esm.html#esm_exports_sugar"
-        },
-        "imports": {
-          "$ref": "#/$defs/Record_8271238f",
-          "description": "Docs:\n- https://nodejs.org/api/packages.html#imports"
-        },
-        "workspaces": {
-          "anyOf": [
-            { "type": "array", "items": { "type": "string" } },
-            {
-              "type": "object",
-              "properties": {
-                "packages": {
-                  "type": "array",
-                  "items": { "type": "string" },
-                  "description": "Workspace package paths. Glob patterns are supported."
-                },
-                "nohoist": {
-                  "type": "array",
-                  "items": { "type": "string" },
-                  "description": "Packages to block from hoisting to the workspace root.\nUses glob patterns to match module paths in the dependency tree.\n\nDocs:\n- https://classic.yarnpkg.com/blog/2018/02/15/nohoist/"
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ],
-          "description": "The field is used to define a set of sub-packages (or workspaces) within a monorepo.\n\nThis field is an array of glob patterns or an object with specific configurations for managing\nmultiple packages in a single repository."
-        },
-        "typesVersions": {
-          "$ref": "#/$defs/Record_a27e6bc8",
-          "description": "The field is used to specify different TypeScript declaration files for\ndifferent versions of TypeScript, allowing for version-specific type definitions."
-        },
-        "os": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "You can specify which operating systems your module will run on:\n```json\n{\n  \"os\": [\"darwin\", \"linux\"]\n}\n```\nYou can also block instead of allowing operating systems, just prepend the blocked os with a '!':\n```json\n{\n  \"os\": [\"!win32\"]\n}\n```\nThe host operating system is determined by `process.platform`\nIt is allowed to both block and allow an item, although there isn't any good reason to do this."
-        },
-        "cpu": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "If your code only runs on certain cpu architectures, you can specify which ones.\n```json\n{\n  \"cpu\": [\"x64\", \"ia32\"]\n}\n```\nLike the `os` option, you can also block architectures:\n```json\n{\n  \"cpu\": [\"!arm\", \"!mips\"]\n}\n```\nThe host architecture is determined by `process.arch`"
-        },
-        "publishConfig": {
-          "allOf": [
-            {
-              "type": "object",
-              "properties": {
-                "registry": {
-                  "type": "string",
-                  "description": "The registry that will be used if the package is published."
-                },
-                "tag": {
-                  "type": "string",
-                  "description": "The tag that will be used if the package is published."
-                },
-                "access": {
-                  "anyOf": [{ "const": "public" }, { "const": "restricted" }],
-                  "description": "The access level that will be used if the package is published."
-                },
-                "executableFiles": {
-                  "type": "array",
-                  "items": { "type": "string" },
-                  "description": "**pnpm-only**\n\nBy default, for portability reasons, no files except those listed in\nthe bin field will be marked as executable in the resulting package\narchive. The executableFiles field lets you declare additional fields\nthat must have the executable flag (+x) set even if\nthey aren't directly accessible through the bin field."
-                },
-                "directory": {
-                  "type": "string",
-                  "description": "**pnpm-only**\n\nYou also can use the field `publishConfig.directory` to customize\nthe published subdirectory relative to the current `package.json`.\n\nIt is expected to have a modified version of the current package in\nthe specified directory (usually using third party build tools)."
-                },
-                "linkDirectory": {
-                  "anyOf": [{ "const": false }, { "const": true }],
-                  "description": "**pnpm-only**\n\nWhen set to `true`, the project will be symlinked from the\n`publishConfig.directory` location during local development.",
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            },
-            { "$ref": "#/$defs/Pick_775af58d" }
-          ],
-          "description": "This is a set of config values that will be used at publish-time."
-        },
-        "packageManager": {
-          "type": "string",
-          "description": "See: https://nodejs.org/api/packages.html#packagemanager\nThis field defines which package manager is expected to be used when working on the current project.\nShould be of the format: `<name>@<version>[#hash]`"
-        }
-      },
-      "required": ["packageJsonPath"],
-      "additionalProperties": {}
-    },
     "LogLevel": {
       "anyOf": [
         { "const": "info" },
@@ -3560,66 +3060,71 @@
       "additionalProperties": false
     },
     "Logger": {},
-    "Pick_12381585": {
+    "Partial_490f4d4e": {
       "type": "object",
       "properties": {
-        "neverBundle": {
+        "root": { "type": "string" },
+        "config": { "type": "string" },
+        "host": { "type": "string" },
+        "port": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
+        "open": { "anyOf": [{ "const": false }, { "const": true }] }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "DevtoolsOptions": {
+      "type": "object",
+      "properties": {
+        "ui": {
           "anyOf": [
-            { "type": "string" },
+            { "const": false },
             { "const": true },
-            { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
+            { "$ref": "#/$defs/Partial_490f4d4e" }
           ],
-          "description": "Mark dependencies as external (not bundled).\nAccepts strings, regular expressions, or Rolldown's\n{@linkcode ExternalOption}.\n\nSet to `true` to externalize **all** dependencies: every import that\nfollows npm package naming conventions is marked as external as written,\nwithout resolving it. Other non-relative imports (e.g. `#` subpath\nimports and path aliases like `~/`) are resolved, and kept external\nonly if they resolve into `node_modules`; otherwise the resolved local\nfile is bundled.\n\nUse {@linkcode alwaysBundle} to opt specific imports back into the bundle."
+          "description": "**[experimental]** Enable devtools integration. `@vitejs/devtools` must be installed as a dependency.\n\nDefaults to true, if `@vitejs/devtools` is installed."
+        },
+        "clean": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Clean devtools stale sessions.",
+          "default": true
+        },
+        "sessionId": { "type": "string" },
+        "mode": {
+          "anyOf": [{ "const": "full" }, { "const": "report" }],
+          "description": "`'full'` (default): write JSON-lines devtools logs.\n`'report'`: write a small build report to `node_modules/.rolldown/report/` instead.\nAny other value fails the build."
         }
       },
       "required": [],
       "additionalProperties": false
     },
-    "ResolvedDepsConfig": {
-      "type": "object",
-      "properties": {
-        "onlyBundle": {
-          "anyOf": [
-            { "const": false },
-            { "type": "array", "items": { "type": "string" } }
-          ]
-        },
-        "onlyImport": { "type": "array", "items": { "type": "string" } },
-        "dts": {
-          "type": "object",
-          "properties": {
-            "neverBundle": {
-              "anyOf": [
-                { "type": "string" },
-                { "const": true },
-                {
-                  "type": "array",
-                  "items": { "$ref": "#/$defs/StringOrRegExp" }
+    "WithEnabled_275884b0": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/DevtoolsOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
                 }
-              ],
-              "description": "Mark dependencies as external (not bundled).\nAccepts strings, regular expressions, or Rolldown's\n{@linkcode ExternalOption}.\n\nSet to `true` to externalize **all** dependencies: every import that\nfollows npm package naming conventions is marked as external as written,\nwithout resolving it. Other non-relative imports (e.g. `#` subpath\nimports and path aliases like `~/`) are resolved, and kept external\nonly if they resolve into `node_modules`; otherwise the resolved local\nfile is bundled.\n\nUse {@linkcode alwaysBundle} to opt specific imports back into the bundle."
+              },
+              "required": [],
+              "additionalProperties": false
             }
-          },
-          "required": [],
-          "additionalProperties": false,
-          "description": "Override dependency bundling options for declaration file generation."
-        },
-        "neverBundle": {
-          "anyOf": [
-            { "type": "string" },
-            { "const": true },
-            { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
-          ],
-          "description": "Mark dependencies as external (not bundled).\nAccepts strings, regular expressions, or Rolldown's\n{@linkcode ExternalOption}.\n\nSet to `true` to externalize **all** dependencies: every import that\nfollows npm package naming conventions is marked as external as written,\nwithout resolving it. Other non-relative imports (e.g. `#` subpath\nimports and path aliases like `~/`) are resolved, and kept external\nonly if they resolve into `node_modules`; otherwise the resolved local\nfile is bundled.\n\nUse {@linkcode alwaysBundle} to opt specific imports back into the bundle."
-        },
-        "resolveDepSubpath": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Resolve dependency subpath imports to their actual package-relative paths\nwhen externalizing packages without an `exports` field.",
-          "default": false
+          ]
         }
-      },
-      "required": ["dts"],
-      "additionalProperties": false
+      ]
     },
     "Generator": {},
     "WatchOptions": {
@@ -4697,7 +4202,7 @@
       "type": "object",
       "properties": {},
       "required": [],
-      "additionalProperties": { "anyOf": [{}, {}, {}, {}] }
+      "additionalProperties": {}
     },
     "Record_ab245659": {
       "type": "object",
@@ -5127,32 +4632,174 @@
       "required": [],
       "additionalProperties": false
     },
-    "ReportOptions": {
+    "WithEnabled_12743f1e": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/Options" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    },
+    "PublintOptions": {
       "type": "object",
       "properties": {
-        "gzip": {
+        "module": { "type": "array", "prefixItems": [{}, {}], "minItems": 2 },
+        "strict": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Enable/disable gzip-compressed size reporting.\nCompressing large output files can be slow, so disabling this may increase build performance for large projects.",
-          "default": true
+          "description": "Report warnings as errors. This runs before `level` filters the result, which means that if\n`level` is set to `'error'`, all warnings (elevated as errors) will still be reported."
         },
-        "brotli": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Enable/disable brotli-compressed size reporting.\nCompressing large output files can be slow, so disabling this may increase build performance for large projects.",
-          "default": false
-        },
-        "maxCompressSize": {
-          "type": "number",
-          "description": "Skip reporting compressed size for files larger than this size.",
-          "default": 1000000
-        },
-        "summary": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Only report the total size, skipping the per-file breakdown.\nUseful for libraries that emit many files in unbundle mode.",
-          "default": false
+        "level": {
+          "anyOf": [
+            { "const": "error" },
+            { "const": "suggestion" },
+            { "const": "warning" }
+          ],
+          "description": "The level of messages to log (default: `'suggestion'`).\n- `suggestion`: logs all messages\n- `warning`: logs only `warning` and `error` messages\n- `error`: logs only `error` messages"
         }
       },
       "required": [],
       "additionalProperties": false
+    },
+    "WithEnabled_2bd75970": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/PublintOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    },
+    "AttwOptions": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "anyOf": [
+            { "const": "strict" },
+            { "const": "node16" },
+            { "const": "esm-only" }
+          ],
+          "description": "Profiles select a set of resolution modes to require/ignore. All are evaluated but failures outside\nof those required are ignored.\n\nThe available profiles are:\n- `strict`: requires all resolutions\n- `node16`: ignores node10 resolution failures\n- `esm-only`: ignores node10 and CJS resolution failures",
+          "default": "esm-only"
+        },
+        "level": {
+          "anyOf": [{ "const": "warn" }, { "const": "error" }],
+          "description": "The level of the check.\n\nThe available levels are:\n- `error`: fails the build\n- `warn`: warns the build",
+          "default": "warn"
+        },
+        "ignoreRules": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "const": "no-resolution" },
+              { "const": "untyped-resolution" },
+              { "const": "false-cjs" },
+              { "const": "false-esm" },
+              { "const": "cjs-resolves-to-esm" },
+              { "const": "fallback-condition" },
+              { "const": "cjs-only-exports-default" },
+              { "const": "named-exports" },
+              { "const": "false-export-default" },
+              { "const": "missing-export-equals" },
+              { "const": "unexpected-module-syntax" },
+              { "const": "internal-resolution-error" },
+              { "type": "string" }
+            ]
+          },
+          "description": "List of problem types to ignore by rule name.\n\nThe available values are:\n- `no-resolution`\n- `untyped-resolution`\n- `false-cjs`\n- `false-esm`\n- `cjs-resolves-to-esm`\n- `fallback-condition`\n- `cjs-only-exports-default`\n- `named-exports`\n- `false-export-default`\n- `missing-export-equals`\n- `unexpected-module-syntax`\n- `internal-resolution-error`",
+          "default": []
+        },
+        "entrypoints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Exhaustive list of entrypoints to check. The package root is `\".\"`.\nSpecifying this option disables automatic entrypoint discovery,\nand overrides the `includeEntrypoints` and `excludeEntrypoints` options."
+        },
+        "includeEntrypoints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Entrypoints to check in addition to automatically discovered ones."
+        },
+        "excludeEntrypoints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Entrypoints to exclude from checking."
+        },
+        "entrypointsLegacy": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Whether to automatically consider all published files as entrypoints\nin the absence of any other detected or configured entrypoints."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "WithEnabled_acd1c896": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/AttwOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
     },
     "ExportsOptions": {
       "type": "object",
@@ -5211,125 +4858,36 @@
       "required": [],
       "additionalProperties": false
     },
-    "Partial_490f4d4e": {
-      "type": "object",
-      "properties": {
-        "root": { "type": "string" },
-        "config": { "type": "string" },
-        "host": { "type": "string" },
-        "port": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
-        "open": { "anyOf": [{ "const": false }, { "const": true }] }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "DevtoolsOptions": {
-      "type": "object",
-      "properties": {
-        "ui": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/Partial_490f4d4e" }
-          ],
-          "description": "**[experimental]** Enable devtools integration. `@vitejs/devtools` must be installed as a dependency.\n\nDefaults to true, if `@vitejs/devtools` is installed."
-        },
-        "clean": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Clean devtools stale sessions.",
-          "default": true
-        },
-        "sessionId": { "type": "string" },
-        "mode": {
-          "anyOf": [{ "const": "full" }, { "const": "report" }],
-          "description": "`'full'` (default): write JSON-lines devtools logs.\n`'report'`: write a small build report to `node_modules/.rolldown/report/` instead.\nAny other value fails the build."
+    "WithEnabled_444b9595": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/ExportsOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
         }
-      },
-      "required": [],
-      "additionalProperties": false
+      ]
     },
-    "PublintOptions": {
-      "type": "object",
-      "properties": {
-        "module": { "type": "array", "prefixItems": [{}, {}], "minItems": 2 },
-        "strict": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Report warnings as errors. This runs before `level` filters the result, which means that if\n`level` is set to `'error'`, all warnings (elevated as errors) will still be reported."
-        },
-        "level": {
-          "anyOf": [
-            { "const": "error" },
-            { "const": "suggestion" },
-            { "const": "warning" }
-          ],
-          "description": "The level of messages to log (default: `'suggestion'`).\n- `suggestion`: logs all messages\n- `warning`: logs only `warning` and `error` messages\n- `error`: logs only `error` messages"
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "AttwOptions": {
-      "type": "object",
-      "properties": {
-        "profile": {
-          "anyOf": [
-            { "const": "strict" },
-            { "const": "node16" },
-            { "const": "esm-only" }
-          ],
-          "description": "Profiles select a set of resolution modes to require/ignore. All are evaluated but failures outside\nof those required are ignored.\n\nThe available profiles are:\n- `strict`: requires all resolutions\n- `node16`: ignores node10 resolution failures\n- `esm-only`: ignores node10 and CJS resolution failures",
-          "default": "esm-only"
-        },
-        "level": {
-          "anyOf": [{ "const": "warn" }, { "const": "error" }],
-          "description": "The level of the check.\n\nThe available levels are:\n- `error`: fails the build\n- `warn`: warns the build",
-          "default": "warn"
-        },
-        "ignoreRules": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              { "type": "string" },
-              { "const": "no-resolution" },
-              { "const": "untyped-resolution" },
-              { "const": "false-cjs" },
-              { "const": "false-esm" },
-              { "const": "cjs-resolves-to-esm" },
-              { "const": "fallback-condition" },
-              { "const": "cjs-only-exports-default" },
-              { "const": "named-exports" },
-              { "const": "false-export-default" },
-              { "const": "missing-export-equals" },
-              { "const": "unexpected-module-syntax" },
-              { "const": "internal-resolution-error" }
-            ]
-          },
-          "description": "List of problem types to ignore by rule name.\n\nThe available values are:\n- `no-resolution`\n- `untyped-resolution`\n- `false-cjs`\n- `false-esm`\n- `cjs-resolves-to-esm`\n- `fallback-condition`\n- `cjs-only-exports-default`\n- `named-exports`\n- `false-export-default`\n- `missing-export-equals`\n- `unexpected-module-syntax`\n- `internal-resolution-error`",
-          "default": []
-        },
-        "entrypoints": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Exhaustive list of entrypoints to check. The package root is `\".\"`.\nSpecifying this option disables automatic entrypoint discovery,\nand overrides the `includeEntrypoints` and `excludeEntrypoints` options."
-        },
-        "includeEntrypoints": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Entrypoints to check in addition to automatically discovered ones."
-        },
-        "excludeEntrypoints": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Entrypoints to exclude from checking."
-        },
-        "entrypointsLegacy": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to automatically consider all published files as entrypoints\nin the absence of any other detected or configured entrypoints."
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
+    "Partial_6b66b23d": {},
     "Omit_a663a25d": {
       "type": "object",
       "properties": {
@@ -5412,7 +4970,36 @@
       "required": [],
       "additionalProperties": false
     },
-    "Partial_6c44abf6": {
+    "WithEnabled_e5683b6a": {
+      "anyOf": [
+        { "const": false },
+        { "const": true },
+        { "const": "ci-only" },
+        { "const": "local-only" },
+        {
+          "allOf": [
+            { "$ref": "#/$defs/ExeOptions" },
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "anyOf": [
+                    { "const": false },
+                    { "const": true },
+                    { "const": "ci-only" },
+                    { "const": "local-only" }
+                  ],
+                  "default": true
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    },
+    "Omit": {
       "type": "object",
       "properties": {
         "css": {
@@ -5447,12 +5034,51 @@
           "default": false
         },
         "define": { "$ref": "#/$defs/Record_519c04ca" },
+        "target": {
+          "anyOf": [
+            { "type": "string" },
+            { "const": false },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Specifies the compilation target environment(s).\n\nDetermines the JavaScript version or runtime(s) for which the code should be compiled.\nIf not set, defaults to the value of `engines.node` in your project's `package.json`.\nIf no `engines.node` field exists, no syntax transformations are applied.\n\nAccepts a single target (e.g., `'es2020'`, `'node18'`, `'baseline-widely-available'`), an array of targets, or `false` to disable all transformations."
+        },
         "write": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Whether to write the files to disk.\nThis option is incompatible with watch mode.",
           "default": true
         },
+        "report": {
+          "$ref": "#/$defs/WithEnabled",
+          "description": "Enable size reporting after bundling.",
+          "default": true
+        },
+        "entry": {
+          "anyOf": [
+            { "type": "string" },
+            { "$ref": "#/$defs/Record" },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/Record" }]
+              }
+            }
+          ],
+          "description": "Defaults to `'src/index.ts'` if it exists.\n\nSupports glob patterns with negation to exclude files:",
+          "default": { "index": "src/index.ts" }
+        },
+        "deps": {
+          "$ref": "#/$defs/DepsConfig",
+          "description": "Dependency handling options."
+        },
         "alias": { "$ref": "#/$defs/Record_519c04ca" },
+        "tsconfig": {
+          "anyOf": [
+            { "type": "string" },
+            { "const": false },
+            { "const": true }
+          ],
+          "default": true
+        },
         "platform": {
           "anyOf": [
             { "const": "node" },
@@ -5466,6 +5092,21 @@
           "$ref": "#/$defs/Record_8bd28e51",
           "description": "Compile-time env variables, which can be accessed via `import.meta.env` or `process.env`.",
           "default": {}
+        },
+        "envFile": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Path(s) to env files providing compile-time env variables.\n\nFiles are loaded in order, so later files override earlier ones.\nMissing files are skipped."
+        },
+        "envPrefix": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "When loading env variables from `envFile`, only include variables with these prefixes.",
+          "default": "TSDOWN_"
         },
         "shims": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -5484,6 +5125,15 @@
         "loader": {
           "$ref": "#/$defs/ModuleTypes",
           "description": "Sets how input files are processed.\nFor example, use 'js' to treat files as JavaScript or 'base64' for images.\nLets you import or require files like images or fonts."
+        },
+        "nodeProtocol": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "strip" }
+          ],
+          "description": "Control whether built-in Node.js module imports use the `node:` protocol.\n\n- `true`: Add the `node:` prefix to built-in module imports.\n- `'strip'`: Remove the `node:` prefix from built-in module imports.\n- `false`: Do not transform built-in module imports.",
+          "default": false
         },
         "checks": {
           "allOf": [
@@ -5509,6 +5159,15 @@
         },
         "globalName": { "type": "string" },
         "outDir": { "type": "string", "default": "dist" },
+        "clean": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Clean directories before build.\n\nDefault to output directory.",
+          "default": true
+        },
         "minify": {
           "anyOf": [
             { "const": false },
@@ -5535,6 +5194,10 @@
           "description": "Determines whether `unbundle` is enabled.\nWhen set to `true`, the output files will mirror the input file structure.",
           "default": false
         },
+        "root": {
+          "type": "string",
+          "description": "Specifies the root directory of input files, similar to TypeScript's `rootDir`.\nThis determines the output directory structure.\n\nBy default, the root is computed as the common base directory of all entry files."
+        },
         "fixedExtension": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Use a fixed extension for output files.\nThe extension will always be `.cjs` or `.mjs`.\nOtherwise, it will depend on the package type.\n\nDefaults to `true` if {@linkcode platform} is set to `node`,\n`false` otherwise."
@@ -5557,6 +5220,46 @@
           "type": "string",
           "description": "The name to show in CLI output. This is useful for monorepos or workspaces.\nWhen using workspace mode, this option defaults to the package name from package.json.\nIn non-workspace mode, this option must be set explicitly for the name to show in the CLI output."
         },
+        "logLevel": {
+          "anyOf": [
+            { "const": "info" },
+            { "const": "warn" },
+            { "const": "silent" },
+            { "const": "error" }
+          ],
+          "description": "Log level.",
+          "default": "info"
+        },
+        "failOnWarn": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "ci-only" },
+            { "const": "local-only" }
+          ],
+          "description": "If true, fails the build on warnings.",
+          "default": false
+        },
+        "suppressWarnings": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Suppress warnings whose message matches the given pattern(s).\n\nAccepts a string (substring match), a `RegExp`, an array of either, or a\npredicate function. Matched warnings are dropped before `failOnWarn` is\napplied, so they won't fail the build."
+        },
+        "customLogger": {
+          "$ref": "#/$defs/Logger",
+          "description": "Custom logger."
+        },
+        "fromVite": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "vitest" }
+          ],
+          "description": "Reuse config from Vite or Vitest (experimental)",
+          "default": false
+        },
         "watch": {
           "anyOf": [
             { "type": "string" },
@@ -5566,77 +5269,72 @@
           ],
           "default": false
         },
+        "ignoreWatch": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Files or patterns to not watch while in watch mode."
+        },
+        "devtools": {
+          "$ref": "#/$defs/WithEnabled_275884b0",
+          "description": "**[experimental]** Enable devtools.\n\nDevTools is still under development, and this is for early testers only.\n\nThis may slow down the build process significantly.",
+          "default": false
+        },
         "onSuccess": {
           "type": "string",
           "description": "You can specify command to be executed after a successful build, specially useful for Watch mode"
+        },
+        "dts": {
+          "$ref": "#/$defs/WithEnabled_12743f1e",
+          "description": "Enables generation of TypeScript declaration files (`.d.ts`).\n\nBy default, this option is auto-detected:\n- If {@linkcode exe} is enabled, declaration file generation is disabled by default.\n- If the `types` or `typings` field is present in `package.json`, or if its `exports` field contains a `types` entry, declaration file generation is enabled by default.\n- Otherwise, if the resolved `tsconfig.json` has `declaration: true`, declaration file generation is enabled by default.\n- Otherwise, declaration file generation is disabled by default."
+        },
+        "unused": {
+          "$ref": "#/$defs/WithEnabled_12743f1e",
+          "description": "Enable unused dependencies check with `unplugin-unused`\nRequires `unplugin-unused` to be installed.",
+          "default": false
+        },
+        "publint": {
+          "$ref": "#/$defs/WithEnabled_2bd75970",
+          "description": "Run `publint` after bundling.\nRequires `publint` to be installed.",
+          "default": false
+        },
+        "attw": {
+          "$ref": "#/$defs/WithEnabled_acd1c896",
+          "description": "Run `arethetypeswrong` after bundling.\nRequires `@arethetypeswrong/core` to be installed.",
+          "default": false
         },
         "globImport": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "`import.meta.glob` support.",
           "default": true
         },
-        "hooks": { "$ref": "#/$defs/Partial_6b66b23d" },
-        "entry": {
-          "$ref": "#/$defs/Record_519c04ca",
-          "description": "Resolved entry map (after glob expansion)"
+        "exports": {
+          "$ref": "#/$defs/WithEnabled_444b9595",
+          "description": "Generate package exports for `package.json`.\n\nThis will set the `exports` field in `package.json` to point to the\ngenerated files.",
+          "default": false
         },
-        "rawEntry": {
+        "hooks": { "$ref": "#/$defs/Partial_6b66b23d" },
+        "exe": {
+          "$ref": "#/$defs/WithEnabled_e5683b6a",
+          "description": "**[experimental]** Bundle as executable using Node.js SEA (Single Executable Applications).\n\nThis will bundle the output into a single executable file using Node.js SEA.\nNote that this is only supported on Node.js 25.7.0 and later, and is not supported in Bun or Deno.",
+          "default": false
+        },
+        "external": {
           "anyOf": [
             { "type": "string" },
-            { "$ref": "#/$defs/Record" },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/Record" }]
-              }
-            }
+            { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
           ],
-          "description": "Original entry config before glob resolution (for watch mode re-globbing)"
+          "description": "Cannot be combined with `deps.neverBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.neverBundle deps.neverBundle} instead.",
+          "deprecated": true
         },
-        "nameLabel": { "type": "string" },
-        "format": {
+        "noExternal": {
           "anyOf": [
-            { "const": "es" },
-            { "const": "cjs" },
-            { "const": "iife" },
-            { "const": "umd" }
-          ]
-        },
-        "target": { "type": "array", "items": { "type": "string" } },
-        "clean": { "type": "array", "items": { "type": "string" } },
-        "pkg": { "$ref": "#/$defs/PackageJsonWithPath" },
-        "nodeProtocol": {
-          "anyOf": [{ "const": false }, { "const": true }, { "const": "strip" }]
-        },
-        "logger": { "$ref": "#/$defs/Logger" },
-        "ignoreWatch": { "type": "array", "items": { "type": "string" } },
-        "deps": { "$ref": "#/$defs/ResolvedDepsConfig" },
-        "root": {
-          "type": "string",
-          "description": "Resolved root directory of input files"
-        },
-        "dts": { "anyOf": [{ "const": false }, { "$ref": "#/$defs/Options" }] },
-        "report": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/ReportOptions" }]
-        },
-        "tsconfig": { "anyOf": [{ "type": "string" }, { "const": false }] },
-        "exports": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/ExportsOptions" }]
-        },
-        "devtools": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/DevtoolsOptions" }]
-        },
-        "publint": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/PublintOptions" }]
-        },
-        "attw": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/AttwOptions" }]
-        },
-        "unused": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/Options" }]
-        },
-        "exe": {
-          "anyOf": [{ "const": false }, { "$ref": "#/$defs/ExeOptions" }]
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
+          "deprecated": true
         }
       },
       "required": [],
@@ -5645,219 +5343,16 @@
     "Partial": {
       "type": "object",
       "properties": {
-        "es": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "cjs": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "esm": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "module": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "commonjs": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "iife": { "$ref": "#/$defs/Partial_6c44abf6" },
-        "umd": { "$ref": "#/$defs/Partial_6c44abf6" }
+        "es": { "$ref": "#/$defs/Omit" },
+        "cjs": { "$ref": "#/$defs/Omit" },
+        "esm": { "$ref": "#/$defs/Omit" },
+        "module": { "$ref": "#/$defs/Omit" },
+        "commonjs": { "$ref": "#/$defs/Omit" },
+        "iife": { "$ref": "#/$defs/Omit" },
+        "umd": { "$ref": "#/$defs/Omit" }
       },
       "required": [],
       "additionalProperties": false
-    },
-    "WithEnabled": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/DevtoolsOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_12743f1e": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/Options" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_2bd75970": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/PublintOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_acd1c896": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/AttwOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_64c49380": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/ReportOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_444b9595": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/ExportsOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
-    },
-    "WithEnabled_e5683b6a": {
-      "anyOf": [
-        { "const": false },
-        { "const": true },
-        { "const": "ci-only" },
-        { "const": "local-only" },
-        {
-          "allOf": [
-            { "$ref": "#/$defs/ExeOptions" },
-            {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "anyOf": [
-                    { "const": false },
-                    { "const": true },
-                    { "const": "ci-only" },
-                    { "const": "local-only" }
-                  ],
-                  "default": true
-                }
-              },
-              "required": [],
-              "additionalProperties": false
-            }
-          ]
-        }
-      ]
     },
     "Workspace": {
       "type": "object",

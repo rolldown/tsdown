@@ -369,9 +369,18 @@ export interface UserConfig {
    * - `iife`: IIFE
    * - `umd`: UMD
    *
+   * Pass an object to override options per format. Each format is built as if
+   * it were a separate config: the format's options are deep-merged into the
+   * rest of this config before resolution, so options derived from others
+   * (e.g. `clean` from `outDir`) follow the per-format values. `copy` and
+   * `onSuccess` inherited from this config only run for the first format.
+   *
    * @default 'esm'
    */
-  format?: Format | Format[] | Partial<Record<Format, Partial<ResolvedConfig>>>
+  format?:
+    | Format
+    | Format[]
+    | Partial<Record<Format, Omit<UserConfig, 'format' | 'workspace'>>>
   globalName?: string
   /**
    * @default 'dist'
