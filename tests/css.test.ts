@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, test, vi, type TestContext } from 'vitest'
+import { describe, expect, test, type TestContext } from 'vitest'
 import { testBuild } from './utils.ts'
 
 describe('css', () => {
@@ -1815,7 +1815,6 @@ describe('css', () => {
     test.for(['iife', 'umd'] as const)(
       'is ignored for %s output',
       async (format, context) => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const { outputFiles, fileMap } = await testBuild({
           context,
           files: {
@@ -1831,12 +1830,9 @@ describe('css', () => {
         })
         expect(outputFiles).toEqual([`index.${format}.js`, 'style.css'])
         expect(fileMap[`index.${format}.js`]).not.toContain('style.css')
-        expect(warn).toHaveBeenCalledWith(
-          expect.stringContaining(
-            `\`css.inject\` is not supported for the \`${format}\` format`,
-          ),
-        )
-        warn.mockRestore()
+        expect(
+          `\`css.inject\` is not supported for the \`${format}\` format`,
+        ).toHaveBeenWarned()
       },
     )
 
