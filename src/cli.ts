@@ -2,7 +2,6 @@
 import process from 'node:process'
 import { cac, type CAC } from 'cac'
 import { VERSION as rolldownVersion } from 'rolldown'
-import { x } from 'tinyexec'
 import pkg from '../package.json' with { type: 'json' }
 import { enableDebug } from './features/debug.ts'
 import { camelizeFlags } from './utils/flags.ts'
@@ -93,42 +92,6 @@ cli
     const { build } = await import('./build.ts')
     if (input.length > 0) flags.entry = input
     await build(flags)
-  })
-
-cli
-  .command(
-    'create',
-    '[deprecated] Create a tsdown project. Use "npx create-tsdown" instead.',
-    { allowUnknownOptions: true },
-  )
-  .action(async () => {
-    globalLogger.warn(
-      `"tsdown create" is deprecated. Please use "npx create-tsdown" instead.`,
-    )
-    const { exitCode } = await x(
-      'npx',
-      ['-y', 'create-tsdown@latest', ...process.argv.slice(3)],
-      { nodeOptions: { stdio: 'inherit' } },
-    )
-    process.exitCode = exitCode
-  })
-
-cli
-  .command(
-    'migrate',
-    '[deprecated] Migrate from tsup to tsdown. Use "npx tsdown-migrate" instead.',
-    { allowUnknownOptions: true },
-  )
-  .action(async () => {
-    globalLogger.warn(
-      `"tsdown migrate" is deprecated. Please use "npx tsdown-migrate" instead.`,
-    )
-    const { exitCode } = await x(
-      'npx',
-      ['-y', 'tsdown-migrate@latest', ...process.argv.slice(3)],
-      { nodeOptions: { stdio: 'inherit' } },
-    )
-    process.exitCode = exitCode
   })
 
 export function parseCLI(argv: string[]): ReturnType<CAC['parse']> {
