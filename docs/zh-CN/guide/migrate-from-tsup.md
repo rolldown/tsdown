@@ -4,55 +4,30 @@
 
 ## 迁移指南
 
-如果您当前正在使用 `tsup` 并希望迁移到 `tsdown`，迁移过程非常简单，只需使用专门的 `migrate` 命令：
+要将项目从 `tsup` 迁移到 `tsdown`，请使用 AI 编程助手配合 `tsdown-migrate` skill。它为 AI 提供完整的选项映射、默认值差异以及下文列出的 `package.json` 迁移规则。详情请参阅[与 AI 协作](./skills.md#migration-skill)。
+
+安装该 skill：
 
 ```bash
-npx tsdown-migrate
+npx skills add rolldown/tsdown --skill tsdown-migrate
 ```
 
-对于 monorepo 项目，您可以通过通配符模式指定目录：
+然后向 AI 发出指令：
 
-```bash
-npx tsdown-migrate packages/*
 ```
-
-或者显式指定多个目录：
-
-```bash
-npx tsdown-migrate packages/foo packages/bar
+Migrate my tsup project to tsdown
 ```
 
 > [!WARNING]
-> 在迁移之前，请保存您的更改。迁移过程可能会修改您的配置文件，因此请确保所有更改已提交或备份。
-
-> [!TIP]
-> 迁移工具会在迁移后自动安装依赖。请确保在项目目录下运行该命令。
+> 在迁移之前，请提交或备份您的更改。AI 会修改您的配置文件。
 
 > [!IMPORTANT]
-> 迁移是一个**两阶段**过程。迁移工具会安装 **tsdown v0.22.14**——这是最后一个仍接受已弃用的 tsup 兼容选项（并发出警告）的版本。更新的 tsdown 版本已完全移除这些选项——它们会导致类型检查失败，并在运行时被静默忽略。
+> 迁移是一个**两阶段**过程。请先安装 **tsdown v0.22.14**——这是最后一个仍接受已弃用的 tsup 兼容选项（并发出警告）的版本。更新的 tsdown 版本已完全移除这些选项——它们会导致类型检查失败，并在运行时被静默忽略。
 >
 > 1. 先在 v0.22.14 上运行构建，解决**每一个**弃用警告——零警告即表示配置已完全迁移。
-> 2. 之后再将 `tsdown` 升级到最新版本（`^0.23.0` 或更高）。
+> 2. 之后再将 `tsdown` 升级到最新版本。
 
-### 迁移选项
-
-`migrate` 命令支持以下选项，用于自定义迁移过程：
-
-- `[...dirs]`：指定要迁移的目录。支持通配符模式（如 `packages/*`）。如果未指定，默认为当前目录。
-- `--dry-run`（或 `-d`）：执行预览迁移（dry run），不会进行任何实际更改。
-- `--yes`（或 `-y`）：跳过迁移确认提示。在非交互环境中必须使用此选项。
-- `--package-manager <name>`：覆盖依赖安装所使用的包管理器自动检测结果。
-- `--no-install`：跳过依赖安装，例如由其他迁移工具在后续统一安装依赖时使用。
-
-在非交互环境中，请显式确认迁移：
-
-```bash
-npx tsdown-migrate --yes --no-install
-```
-
-启用依赖安装时，迁移工具会从项目的 `packageManager` 字段或锁文件中检测包管理器。如果在非交互环境中检测失败，请传入 `--package-manager <name>` 或 `--no-install`。
-
-通过这些选项，您可以轻松调整迁移过程以适应您的特定项目结构。
+您也可以参照下文的差异手动迁移。
 
 ## 与 tsup 的区别
 
@@ -146,9 +121,6 @@ import plugin from 'unplugin-example/rolldown'
 - **`globImport`**：支持 `import.meta.glob`（Vite 风格的 glob 导入）
 
 迁移后，请仔细检查您的配置，确保其符合您的预期。
-
-> [!TIP]
-> 可安装 AI skill 获取迁移引导：`npx skills add rolldown/tsdown --skill tsdown-migrate`
 
 ## 致谢
 
