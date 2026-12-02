@@ -1238,6 +1238,31 @@ describe('generateExports', () => {
     await expect(results).rejects.toThrow('Package name is required')
   })
 
+  test('bin: object form works without package name', async ({ expect }) => {
+    const chunks = {
+      es: [
+        genChunk(
+          'cli.js',
+          true,
+          path.resolve('./src/cli.ts'),
+          '#!/usr/bin/env node\n',
+        ),
+      ],
+    }
+    const pkg = { packageJsonPath: path.join(cwd, 'package.json') }
+
+    await expect(
+      generateExports(chunks, { exports: { bin: './src/cli.ts' } }, pkg),
+    ).rejects.toThrow('Package name is required')
+    await expect(
+      generateExports(
+        chunks,
+        { exports: { bin: { tool: './src/cli.ts' } } },
+        pkg,
+      ),
+    ).resolves.toMatchObject({ bin: { tool: './cli.js' } })
+  })
+
   test('generate css publish exports', async ({ expect }) => {
     const results = generateExports(
       { es: [genChunk('index.js'), genAsset('style.css')] },
