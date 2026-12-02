@@ -2508,8 +2508,7 @@
       "properties": {
         "toplevel": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Pass `true` to mangle names declared in the top level scope.",
-          "default": true
+          "description": "Pass `true` to mangle names declared in the top level scope."
         },
         "keepNames": {
           "anyOf": [
@@ -2634,8 +2633,7 @@
       "properties": {
         "symbols": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to use `Symbol.toStringTag` for namespace objects.",
-          "default": "true"
+          "description": "Whether to use `Symbol.toStringTag` for namespace objects."
         },
         "preset": {
           "anyOf": [{ "const": "es5" }, { "const": "es2015" }],
@@ -3059,8 +3057,7 @@
         },
         "minifyInternalExports": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to minify internal exports as single letter variables to allow for better minification.",
-          "default": "true"
+          "description": "Whether to minify internal exports as single letter variables to allow for better minification."
         },
         "cleanDir": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -4172,8 +4169,7 @@
         },
         "disableSourceOfProjectReferenceRedirect": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Disable preferring source files instead of declaration files when referencing composite projects.",
-          "default": true
+          "description": "Disable preferring source files instead of declaration files when referencing composite projects."
         },
         "disableSolutionSearching": {
           "anyOf": [{ "const": false }, { "const": true }],
