@@ -76,14 +76,6 @@ Mark a module as external. This prevents the specified module from being include
 
 See also [Dependencies](../options/dependencies.md).
 
-## `--external <module>` {#external}
-
-::: warning Deprecated
-Use `--deps.never-bundle` instead.
-:::
-
-Alias for `--deps.never-bundle`.
-
 ## `--minify`
 
 Enable minification of the output bundle to reduce file size. Minification removes unnecessary characters and optimizes the code for production.

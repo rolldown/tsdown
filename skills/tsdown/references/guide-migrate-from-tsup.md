@@ -68,17 +68,10 @@ pass `--package-manager <name>` or `--no-install`.
 | `bundle: false` | `unbundle: true` |
 | `removeNodeProtocol: true` | `nodeProtocol: 'strip'` |
 | `injectStyle: true` | `css: { inject: true }` |
-
-The old names were accepted (with deprecation warnings) up to tsdown v0.22.14 and have been removed since — v0.23+ silently ignores them, so a leftover tsup option won't error. Migrate in two stages: install `tsdown@0.22.14` first and resolve every deprecation warning (a warning-free build proves the mapping is complete), then upgrade to the latest version. The `tsdown-migrate` tool installs v0.22.14 for this reason.
-
-### Deprecated but Compatible Options
-
-These tsup options still work but emit deprecation warnings and will be removed in a future version — migrate them immediately:
-
-| tsup (deprecated) | tsdown (preferred) |
-|-------------------|--------------------|
 | `external: [...]` | `deps: { neverBundle: [...] }` |
 | `noExternal: [...]` | `deps: { alwaysBundle: [...] }` |
+
+The old names were accepted (with deprecation warnings) up to tsdown v0.22.14 and have been removed since — v0.23+ silently ignores them, so a leftover tsup option won't error. Migrate in two stages: install `tsdown@0.22.14` first and resolve every deprecation warning (a warning-free build proves the mapping is complete), then upgrade to the latest version. The `tsdown-migrate` tool installs v0.22.14 for this reason. `external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23.
 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 

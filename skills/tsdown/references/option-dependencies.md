@@ -257,13 +257,6 @@ tsdown --deps.never-bundle react --deps.never-bundle react-dom
 tsdown --deps.never-bundle '/^@myorg\/.*/'
 ```
 
-## Migration from Deprecated Options
-
-| Deprecated Option | New Option |
-|---|---|
-| `external` | `deps.neverBundle` |
-| `noExternal` | `deps.alwaysBundle` |
-
 ## Examples by Use Case
 
 ### Framework Component

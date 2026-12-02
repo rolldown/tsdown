@@ -71,28 +71,21 @@ While `tsdown` aims to be highly compatible with `tsup`, there are some differen
 
 Some options have been renamed for clarity:
 
-| tsup                       | tsdown                        | Notes                              |
-| -------------------------- | ----------------------------- | ---------------------------------- |
-| `entryPoints`              | `entry`                       | Also deprecated in tsup itself     |
-| `cjsInterop`               | `cjsDefault`                  | CJS default export handling        |
-| `esbuildPlugins`           | `plugins`                     | Now uses Rolldown/Unplugin plugins |
-| `outExtension`             | `outExtensions`               | Custom output extensions           |
-| `skipNodeModulesBundle`    | `deps: { neverBundle: true }` | Externalize all dependencies       |
-| `publicDir`                | `copy`                        | Copy static files to output        |
-| `bundle: false`            | `unbundle: true`              | Inverted to positive form          |
-| `removeNodeProtocol: true` | `nodeProtocol: 'strip'`       | More flexible with multiple modes  |
-| `injectStyle: true`        | `css: { inject: true }`       | Moved into CSS namespace           |
+| tsup                       | tsdown                          | Notes                              |
+| -------------------------- | ------------------------------- | ---------------------------------- |
+| `entryPoints`              | `entry`                         | Also deprecated in tsup itself     |
+| `cjsInterop`               | `cjsDefault`                    | CJS default export handling        |
+| `esbuildPlugins`           | `plugins`                       | Now uses Rolldown/Unplugin plugins |
+| `outExtension`             | `outExtensions`                 | Custom output extensions           |
+| `skipNodeModulesBundle`    | `deps: { neverBundle: true }`   | Externalize all dependencies       |
+| `publicDir`                | `copy`                          | Copy static files to output        |
+| `bundle: false`            | `unbundle: true`                | Inverted to positive form          |
+| `removeNodeProtocol: true` | `nodeProtocol: 'strip'`         | More flexible with multiple modes  |
+| `injectStyle: true`        | `css: { inject: true }`         | Moved into CSS namespace           |
+| `external: [...]`          | `deps: { neverBundle: [...] }`  | Moved to deps namespace            |
+| `noExternal: [...]`        | `deps: { alwaysBundle: [...] }` | Moved to deps namespace            |
 
-None of the old names work in the latest tsdown — they fail type checking and are silently ignored at runtime. Those that previously emitted deprecation warnings (`entryPoints`, `outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted up to tsdown v0.22.14 — if your config still uses any of them, migrate on v0.22.14 first.
-
-### Deprecated but Compatible Options
-
-The following tsup options still work in tsdown for backward compatibility, but they emit deprecation warnings and **will be removed in a future version**. Migrate them to the preferred alternatives immediately.
-
-| tsup (deprecated)   | tsdown (preferred)              | Notes                   |
-| ------------------- | ------------------------------- | ----------------------- |
-| `external: [...]`   | `deps: { neverBundle: [...] }`  | Moved to deps namespace |
-| `noExternal: [...]` | `deps: { alwaysBundle: [...] }` | Moved to deps namespace |
+None of the old names work in the latest tsdown — they fail type checking and are silently ignored at runtime. Those that previously emitted deprecation warnings (`entryPoints`, `outExtension`, `skipNodeModulesBundle`, `publicDir`, `bundle`, `removeNodeProtocol`, `injectStyle`) were accepted up to tsdown v0.22.14 — if your config still uses any of them, migrate on v0.22.14 first. `external` and `noExternal` were accepted with deprecation warnings up to tsdown v0.23.
 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 
