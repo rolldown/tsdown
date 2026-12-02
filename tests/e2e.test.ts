@@ -8,7 +8,7 @@ import {
   type UserConfig,
 } from '../src/config/index.ts'
 import { slash } from '../src/utils/general.ts'
-import { globalLogger } from '../src/utils/logger.ts'
+import { createLogger, globalLogger } from '../src/utils/logger.ts'
 import { chdir, testBuild, writeFixtures } from './utils.ts'
 import type { Plugin } from 'rolldown'
 
@@ -372,15 +372,7 @@ describe('deps', () => {
             onlyBundle: ['cac', 'unused-dep'],
           },
           plugins: [pluginMockDepCode],
-          customLogger: {
-            level: 'info',
-            info,
-            warn: vi.fn(),
-            warnOnce: vi.fn(),
-            error: vi.fn(),
-            success: vi.fn(),
-            clearScreen: vi.fn(),
-          },
+          customLogger: { ...createLogger('silent'), info },
           inputOptions: {
             experimental: { attachDebugInfo: 'none' },
           },
