@@ -210,13 +210,13 @@ describe('object-form format', () => {
       plugins: [a],
       format: {
         esm: {},
-        cjs: { dts: { emitDtsOnly: true }, plugins: [b] },
+        cjs: { dts: { dtsOnly: true }, plugins: [b] },
       },
     })
     const [esm, cjs] = configs
     expect(esm.dts).toEqual({ sourcemap: true })
     expect(esm.plugins).toEqual([a])
-    expect(cjs.dts).toEqual({ sourcemap: true, emitDtsOnly: true })
+    expect(cjs.dts).toEqual({ sourcemap: true, dtsOnly: true })
     expect(cjs.plugins).toEqual([a, b])
   })
 
