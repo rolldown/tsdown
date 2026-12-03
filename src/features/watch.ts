@@ -1,11 +1,38 @@
+import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import { addOutDirToChunks } from '../utils/chunks.ts'
 import { resolveComma, toArray } from '../utils/general.ts'
 import { resolveCopyEntries } from './copy.ts'
-import type { TsdownBundle } from '../config/types.ts'
+import type { ResolvedConfig, TsdownBundle } from '../config/types.ts'
 import type { Plugin } from 'rolldown'
 
 export const endsWithConfig: RegExp =
   /[\\/](?:tsdown\.config.*|package\.json|tsconfig\.json)$/
+
+// A reload replaces every bundle, so any of their config files can fix it.
+export function watchConfigFiles(
+  configs: ResolvedConfig[],
+  configDeps: Set<string>,
+  changedFile: string,
+  onChange: () => void,
+): () => void {
+  const files = new Set([...configDeps, changedFile])
+  for (const config of configs) {
+    if (!config.watch) continue
+    for (const file of config.configDeps) files.add(file)
+    if (config.tsconfig) files.add(config.tsconfig)
+    if (config.pkg) files.add(config.pkg.packageJsonPath)
+  }
+
+  const retry = (current: Stats, previous: Stats) => {
+    // Ignore files already missing at registration, but retry on deletion.
+    if (!current.nlink && !previous.nlink) return
+    onChange()
+  }
+  for (const file of files) watchFile(file, { interval: 200 }, retry)
+  return () => {
+    for (const file of files) unwatchFile(file, retry)
+  }
+}
 
 export function WatchPlugin(
   configDeps: Set<string>,

@@ -1,4 +1,3 @@
-import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import { clearRequireCache } from 'import-without-cache'
 import {
   build as rolldownBuild,
@@ -25,7 +24,7 @@ import {
   getDebugRolldownDir,
 } from './features/rolldown.ts'
 import { shortcuts } from './features/shortcuts.ts'
-import { endsWithConfig } from './features/watch.ts'
+import { endsWithConfig, watchConfigFiles } from './features/watch.ts'
 import {
   addOutDirToChunks,
   type RolldownChunk,
@@ -111,40 +110,59 @@ export async function buildWithConfigs(
     await Promise.all(disposeCbs.splice(0).map((cb) => cb()))
   }
 
-  async function restart() {
+  async function prepareRestart() {
     assertWatchMode()
     if (restarted) {
       throw new Error('`watch.restart` can only be called once per handle.')
     }
     restarted = true
     await dispose()
+  }
+
+  function reload() {
     clearRequireCache()
     return rebuild()
   }
 
-  async function restartOnChange(files?: Set<string>) {
+  async function restart() {
+    await prepareRestart()
+    return reload()
+  }
+
+  async function restartOnChange(file?: string) {
     if (restarted || closed) return
-    try {
-      const next = await restart()
-      if (closed && next.bundles.some(({ config }) => config.watch)) {
-        await next.watch.close()
+    await prepareRestart()
+    if (closed) return
+
+    // A save during an async reload should retry a failed attempt once, even
+    // if several files changed. Closing the handle also wakes a pending wait.
+    let changed = Promise.withResolvers<void>()
+    const retry = () => changed.resolve()
+    if (file) {
+      disposeCbs.push(watchConfigFiles(configs, configDeps, file, retry), retry)
+    }
+
+    while (!closed) {
+      let next: TsdownHandle
+      try {
+        next = await reload()
+      } catch (error) {
+        globalLogger.error(error)
+        if (!file || closed) return
+        const stopShortcuts = shortcuts(retry)
+        await changed.promise
+        stopShortcuts()
+        changed = Promise.withResolvers<void>()
+        continue
       }
-    } catch (error) {
-      // Rolldown is already closed. Watch the last known config paths across
-      // atomic saves until a reload succeeds or the caller closes the handle.
-      if (files && !closed) {
-        const retry = (current: Stats, previous: Stats) => {
-          // Ignore files already missing at registration, but retry on deletion.
-          if (!current.nlink && !previous.nlink) return
-          restarted = false
-          restartOnChange(files)
-        }
-        for (const file of files) {
-          watchFile(file, { interval: 200 }, retry)
-          disposeCbs.push(() => unwatchFile(file, retry))
-        }
+
+      await dispose()
+      // Automatic restarts have no caller to receive the replacement handle.
+      if (next.bundles.some(({ config }) => config.watch)) {
+        if (closed) await next.watch.close()
+        else disposeCbs.push(next.watch.close)
       }
-      globalLogger.error(error)
+      return
     }
   }
 
@@ -156,21 +174,30 @@ export async function buildWithConfigs(
 
   globalLogger.info('Build start')
   const bundles = await Promise.all(
-    configs.map((options) => {
+    configs.map(async (options) => {
       const isDualFormat =
         !options.pkg ||
         configChunksByPkg[options.pkg.packageJsonPath].formats.size > 1
-      return buildSingle(
+      const bundle = await buildSingle(
         options,
         // each watcher only needs its own config's deps (e.g. env files)
         new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
         clean,
-        restartOnChange,
+        (file) =>
+          restartOnChange(file).catch((error) => globalLogger.error(error)),
         done,
       )
+      if (closed) await bundle[Symbol.asyncDispose]()
+      else if (hasWatchConfig) disposeCbs.push(bundle[Symbol.asyncDispose])
+      return bundle
     }),
-  )
+  ).catch(async (error) => {
+    // Other bundles may already be watching when a sibling fails to start.
+    closed = true
+    await dispose()
+    throw error
+  })
 
   const firstDevtoolsConfig = configs.find(
     (config) => config.devtools && config.devtools.ui,
@@ -179,9 +206,6 @@ export async function buildWithConfigs(
   if (hasWatchConfig) {
     // Watch mode with shortcuts
     disposeCbs.push(shortcuts(restart))
-    for (const bundle of bundles) {
-      disposeCbs.push(bundle[Symbol.asyncDispose])
-    }
   } else if (firstDevtoolsConfig) {
     typeAssert(firstDevtoolsConfig.devtools)
     // build done, start devtools
@@ -203,7 +227,7 @@ async function buildSingle(
   configDeps: Set<string>,
   isDualFormat: boolean,
   clean: () => Promise<void>,
-  restart: (files?: Set<string>) => void,
+  restart: (file?: string) => void,
   done: (bundle: TsdownBundle) => Promise<void>,
 ): Promise<TsdownBundle> {
   const { format, dts, watch, logger, outDir } = config
@@ -276,7 +300,7 @@ async function buildSingle(
       }
       if (configDeps.has(id) || endsWithConfig.test(id)) {
         globalLogger.info(`Reload config: ${id}, restarting...`)
-        restart(new Set([...configDeps, id]))
+        restart(id)
       }
       // eslint-disable-next-line unicorn/prefer-early-return
       if (
