@@ -1,18 +1,26 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { expect, test } from 'vitest'
-import { writeFixtures } from './utils.ts'
+import { expect, test, type TestContext } from 'vitest'
+import { fsRemove } from '../src/utils/fs.ts'
 
-test('watch recovers from a config syntax error', async (context) => {
-  const { testDir } = await writeFixtures(context, {
-    'package.json': '{"type":"module"}',
-    'tsconfig.json': '{}',
-    'index.ts': 'export const greeting = "hello"',
-    'tsdown.config.json': '{"outDir":"initial"}',
-  })
+async function startWatch(context: TestContext) {
+  // Keep config discovery from finding the repo's tsdown.config.ts after deletion.
+  const testDir = await mkdtemp(path.join(tmpdir(), 'tsdown-watch-'))
+  context.onTestFinished(() => fsRemove(testDir))
+  const config = path.join(testDir, 'tsdown.config.json')
+  await writeFile(
+    path.join(testDir, 'package.json'),
+    '{"type":"module","tsdown":{"outDir":"fallback"}}',
+  )
+  await writeFile(
+    path.join(testDir, 'index.ts'),
+    'export const greeting = "hello"',
+  )
+  await writeFile(config, '{"outDir":"initial"}')
   const cli = path.resolve(import.meta.dirname, '../src/run.ts')
   const child = spawn(
     process.execPath,
@@ -33,7 +41,6 @@ test('watch recovers from a config syntax error', async (context) => {
   child.stderr.on('data', (chunk) => {
     stderr += chunk
   })
-  const config = path.join(testDir, 'tsdown.config.json')
   async function editConfig(contents: string) {
     await writeFile(`${config}.tmp`, contents)
     await rename(`${config}.tmp`, config)
@@ -45,14 +52,29 @@ test('watch recovers from a config syntax error', async (context) => {
       .toContain('hello')
   }
 
-  await expectBuild('initial')
-  for (const contents of ['{', '{"outDir":']) {
+  async function breakConfig(contents: string) {
     stderr = ''
     await editConfig(contents)
     await expect.poll(() => stderr, { timeout: 5000 }).toContain('SyntaxError')
   }
+
+  await expectBuild('initial')
+  return { config, editConfig, breakConfig, expectBuild }
+}
+
+test('watch recovers from a config syntax error', async (context) => {
+  const { editConfig, breakConfig, expectBuild } = await startWatch(context)
+  await breakConfig('{')
+  await breakConfig('{"outDir":')
   await editConfig('{"outDir":"recovered"}')
   await expectBuild('recovered')
   await editConfig('{"outDir":"final"}')
   await expectBuild('final')
+})
+
+test('watch falls back to package.json when a broken config is deleted', async (context) => {
+  const { config, breakConfig, expectBuild } = await startWatch(context)
+  await breakConfig('{')
+  await unlink(config)
+  await expectBuild('fallback')
 })

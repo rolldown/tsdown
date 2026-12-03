@@ -133,9 +133,9 @@ export async function buildWithConfigs(
       // Rolldown is already closed. Watch the last known config paths across
       // atomic saves until a reload succeeds or the caller closes the handle.
       if (files && !closed) {
-        const retry = (current: Stats) => {
-          // watchFile also reports missing files on registration.
-          if (!current.nlink) return
+        const retry = (current: Stats, previous: Stats) => {
+          // Ignore files already missing at registration, but retry on deletion.
+          if (!current.nlink && !previous.nlink) return
           restarted = false
           restartOnChange(files)
         }
