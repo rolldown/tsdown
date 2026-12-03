@@ -78,11 +78,7 @@ export function resolveChunkFilename(
   // Every chunk is a declaration in dts-only builds, but entry chunk names no
   // longer end with `.d`, so the extension can't be inferred from the name.
   // User dts-only options only apply to the ESM pass, which has the dts plugin.
-  const dtsOnly =
-    cjsDts ||
-    (format === 'es' &&
-      !!dts &&
-      !!(dts.dtsOnly || dts.emitDtsOnly || dts.dtsInput))
+  const dtsOnly = cjsDts || (format === 'es' && !!dts && !!dts.dtsOnly)
 
   const suffix = format === 'iife' || format === 'umd' ? `.${format}` : ''
   let chunkBasename: string | ((chunk: PreRenderedChunk) => string)
