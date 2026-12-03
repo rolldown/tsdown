@@ -1,3 +1,4 @@
+import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import { clearRequireCache } from 'import-without-cache'
 import {
   build as rolldownBuild,
@@ -93,6 +94,7 @@ export async function buildWithConfigs(
 
   const disposeCbs: Array<() => void | PromiseLike<void>> = []
   let restarted = false
+  let closed = false
 
   function assertWatchMode() {
     if (!hasWatchConfig) {
@@ -101,7 +103,12 @@ export async function buildWithConfigs(
   }
   async function close() {
     assertWatchMode()
-    await Promise.all(disposeCbs.map((cb) => cb()))
+    closed = true
+    await dispose()
+  }
+
+  async function dispose() {
+    await Promise.all(disposeCbs.splice(0).map((cb) => cb()))
   }
 
   async function restart() {
@@ -110,9 +117,35 @@ export async function buildWithConfigs(
       throw new Error('`watch.restart` can only be called once per handle.')
     }
     restarted = true
-    await close()
+    await dispose()
     clearRequireCache()
     return rebuild()
+  }
+
+  async function restartOnChange(files?: Set<string>) {
+    if (restarted || closed) return
+    try {
+      const next = await restart()
+      if (closed && next.bundles.some(({ config }) => config.watch)) {
+        await next.watch.close()
+      }
+    } catch (error) {
+      // Rolldown is already closed. Watch the last known config paths across
+      // atomic saves until a reload succeeds or the caller closes the handle.
+      if (files && !closed) {
+        const retry = (current: Stats) => {
+          // watchFile also reports missing files on registration.
+          if (!current.nlink) return
+          restarted = false
+          restartOnChange(files)
+        }
+        for (const file of files) {
+          watchFile(file, { interval: 200 }, retry)
+          disposeCbs.push(() => unwatchFile(file, retry))
+        }
+      }
+      globalLogger.error(error)
+    }
   }
 
   const configChunksByPkg = initBundleByPkg(configs)
@@ -133,10 +166,7 @@ export async function buildWithConfigs(
         new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
         clean,
-        () => {
-          if (restarted) return
-          restart().catch((error) => globalLogger.error(error))
-        },
+        restartOnChange,
         done,
       )
     }),
@@ -173,7 +203,7 @@ async function buildSingle(
   configDeps: Set<string>,
   isDualFormat: boolean,
   clean: () => Promise<void>,
-  restart: () => void,
+  restart: (files?: Set<string>) => void,
   done: (bundle: TsdownBundle) => Promise<void>,
 ): Promise<TsdownBundle> {
   const { format, dts, watch, logger, outDir } = config
@@ -246,7 +276,7 @@ async function buildSingle(
       }
       if (configDeps.has(id) || endsWithConfig.test(id)) {
         globalLogger.info(`Reload config: ${id}, restarting...`)
-        restart()
+        restart(new Set([...configDeps, id]))
       }
       // eslint-disable-next-line unicorn/prefer-early-return
       if (
