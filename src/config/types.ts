@@ -457,8 +457,9 @@ export interface UserConfig {
    *   code change renames the chunk and the files that import it.
    * - `false`: No hash. Chunks with the same name get a number suffix instead.
    *
-   * Entry chunks never get a hash. Ignored when `outputOptions.chunkFileNames`
-   * is set.
+   * Entry chunks never get a hash. Hashes are 8 hex characters by default;
+   * change it with `outputOptions.hashCharacters`. Ignored when
+   * `outputOptions.chunkFileNames` is set.
    *
    * @default true
    */

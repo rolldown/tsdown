@@ -215,7 +215,7 @@ test('custom dts extension with dtsOnly', async (context) => {
   })
   expect(outputFiles).toMatchInlineSnapshot(`
     [
-      "foo-qzcGgyz3.d.ts",
+      "foo-ab370683.d.ts",
       "index.d.ts",
       "other.d.ts",
     ]

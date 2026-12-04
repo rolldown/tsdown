@@ -1,4 +1,4 @@
-## async-a-EJSW7nsR.css
+## async-a-109496ee.css
 
 ```css
 .a {
@@ -7,21 +7,21 @@
 
 ```
 
-## async-a-EJSW7nsR.mjs
+## async-a-109496ee.mjs
 
 ```mjs
-import "./async-a-EJSW7nsR.css";
-import "./shared-OFw3pe1o.css";
+import "./async-a-109496ee.css";
+import "./shared-385c37a5.css";
 // async-a.ts
 const a = 1;
 export { a };
 
 ```
 
-## async-b-cW3_xbLa.mjs
+## async-b-716dffc5.mjs
 
 ```mjs
-import "./shared-OFw3pe1o.css";
+import "./shared-385c37a5.css";
 // async-b.ts
 const b = 2;
 export { b };
@@ -32,13 +32,13 @@ export { b };
 
 ```mjs
 // index.ts
-const loadA = () => import("./async-a-EJSW7nsR.mjs");
-const loadB = () => import("./async-b-cW3_xbLa.mjs");
+const loadA = () => import("./async-a-109496ee.mjs");
+const loadB = () => import("./async-b-716dffc5.mjs");
 export { loadA, loadB };
 
 ```
 
-## shared-OFw3pe1o.css
+## shared-385c37a5.css
 
 ```css
 .shared {

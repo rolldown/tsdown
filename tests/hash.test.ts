@@ -132,15 +132,24 @@ describe('hash: true', () => {
     )
   })
 
+  test('uses hex hashes by default', async (context) => {
+    const outputFiles = await buildFiles(context, files)
+    expect(sharedChunks(outputFiles)).toEqual([
+      expect.stringMatching(/^shared-[\da-f]{8}\.mjs$/),
+    ])
+  })
+
   test('respects outputOptions.hashCharacters', async (context) => {
+    const defaultChunks = sharedChunks(await buildFiles(context, files))
     for (const [hashCharacters, re] of [
-      ['hex', /^shared-[\da-f]{8}\.mjs$/],
       ['base36', /^shared-[\da-z]{8}\.mjs$/],
+      ['base64', /^shared-[\w-]{8}\.mjs$/],
     ] as const) {
       const outputFiles = await buildFiles(context, files, {
         outputOptions: { hashCharacters },
       })
       expect(sharedChunks(outputFiles)).toEqual([expect.stringMatching(re)])
+      expect(sharedChunks(outputFiles)).not.toEqual(defaultChunks)
     }
   })
 
@@ -160,8 +169,9 @@ test("hash: 'content' renames chunks when content changes", async (context) => {
     { ...files, 'shared.ts': `export const shared = (): number => 2` },
     { hash: 'content' },
   )
+  // Rolldown's [hash] follows tsdown's default hashCharacters
   expect(sharedChunks(before)).toEqual([
-    expect.stringMatching(/^shared-[\w-]{8}\.mjs$/),
+    expect.stringMatching(/^shared-[\da-f]{8}\.mjs$/),
   ])
   expect(sharedChunks(after)).toHaveLength(1)
   expect(sharedChunks(after)).not.toEqual(sharedChunks(before))

@@ -134,7 +134,7 @@ const HASH_LENGTH = 8
 export function getModuleIdsHash(
   moduleIds: string[],
   cwd: string,
-  hashCharacters: HashCharacters = 'base64',
+  hashCharacters: HashCharacters = 'hex',
   pathImpl: Pick<typeof path, 'isAbsolute' | 'relative'> = path,
 ): string {
   const input = moduleIds
@@ -145,8 +145,9 @@ export function getModuleIdsHash(
     .join('\n')
   const digest = createHash('sha256').update(input).digest()
   switch (hashCharacters) {
-    case 'hex':
-      return digest.toString('hex').slice(0, HASH_LENGTH)
+    case 'base64':
+      // URL-safe, the same character set as Rolldown's base64
+      return digest.toString('base64url').slice(0, HASH_LENGTH)
     case 'base36':
       return digest
         .readBigUInt64BE()
@@ -154,8 +155,7 @@ export function getModuleIdsHash(
         .padStart(HASH_LENGTH, '0')
         .slice(-HASH_LENGTH)
     default:
-      // URL-safe base64, the same character set as Rolldown's default
-      return digest.toString('base64url').slice(0, HASH_LENGTH)
+      return digest.toString('hex').slice(0, HASH_LENGTH)
   }
 }
 

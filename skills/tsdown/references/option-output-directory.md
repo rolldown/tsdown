@@ -184,7 +184,7 @@ dist/
 
 ### Chunk Hash
 
-Shared chunks from code splitting get a hash in their names (e.g. `utils-Bx3kD9aF.mjs`). Control it with `hash`:
+Shared chunks from code splitting get a hash in their names (e.g. `utils-3f9a1c0e.mjs`). Control it with `hash`:
 
 | Value | Hash based on | Chunk renamed when |
 |-------|---------------|--------------------|
@@ -198,7 +198,7 @@ export default defineConfig({
 })
 ```
 
-`outputOptions.hashCharacters` sets the character set. `outputOptions.chunkFileNames` overrides `hash`.
+Hashes (including asset hashes such as CSS) are 8 lowercase hex characters by default; change with `outputOptions.hashCharacters`. `outputOptions.chunkFileNames` overrides `hash`.
 
 ## Multiple Builds
 

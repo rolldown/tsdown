@@ -23,7 +23,7 @@ tsdown -d ./build
 
 ## Chunk File Names
 
-Entry files are named after their entry, e.g. `dist/index.mjs`. Shared chunks created by code splitting (and their `.d.mts` declarations) get a hash in their file names, e.g. `dist/utils-Bx3kD9aF.mjs`. The `hash` option controls this hash:
+Entry files are named after their entry, e.g. `dist/index.mjs`. Shared chunks created by code splitting (and their `.d.mts` declarations) get a hash in their file names, e.g. `dist/utils-3f9a1c0e.mjs`. The `hash` option controls this hash:
 
 - `true` (default): The hash is based on the paths of the modules in the chunk, relative to the project's `cwd`. Editing the code of those modules keeps the file name, so imports between output files stay the same and diffs of your published `dist` stay small. The file name changes when a module is added to or removed from the chunk.
 - `'content'`: The hash is based on the content of the chunk. Any code change renames the chunk and changes the import paths in the files that import it.
@@ -37,4 +37,4 @@ export default defineConfig({
 })
 ```
 
-The hash uses the character set from [`outputOptions.hashCharacters`](https://rolldown.rs/reference/OutputOptions.hashCharacters) (URL-safe base64 by default). If you set `outputOptions.chunkFileNames`, it takes precedence and `hash` is ignored.
+Hashes, including those in asset file names such as CSS, are 8 lowercase hex characters (`0-9a-f`) by default, so they are safe on case-insensitive file systems. Change the character set with [`outputOptions.hashCharacters`](https://rolldown.rs/reference/OutputOptions.hashCharacters). If you set `outputOptions.chunkFileNames`, it takes precedence and `hash` is ignored.

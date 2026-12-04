@@ -1,4 +1,4 @@
-## async-RFLvjdXa.css
+## async-4452ef8d.css
 
 ```css
 .async {
@@ -7,7 +7,7 @@
 
 ```
 
-## async-RFLvjdXa.mjs
+## async-4452ef8d.mjs
 
 ```mjs
 export {};
@@ -27,7 +27,7 @@ body {
 
 ```mjs
 // index.ts
-const loadAsync = () => import("./async-RFLvjdXa.mjs");
+const loadAsync = () => import("./async-4452ef8d.mjs");
 export { loadAsync };
 
 ```

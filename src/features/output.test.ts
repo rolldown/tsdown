@@ -55,11 +55,11 @@ describe('getModuleIdsHash', () => {
 
   test('hash characters', () => {
     const ids = ['/project/src/a.ts']
-    expect(getModuleIdsHash(ids, '/project')).toMatch(/^[\w-]{8}$/)
-    expect(getModuleIdsHash(ids, '/project', 'base64')).toBe(
+    expect(getModuleIdsHash(ids, '/project')).toMatch(/^[\da-f]{8}$/)
+    expect(getModuleIdsHash(ids, '/project', 'hex')).toBe(
       getModuleIdsHash(ids, '/project'),
     )
     expect(getModuleIdsHash(ids, '/project', 'base36')).toMatch(/^[\da-z]{8}$/)
-    expect(getModuleIdsHash(ids, '/project', 'hex')).toMatch(/^[\da-f]{8}$/)
+    expect(getModuleIdsHash(ids, '/project', 'base64')).toMatch(/^[\w-]{8}$/)
   })
 })

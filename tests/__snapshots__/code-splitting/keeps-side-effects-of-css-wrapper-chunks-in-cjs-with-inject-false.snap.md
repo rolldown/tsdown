@@ -2,7 +2,7 @@
 
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-require("./shared-OFw3pe1o.cjs");
+require("./shared-385c37a5.cjs");
 // a.ts
 const a = 1;
 exports.a = a;
@@ -13,7 +13,7 @@ exports.a = a;
 
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-require("./shared-OFw3pe1o.cjs");
+require("./shared-385c37a5.cjs");
 // b.ts
 const b = 2;
 exports.b = b;
@@ -24,14 +24,14 @@ exports.b = b;
 
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-require("./register-8TX_U2FF.cjs");
+require("./register-f135ff53.cjs");
 // c.ts
 const c = 3;
 exports.c = c;
 
 ```
 
-## register-8TX_U2FF.cjs
+## register-f135ff53.cjs
 
 ```cjs
 // register.ts
@@ -39,11 +39,11 @@ globalThis.registered = true;
 
 ```
 
-## shared-OFw3pe1o.cjs
+## shared-385c37a5.cjs
 
 ```cjs
 require("polyfill");
-require("./register-8TX_U2FF.cjs");
+require("./register-f135ff53.cjs");
 
 ```
 

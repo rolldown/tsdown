@@ -356,6 +356,8 @@ async function resolveOutputOptions(
       preserveModulesRoot: unbundle ? config.root : undefined,
       postBanner: resolveChunkAddon(banner, format),
       postFooter: resolveChunkAddon(footer, format),
+      // Lowercase only, safe on case-insensitive file systems.
+      hashCharacters: 'hex',
       // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
       codeSplitting: config.exe ? false : undefined,
     },

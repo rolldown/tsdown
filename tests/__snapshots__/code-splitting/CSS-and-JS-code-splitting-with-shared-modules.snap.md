@@ -1,7 +1,7 @@
 ## a.mjs
 
 ```mjs
-import { t as shared_default } from "./shared-LGyMJ3fz.mjs";
+import { t as shared_default } from "./shared-2c6c8c27.mjs";
 // a.ts
 console.log(shared_default() + 1);
 export {};
@@ -11,7 +11,7 @@ export {};
 ## b.mjs
 
 ```mjs
-import { t as shared_default } from "./shared-LGyMJ3fz.mjs";
+import { t as shared_default } from "./shared-2c6c8c27.mjs";
 // b.ts
 console.log(shared_default() + 2);
 export {};
@@ -44,7 +44,7 @@ body {
 
 ```
 
-## shared-LGyMJ3fz.mjs
+## shared-2c6c8c27.mjs
 
 ```mjs
 // shared.ts
