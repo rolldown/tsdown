@@ -41,6 +41,10 @@ function configFiles(config: ResolvedConfig, configDeps: Set<string>) {
   return files
 }
 
+function explicitWatchFiles(watch: ResolvedConfig['watch']) {
+  return typeof watch === 'boolean' ? [] : resolveComma(toArray(watch))
+}
+
 // Run after the other options hooks, including WatchPlugin, so recovery sees
 // the same filters as Rolldown. A file can be watched by any of the builds.
 export function TrackConfigFilesPlugin(
@@ -56,7 +60,13 @@ export function TrackConfigFilesPlugin(
         if (watch === false) return
         const include = watchPatterns(watch?.include, cwd)
         const exclude = watchPatterns(watch?.exclude, cwd)
-        for (const file of configFiles(config, configDeps)) {
+        const files = configFiles(config, configDeps)
+        // Only explicit paths that trigger a config reload can retry it.
+        for (const file of explicitWatchFiles(config.watch)) {
+          const resolved = path.resolve(cwd, file)
+          if (endsWithConfig.test(resolved)) files.push(resolved)
+        }
+        for (const file of files) {
           const id = slash(file)
           if (matchPattern(id, exclude)) continue
           if (include.length && !matchPattern(id, include)) continue
@@ -84,10 +94,8 @@ export function WatchPlugin(
       for (const file of configFiles(config, configDeps)) {
         this.addWatchFile(file)
       }
-      if (typeof config.watch !== 'boolean') {
-        for (const file of resolveComma(toArray(config.watch))) {
-          this.addWatchFile(file)
-        }
+      for (const file of explicitWatchFiles(config.watch)) {
+        this.addWatchFile(file)
       }
 
       // Watch copy source files

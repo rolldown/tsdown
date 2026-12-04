@@ -1,6 +1,13 @@
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -20,8 +27,11 @@ async function startWatch(
   ...args: string[]
 ) {
   // Keep config discovery from finding the repo's tsdown.config.ts after deletion.
-  const testDir = await mkdtemp(path.join(tmpdir(), 'tsdown-watch-'))
-  context.onTestFinished(() => fsRemove(testDir))
+  const root = await mkdtemp(path.join(tmpdir(), 'tsdown-watch-'))
+  context.onTestFinished(() => fsRemove(root))
+  const testDir = path.join(root, 'project')
+  await mkdir(testDir)
+  await writeFile(path.join(root, 'package.json'), '{}')
   const config = path.join(testDir, `tsdown.config.${ext}`)
   await writeFile(
     path.join(testDir, 'package.json'),
@@ -119,23 +129,29 @@ test('watch picks up a correction saved during a failed reload', async (context)
   await expectBuild('recovered')
 })
 
-test('watch retries a failed config when only package.json changes', async (context) => {
-  const { testDir, breakConfig, expectBuild } = await startWatch(context, 'mjs')
-  await breakConfig(
-    `
-      import { readFileSync } from 'node:fs'
-      const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-      if (!pkg.engines) throw new Error('missing engines')
-      export default { outDir: 'recovered', target: 'node' + pkg.engines.node }
-    `,
-    'missing engines',
-  )
-  await replaceFile(
-    path.join(testDir, 'package.json'),
-    '{"type":"module","engines":{"node":"22"}}',
-  )
-  await expectBuild('recovered')
-})
+test.for([
+  { file: 'package.json', args: [] },
+  { file: '../package.json', args: ['../package.json'] },
+])(
+  'watch retries a failed config when only $file changes',
+  async ({ file, args }, context) => {
+    const watch = await startWatch(context, 'mjs', {}, ...args)
+    await watch.breakConfig(
+      `
+        import { readFileSync } from 'node:fs'
+        const pkg = JSON.parse(readFileSync('${file}', 'utf8'))
+        if (!pkg.engines) throw new Error('missing engines')
+        export default { outDir: 'recovered', target: 'node' + pkg.engines.node }
+      `,
+      'missing engines',
+    )
+    await replaceFile(
+      path.join(watch.testDir, file),
+      '{"type":"module","engines":{"node":"22"}}',
+    )
+    await watch.expectBuild('recovered')
+  },
+)
 
 test.for([
   {
@@ -154,6 +170,12 @@ test.for([
     file: 'package.json',
   },
   {
+    name: 'watch exclusions for an explicit parent manifest',
+    args: ['../package.json'],
+    options: { inputOptions: { watch: { exclude: '**/package.json' } } },
+    file: '../package.json',
+  },
+  {
     name: 'inputOptions.watch.include',
     options: {
       inputOptions: { watch: { include: ['index.ts', 'tsdown.config.json'] } },
@@ -167,7 +189,9 @@ test.for([
     await watch.breakConfig('{')
     await replaceFile(
       path.join(watch.testDir, file),
-      file === 'package.json' ? '{"type":"module"}' : 'TSDOWN_VALUE=edited',
+      file.endsWith('package.json')
+        ? '{"type":"module"}'
+        : 'TSDOWN_VALUE=edited',
     )
     // Allow multiple recovery polls to observe the ignored edit.
     await delay(600)
