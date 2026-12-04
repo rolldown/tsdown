@@ -20,11 +20,13 @@ export type Overwrite<T, U> = Omit<T, keyof U> & U;
 // #endregion
 
 // #region Functions
+export declare function buildWithConfigs(_: ResolvedConfig[], _: Set<string>, _: () => Promise<TsdownHandle>): Promise<TsdownHandle>;
 export declare function expandBaselineTarget(_: string[]): string[];
 export declare function fsExists(_: string): Promise<boolean>;
 export declare function fsRemove(_: string): Promise<void>;
 export declare function importWithError<T>(_: string): Promise<T>;
 export declare function resolveComma<T extends string>(_: T[]): T[];
+export declare function resolveUserConfig(_: UserConfig, _: InlineConfig, _: Set<string>, _?: ConcurrencyExecutor): Promise<ResolvedConfig[]>;
 export declare function toArray<T>(_: T | T[] | null | undefined, _?: T): T[];
 // #endregion
 

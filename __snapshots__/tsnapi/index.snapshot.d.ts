@@ -270,15 +270,9 @@ export type WithEnabled<T> = boolean | undefined | CIOption | (T & {
 
 // #region Functions
 export declare function build(_?: InlineConfig): Promise<TsdownHandle>;
-export declare function buildWithConfigs(_: ResolvedConfig[], _: Set<string>, _: () => Promise<TsdownHandle>): Promise<TsdownHandle>;
-export declare function defineConfig(_: UserConfig): UserConfig;
-export declare function defineConfig(_: UserConfig[]): UserConfig[];
-export declare function defineConfig(_: UserConfigFn): UserConfigFn;
-export declare function defineConfig(_: UserConfigExport): UserConfigExport;
 export declare function enableDebug(_?: boolean | Arrayable<string>): void;
 export declare function mergeConfig(_: UserConfig, ..._: UserConfig[]): UserConfig;
 export declare function mergeConfig(_: InlineConfig, ..._: InlineConfig[]): InlineConfig;
-export declare function resolveUserConfig(_: UserConfig, _: InlineConfig, _: Set<string>, _?: ConcurrencyExecutor): Promise<ResolvedConfig[]>;
 // #endregion
 
 // #region Variables
@@ -287,6 +281,7 @@ export declare const version: string;
 // #endregion
 
 // #region Other
+export { defineConfig }
 export { DtsOptions }
 export { Rolldown }
 export { TreeshakingOptions }
