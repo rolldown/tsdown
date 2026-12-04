@@ -95,25 +95,19 @@ export async function buildWithConfigs(
   rebuild: () => Promise<TsdownHandle>,
 ): Promise<TsdownHandle> {
   const hasWatchConfig = configs.some((config) => config.watch)
-  let cleanPromise: Promise<void> | undefined
-  const clean = () => {
-    if (cleanPromise) return cleanPromise
-    return (cleanPromise = cleanOutDir(configs))
-  }
-
-  const disposeCbs: Array<() => void | PromiseLike<void>> = []
-  let restarted = false
   const controller = new AbortController()
   const { signal } = controller
   const recoveryFiles = new Set<string>()
+  const disposeCbs: Array<() => void | PromiseLike<void>> = []
+  let cleanPromise: Promise<void> | undefined
+  let restarted = false
+
   const watch = { restart, close }
-  if (hasWatchConfig) {
-    watchSessions.set(watch, {
-      close: () => {
-        controller.abort()
-        return dispose()
-      },
-    })
+  if (hasWatchConfig) watchSessions.set(watch, { close: stopBuild })
+
+  function stopBuild(reason?: unknown) {
+    controller.abort(reason)
+    return dispose()
   }
 
   function getSession() {
@@ -159,41 +153,45 @@ export async function buildWithConfigs(
     await prepareRestart()
     if (signal.aborted) return
 
-    // A save during an async reload should retry a failed attempt once, even
-    // if several files changed. Closing the handle also wakes a pending wait.
-    let changed = Promise.withResolvers<void>()
-    const retry = () => changed.resolve()
-    if (file) {
-      recoveryFiles.add(file)
-      disposeCbs.push(watchConfigFiles(recoveryFiles, retry), retry)
+    const next = file ? await reloadConfig(file) : await reload()
+    if (!next) return
+
+    await dispose()
+    const session = getSession()
+    if (next.bundles.every(({ config }) => !config.watch)) {
+      session.close = undefined
+      return
     }
+    if (signal.aborted) return next.watch.close()
+
+    // Forward the original handle directly to the active build.
+    const replacement = watchSessions.get(next.watch)
+    session.close = replacement ? replacement.close : next.watch.close
+    watchSessions.set(next.watch, session)
+  }
+
+  async function reloadConfig(file: string) {
+    // Start polling before loading so a save during an async attempt is kept.
+    // Multiple saves queue one retry. Closing the handle wakes the wait too.
+    let changed = Promise.withResolvers<void>()
+    function retry() {
+      changed.resolve()
+    }
+    recoveryFiles.add(file)
+    disposeCbs.push(watchConfigFiles(recoveryFiles, retry), retry)
 
     while (!signal.aborted) {
-      let next: TsdownHandle
       try {
-        next = await reload()
+        return await reload()
       } catch (error) {
         globalLogger.error(error)
-        if (!file || signal.aborted) return
+        if (signal.aborted) return
+
         const stopShortcuts = shortcuts(retry)
         await changed.promise
         stopShortcuts()
         changed = Promise.withResolvers<void>()
-        continue
       }
-
-      await dispose()
-      const session = getSession()
-      if (next.bundles.every(({ config }) => !config.watch)) {
-        session.close = undefined
-        return
-      }
-      if (signal.aborted) return next.watch.close()
-
-      const replacement = watchSessions.get(next.watch)
-      session.close = replacement ? replacement.close : next.watch.close
-      watchSessions.set(next.watch, session)
-      return
     }
   }
 
@@ -202,7 +200,10 @@ export async function buildWithConfigs(
   const lifecycle: BuildLifecycle = {
     recoveryFiles,
     signal,
-    clean,
+    clean() {
+      cleanPromise ??= cleanOutDir(configs)
+      return cleanPromise
+    },
     onDispose(callback) {
       if (hasWatchConfig) disposeCbs.push(callback)
     },
@@ -231,8 +232,7 @@ export async function buildWithConfigs(
   ).catch(async (error) => {
     // Stop late siblings without waiting for user hooks. Any cleanup already
     // in progress must finish before a retry can write to the same directory.
-    controller.abort(error)
-    await dispose()
+    await stopBuild(error)
     await cleanPromise
     throw error
   })
@@ -262,10 +262,6 @@ interface BuildLifecycle {
   done: (bundle: TsdownBundle) => Promise<void>
 }
 
-/**
- * Build a single configuration, without watch and shortcuts features.
- * @param config Resolved options
- */
 async function buildSingle(
   config: ResolvedConfig,
   configDeps: Set<string>,
@@ -323,9 +319,7 @@ async function buildSingle(
     for (const { output } of outputs) {
       chunks.push(...addOutDirToChunks(output, outDir))
     }
-  }
 
-  if (!watch) {
     logger.success(
       config.nameLabel,
       `Build complete in ${styleText.green(`${Math.round(performance.now() - startTime)}ms`)}`,

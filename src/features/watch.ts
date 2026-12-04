@@ -11,7 +11,10 @@ export const endsWithConfig: RegExp =
   /[\\/](?:tsdown\.config.*|package\.json|tsconfig\.json)$/
 
 // Rolldown resolves relative globs against its cwd and matches dotfiles.
-function watchPatterns(patterns: WatcherOptions['exclude'], cwd: string) {
+function resolveWatchPatterns(
+  patterns: WatcherOptions['exclude'],
+  cwd: string,
+): RegExp[] {
   return toArray(patterns).map((pattern) => {
     if (typeof pattern !== 'string') return pattern
     const glob = pattern.startsWith('**') ? pattern : path.resolve(cwd, pattern)
@@ -23,7 +26,7 @@ export function watchConfigFiles(
   files: Set<string>,
   onChange: () => void,
 ): () => void {
-  const retry = (current: Stats, previous: Stats) => {
+  function retry(current: Stats, previous: Stats) {
     // Ignore files already missing at registration, but retry on deletion.
     if (!current.nlink && !previous.nlink) return
     onChange()
@@ -34,14 +37,17 @@ export function watchConfigFiles(
   }
 }
 
-function configFiles(config: ResolvedConfig, configDeps: Set<string>) {
+function configFiles(
+  config: ResolvedConfig,
+  configDeps: Set<string>,
+): string[] {
   const files = [...configDeps]
   if (config.tsconfig) files.push(config.tsconfig)
   if (config.pkg) files.push(config.pkg.packageJsonPath)
   return files
 }
 
-function explicitWatchFiles(watch: ResolvedConfig['watch']) {
+function explicitWatchFiles(watch: ResolvedConfig['watch']): string[] {
   return typeof watch === 'boolean' ? [] : resolveComma(toArray(watch))
 }
 
@@ -58,14 +64,13 @@ export function TrackConfigFilesPlugin(
       order: 'post',
       handler({ watch, cwd = config.cwd }) {
         if (watch === false) return
-        const include = watchPatterns(watch?.include, cwd)
-        const exclude = watchPatterns(watch?.exclude, cwd)
-        const files = configFiles(config, configDeps)
-        // Only explicit paths that trigger a config reload can retry it.
-        for (const file of explicitWatchFiles(config.watch)) {
-          const resolved = path.resolve(cwd, file)
-          if (endsWithConfig.test(resolved)) files.push(resolved)
-        }
+        const include = resolveWatchPatterns(watch?.include, cwd)
+        const exclude = resolveWatchPatterns(watch?.exclude, cwd)
+        const explicitConfigs = explicitWatchFiles(config.watch)
+          .map((file) => path.resolve(cwd, file))
+          .filter((file) => endsWithConfig.test(file))
+
+        const files = configFiles(config, configDeps).concat(explicitConfigs)
         for (const file of files) {
           const id = slash(file)
           if (matchPattern(id, exclude)) continue
@@ -91,21 +96,14 @@ export function WatchPlugin(
         }
       : undefined,
     async buildStart() {
-      for (const file of configFiles(config, configDeps)) {
-        this.addWatchFile(file)
-      }
-      for (const file of explicitWatchFiles(config.watch)) {
+      const extraFiles = explicitWatchFiles(config.watch)
+      for (const file of configFiles(config, configDeps).concat(extraFiles)) {
         this.addWatchFile(file)
       }
 
-      // Watch copy source files
-      // eslint-disable-next-line unicorn/prefer-early-return
-      if (config.copy) {
-        const resolvedEntries = await resolveCopyEntries(config)
-
-        for (const entry of resolvedEntries) {
-          this.addWatchFile(entry.from)
-        }
+      if (!config.copy) return
+      for (const entry of await resolveCopyEntries(config)) {
+        this.addWatchFile(entry.from)
       }
     },
     generateBundle: {

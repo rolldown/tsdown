@@ -1,51 +1,52 @@
-import { fork } from 'node:child_process'
+import { fork, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect, test, type TestContext } from 'vitest'
 import { fsRemove } from '../src/utils/fs.ts'
+import { poll, replaceFile } from './watch-utils.ts'
 import type { UserConfig } from '../src/index.ts'
 
-async function replaceFile(file: string, contents: string) {
-  await writeFile(`${file}.tmp`, contents)
-  await rename(`${file}.tmp`, file)
+interface WatchOptions {
+  ext?: 'json' | 'mjs'
+  config?: UserConfig
+  args?: string[]
+}
+
+interface WatchFixture {
+  child: ChildProcess
+  readonly stderr: string
+  editFile: (file: string, contents: string) => Promise<void>
+  editConfig: (contents: string) => Promise<void>
+  removeConfig: () => Promise<void>
+  breakConfig: (contents: string, message?: string) => Promise<void>
+  expectBuild: (dir: string) => Promise<void>
 }
 
 async function startWatch(
   context: TestContext,
-  ext: 'json' | 'mjs' = 'json',
-  options: UserConfig = {},
-  ...args: string[]
-) {
+  { ext = 'json', config = {}, args = [] }: WatchOptions = {},
+): Promise<WatchFixture> {
   // Keep config discovery from finding the repo's tsdown.config.ts after deletion.
   const root = await mkdtemp(path.join(tmpdir(), 'tsdown-watch-'))
   context.onTestFinished(() => fsRemove(root))
   const testDir = path.join(root, 'project')
   await mkdir(testDir)
-  await writeFile(path.join(root, 'package.json'), '{}')
-  const config = path.join(testDir, `tsdown.config.${ext}`)
-  await writeFile(
-    path.join(testDir, 'package.json'),
+  await editFile('../package.json', '{}')
+  const configFile = `tsdown.config.${ext}`
+  await editFile(
+    'package.json',
     '{"type":"module","tsdown":{"outDir":"fallback"}}',
   )
-  await writeFile(
-    path.join(testDir, 'index.ts'),
-    'export const greeting = "hello"',
-  )
-  if (typeof options.envFile === 'string') {
-    await writeFile(path.join(testDir, options.envFile), 'TSDOWN_VALUE=initial')
+  await editFile('index.ts', 'export const greeting = "hello"')
+  if (typeof config.envFile === 'string') {
+    await editFile(config.envFile, 'TSDOWN_VALUE=initial')
   }
-  const initial = JSON.stringify({ outDir: 'initial', ...options })
-  await writeFile(config, ext === 'mjs' ? `export default ${initial}` : initial)
+  const initial = JSON.stringify({ outDir: 'initial', ...config })
+  await editConfig(ext === 'mjs' ? `export default ${initial}` : initial)
+
   const cli = path.resolve(import.meta.dirname, '../src/run.ts')
   const child = fork(cli, ['index.ts', '--watch', ...args], {
     cwd: testDir,
@@ -66,31 +67,37 @@ async function startWatch(
   child.stderr!.on('data', (chunk) => {
     stderr += chunk
   })
-  function editConfig(contents: string) {
-    return replaceFile(config, contents)
+
+  function editFile(file: string, contents: string) {
+    return replaceFile(path.join(testDir, file), contents)
   }
-  function expectBuild(dir: string) {
-    const output = path.join(testDir, dir, 'index.mjs')
-    return expect
-      .poll(() => readFile(output, 'utf8'), { timeout: 5000 })
-      .toContain('hello')
+
+  function editConfig(contents: string) {
+    return editFile(configFile, contents)
   }
 
   async function breakConfig(contents: string, message = 'SyntaxError') {
     stderr = ''
     await editConfig(contents)
-    await expect.poll(() => stderr, { timeout: 5000 }).toContain(message)
+    await expect.poll(() => stderr, poll).toContain(message)
+  }
+
+  async function expectBuild(dir: string) {
+    const output = path.join(testDir, dir, 'index.mjs')
+    await expect.poll(() => readFile(output, 'utf8'), poll).toContain('hello')
   }
 
   await expectBuild('initial')
   return {
     child,
-    testDir,
-    config,
+    get stderr() {
+      return stderr
+    },
+    editFile,
     editConfig,
+    removeConfig: () => unlink(path.join(testDir, configFile)),
     breakConfig,
     expectBuild,
-    getStderr: () => stderr,
   }
 }
 
@@ -105,15 +112,19 @@ test('watch recovers from a config syntax error', async (context) => {
 })
 
 test('watch falls back to package.json when a broken config is deleted', async (context) => {
-  const { config, breakConfig, expectBuild } = await startWatch(context)
+  const { removeConfig, breakConfig, expectBuild } = await startWatch(context)
   await breakConfig('{')
-  await unlink(config)
+  await removeConfig()
   await expectBuild('fallback')
 })
 
 test('watch picks up a correction saved during a failed reload', async (context) => {
-  const { child, editConfig, expectBuild } = await startWatch(context, 'mjs')
-  const loading = once(child, 'message', { signal: AbortSignal.timeout(5000) })
+  const { child, editConfig, expectBuild } = await startWatch(context, {
+    ext: 'mjs',
+  })
+  const loading = once(child, 'message', {
+    signal: AbortSignal.timeout(poll.timeout),
+  })
   await editConfig(`
     import { once } from 'node:events'
     export default async () => {
@@ -130,12 +141,12 @@ test('watch picks up a correction saved during a failed reload', async (context)
 })
 
 test.for([
-  { file: 'package.json', args: [] },
+  { file: 'package.json' },
   { file: '../package.json', args: ['../package.json'] },
 ])(
   'watch retries a failed config when only $file changes',
   async ({ file, args }, context) => {
-    const watch = await startWatch(context, 'mjs', {}, ...args)
+    const watch = await startWatch(context, { ext: 'mjs', args })
     await watch.breakConfig(
       `
         import { readFileSync } from 'node:fs'
@@ -145,10 +156,7 @@ test.for([
       `,
       'missing engines',
     )
-    await replaceFile(
-      path.join(watch.testDir, file),
-      '{"type":"module","engines":{"node":"22"}}',
-    )
+    await watch.editFile(file, '{"type":"module","engines":{"node":"22"}}')
     await watch.expectBuild('recovered')
   },
 )
@@ -161,41 +169,41 @@ test.for([
   },
   {
     name: 'ignoreWatch glob',
-    options: { ignoreWatch: '*.local', envFile: '.env.local' },
+    config: { ignoreWatch: '*.local', envFile: '.env.local' },
     file: '.env.local',
   },
   {
     name: 'inputOptions.watch.exclude',
-    options: { inputOptions: { watch: { exclude: 'package.json' } } },
+    config: { inputOptions: { watch: { exclude: 'package.json' } } },
     file: 'package.json',
   },
   {
     name: 'watch exclusions for an explicit parent manifest',
     args: ['../package.json'],
-    options: { inputOptions: { watch: { exclude: '**/package.json' } } },
+    config: { inputOptions: { watch: { exclude: '**/package.json' } } },
     file: '../package.json',
   },
   {
     name: 'inputOptions.watch.include',
-    options: {
+    config: {
       inputOptions: { watch: { include: ['index.ts', 'tsdown.config.json'] } },
     },
     file: 'package.json',
   },
 ])(
   'watch respects $name after a failed reload',
-  async ({ args = [], options, file }, context) => {
-    const watch = await startWatch(context, 'json', options, ...args)
+  async ({ args, config, file }, context) => {
+    const watch = await startWatch(context, { args, config })
     await watch.breakConfig('{')
-    await replaceFile(
-      path.join(watch.testDir, file),
+    await watch.editFile(
+      file,
       file.endsWith('package.json')
         ? '{"type":"module"}'
         : 'TSDOWN_VALUE=edited',
     )
     // Allow multiple recovery polls to observe the ignored edit.
     await delay(600)
-    expect(watch.getStderr().match(/SyntaxError/g)).toHaveLength(1)
+    expect(watch.stderr.match(/SyntaxError/g)).toHaveLength(1)
 
     await watch.editConfig('{"outDir":"recovered"}')
     await watch.expectBuild('recovered')
@@ -206,5 +214,5 @@ test('watch accepts the quit shortcut after a failed reload', async (context) =>
   const { child, breakConfig } = await startWatch(context)
   await breakConfig('{')
   child.stdin!.write('q\n')
-  await expect.poll(() => child.exitCode, { timeout: 5000 }).toBe(0)
+  await expect.poll(() => child.exitCode, poll).toBe(0)
 })

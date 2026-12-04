@@ -1,33 +1,35 @@
 import assert from 'node:assert/strict'
-import { rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { setImmediate } from 'node:timers/promises'
 import { build } from '../../src/build.ts'
+import { replaceFile } from '../watch-utils.ts'
 
-const builds = new Map(
-  ['initial', 'middle', 'current'].map((dir) => [dir, Promise.withResolvers()]),
-)
+const builds = {
+  initial: Promise.withResolvers(),
+  middle: Promise.withResolvers(),
+  current: Promise.withResolvers(),
+}
 const handle = await build({
   entry: 'index.ts',
   watch: true,
   tsconfig: false,
   hooks: {
     'build:done': ({ options, chunks }) => {
-      builds.get(path.basename(options.outDir)).resolve(new WeakRef(chunks[0]))
+      const dir = path.basename(options.outDir)
+      builds[dir].resolve(new WeakRef(chunks[0]))
     },
   },
 })
 
 try {
-  await builds.get('initial').promise
+  await builds.initial.promise
   for (const outDir of ['middle', 'current']) {
-    await writeFile('config.tmp', JSON.stringify({ outDir }))
-    await rename('config.tmp', 'tsdown.config.json')
-    await builds.get(outDir).promise
+    await replaceFile('tsdown.config.json', JSON.stringify({ outDir }))
+    await builds[outDir].promise
   }
 
   // WeakRef targets stay alive until the current job finishes.
-  const middle = await builds.get('middle').promise
+  const middle = await builds.middle.promise
   for (let i = 0; i < 5; i++) {
     await setImmediate()
     globalThis.gc()

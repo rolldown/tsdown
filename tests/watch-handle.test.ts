@@ -1,14 +1,19 @@
 import { execFile } from 'node:child_process'
 import { unwatchFile, watchFile } from 'node:fs'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
 import { expect, test, vi, type TestContext } from 'vitest'
-import { build, globalLogger, type InlineConfig } from '../src/index.ts'
+import * as clean from '../src/features/clean.ts'
+import {
+  build,
+  globalLogger,
+  type InlineConfig,
+  type TsdownHandle,
+} from '../src/index.ts'
 import { writeFixtures } from './utils.ts'
-
-const poll = { timeout: 5000 }
+import { poll, replaceFile } from './watch-utils.ts'
 
 const files = {
   'index.ts': 'export const value = 1',
@@ -16,7 +21,19 @@ const files = {
   'tsdown.config.json': '{"outDir":"initial"}',
 }
 
-async function startWatch(context: TestContext, options: InlineConfig = {}) {
+interface WatchFixture {
+  testDir: string
+  config: string
+  built: string[]
+  handle: TsdownHandle
+  edit: (contents: string) => Promise<void>
+  breakConfig: (contents: string, expected?: unknown) => Promise<void>
+}
+
+async function startWatch(
+  context: TestContext,
+  options: InlineConfig = {},
+): Promise<WatchFixture> {
   const { testDir } = await writeFixtures(context, files)
   const config = path.join(testDir, 'tsdown.config.json')
   const level = globalLogger.level
@@ -39,17 +56,26 @@ async function startWatch(context: TestContext, options: InlineConfig = {}) {
   })
   context.onTestFinished(() => handle.watch.close())
   await expect.poll(() => built, poll).toEqual(['initial'])
-  async function edit(contents: string) {
-    await writeFile(`${config}.tmp`, contents)
-    await rename(`${config}.tmp`, config)
+
+  function edit(contents: string) {
+    return replaceFile(config, contents)
   }
-  return { testDir, config, built, error, handle, edit }
+
+  async function breakConfig(
+    contents: string,
+    expected: unknown = new Error('broken config'),
+  ) {
+    await edit(contents)
+    await expect.poll(() => error, poll).toHaveBeenCalledWith(expected)
+  }
+
+  return { testDir, config, built, handle, edit, breakConfig }
 }
 
 test('a partial config failure closes the watcher that already started', async (context) => {
   const started = Promise.withResolvers<void>()
   const closed = vi.fn()
-  const { testDir, built, error, edit } = await startWatch(context, {
+  const { testDir, built, breakConfig, edit } = await startWatch(context, {
     plugins: [
       {
         name: 'track-watchers',
@@ -68,10 +94,7 @@ test('a partial config failure closes the watcher that already started', async (
     },
   })
   const listeners = process.stdin.listenerCount('data')
-  await edit('[{"outDir":"partial"},{"outDir":"broken"}]')
-  await expect
-    .poll(() => error, poll)
-    .toHaveBeenCalledWith(new Error('broken config'))
+  await breakConfig('[{"outDir":"partial"},{"outDir":"broken"}]')
   expect(closed).toHaveBeenCalledTimes(2)
   await edit('{"outDir":"fixed"}')
   await expect.poll(() => built, poll).toEqual(['initial', 'fixed'])
@@ -89,13 +112,13 @@ test.for(['build:prepare', 'build:before'])(
       paused.resolve()
       return resume.promise
     }
-    const staleStart = vi.fn()
-    const { testDir, built, error, edit } = await startWatch(context, {
+    const startWatcher = vi.fn()
+    const { testDir, built, breakConfig, edit } = await startWatch(context, {
       hooks: {
         'build:prepare': async ({ options, hooks }) => {
           if (options.name === 'delayed') {
             options.plugins = [
-              { name: 'track-stale-watcher', buildStart: staleStart },
+              { name: 'track-stale-watcher', options: startWatcher },
             ]
             if (hook === 'build:prepare') await pause()
             else hooks.hook('build:before', pause)
@@ -106,33 +129,30 @@ test.for(['build:prepare', 'build:before'])(
         },
       },
     })
-    await edit('[{"name":"delayed","outDir":"shared"},{"name":"broken"}]')
-    await expect
-      .poll(() => error, poll)
-      .toHaveBeenCalledWith(new Error('broken config'))
+    await breakConfig(
+      '[{"name":"delayed","outDir":"shared"},{"name":"broken"}]',
+    )
     await edit('{"outDir":"shared","banner":{"js":"// recovered"}}')
     await expect.poll(() => built, poll).toEqual(['initial', 'shared'])
     const output = path.join(testDir, 'shared/index.mjs')
     const recovered = await readFile(output, 'utf8')
     expect(recovered).toContain('// recovered')
 
-    // Wait for another complete reload without touching the recovered directory.
+    // A second edit would let the active watcher clean its own output.
+    const cleanup = vi.spyOn(clean, 'cleanOutDir')
+    context.onTestFinished(() => cleanup.mockRestore())
     resume.resolve()
-    await edit('{"outDir":"final"}')
-    await expect.poll(() => built, poll).toEqual(['initial', 'shared', 'final'])
     expect(await readFile(output, 'utf8')).toBe(recovered)
-    expect(staleStart).not.toHaveBeenCalled()
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(startWatcher).not.toHaveBeenCalled()
   },
 )
 
 test('the original handle closes recovery after an automatic restart', async (context) => {
-  const { config, built, error, handle, edit } = await startWatch(context)
+  const { config, built, breakConfig, handle, edit } = await startWatch(context)
   await edit('{"outDir":"next"}')
   await expect.poll(() => built, poll).toEqual(['initial', 'next'])
-  await edit('{')
-  await expect
-    .poll(() => error, poll)
-    .toHaveBeenCalledWith(expect.any(SyntaxError))
+  await breakConfig('{', expect.any(SyntaxError))
 
   // Node shares a StatWatcher per path. Observe cleanup without a timeout.
   const changed = Promise.withResolvers<void>()
