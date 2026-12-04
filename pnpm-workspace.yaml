@@ -94,7 +94,7 @@ catalogs:
     picomatch: ^4.0.7
     postcss-load-config: ^6.0.1
     rolldown: ~1.4.0
-    rolldown-plugin-dts: ^0.30.4
+    rolldown-plugin-dts: https://pkg.pr.new/rolldown-plugin-dts@f70c8f5
     tinyexec: ^1.4.0
     tinyglobby: ^0.2.17
     tinyps: ^0.5.2
