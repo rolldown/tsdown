@@ -44,7 +44,7 @@ export function greet() {
 }
 ```
 
-所有被导入的 CSS 会被打包到单个输出文件中，`@import` 语句会被移除。
+请将本地 `@import` 规则放在样式规则和 Tailwind 的 `@source` 等指令之前。根据所用的 CSS 转换器，位置靠后的导入可能无法被内联，或被直接丢弃。`@charset` 规则或声明层顺序的语句（如 `@layer reset, theme;`）可以放在导入之前。
 
 ### 内联 CSS（`?inline`）
 

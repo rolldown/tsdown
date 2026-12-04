@@ -44,7 +44,7 @@ CSS `@import` statements are automatically resolved and inlined into the output.
 }
 ```
 
-All imported CSS is bundled into a single output file with `@import` statements removed.
+Place local `@import` rules before style rules and directives such as Tailwind's `@source`. A late import may be left unresolved or dropped, depending on the CSS transformer. The `@charset` rule and layer order statements (such as `@layer reset, theme;`) can precede imports.
 
 ### Inline CSS (`?inline`)
 
