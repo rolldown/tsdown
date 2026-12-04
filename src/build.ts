@@ -24,7 +24,11 @@ import {
   getDebugRolldownDir,
 } from './features/rolldown.ts'
 import { shortcuts } from './features/shortcuts.ts'
-import { endsWithConfig } from './features/watch.ts'
+import {
+  endsWithConfig,
+  TrackConfigFilesPlugin,
+  watchConfigFiles,
+} from './features/watch.ts'
 import {
   addOutDirToChunks,
   type RolldownChunk,
@@ -73,6 +77,12 @@ export async function build(
   }
 }
 
+type Watch = TsdownHandle['watch']
+
+// Automatic reloads share one shutdown target. Keeping the original handle
+// alive must not keep a chain of previous builds and their chunks alive.
+const watchSessions = new WeakMap<Watch, { close?: Watch['close'] }>()
+
 /**
  * Build with `ResolvedConfigs`.
  *
@@ -85,40 +95,124 @@ export async function buildWithConfigs(
   rebuild: () => Promise<TsdownHandle>,
 ): Promise<TsdownHandle> {
   const hasWatchConfig = configs.some((config) => config.watch)
-  let cleanPromise: Promise<void> | undefined
-  const clean = () => {
-    if (cleanPromise) return cleanPromise
-    return (cleanPromise = cleanOutDir(configs))
-  }
-
+  const controller = new AbortController()
+  const { signal } = controller
+  const recoveryFiles = new Set<string>()
   const disposeCbs: Array<() => void | PromiseLike<void>> = []
+  let cleanPromise: Promise<void> | undefined
   let restarted = false
 
-  function assertWatchMode() {
-    if (!hasWatchConfig) {
-      throw new Error('`watch` is only available in watch mode.')
-    }
-  }
-  async function close() {
-    assertWatchMode()
-    await Promise.all(disposeCbs.map((cb) => cb()))
+  const watch = { restart, close }
+  if (hasWatchConfig) watchSessions.set(watch, { close: stopBuild })
+
+  function stopBuild(reason?: unknown) {
+    controller.abort(reason)
+    return dispose()
   }
 
-  async function restart() {
-    assertWatchMode()
+  function getSession() {
+    const session = watchSessions.get(watch)
+    if (!session) {
+      throw new Error('`watch` is only available in watch mode.')
+    }
+    return session
+  }
+
+  async function close() {
+    const session = getSession()
+    const stop = session.close
+    session.close = undefined
+    await stop?.()
+  }
+
+  async function dispose() {
+    await Promise.all(disposeCbs.splice(0).map((cb) => cb()))
+  }
+
+  async function prepareRestart() {
+    getSession()
     if (restarted) {
       throw new Error('`watch.restart` can only be called once per handle.')
     }
     restarted = true
-    await close()
+    await dispose()
+  }
+
+  function reload() {
     clearRequireCache()
     return rebuild()
   }
 
+  async function restart() {
+    await prepareRestart()
+    return reload()
+  }
+
+  async function restartOnChange(file?: string) {
+    if (restarted || signal.aborted) return
+    await prepareRestart()
+    if (signal.aborted) return
+
+    const next = file ? await reloadConfig(file) : await reload()
+    if (!next) return
+
+    await dispose()
+    const session = getSession()
+    if (next.bundles.every(({ config }) => !config.watch)) {
+      session.close = undefined
+      return
+    }
+    if (signal.aborted) return next.watch.close()
+
+    // Forward the original handle directly to the active build.
+    const replacement = watchSessions.get(next.watch)
+    session.close = replacement ? replacement.close : next.watch.close
+    watchSessions.set(next.watch, session)
+  }
+
+  async function reloadConfig(file: string) {
+    // Start polling before loading so a save during an async attempt is kept.
+    // Multiple saves queue one retry. Closing the handle wakes the wait too.
+    let changed = Promise.withResolvers<void>()
+    function retry() {
+      changed.resolve()
+    }
+    recoveryFiles.add(file)
+    disposeCbs.push(watchConfigFiles(recoveryFiles, retry), retry)
+
+    while (!signal.aborted) {
+      try {
+        return await reload()
+      } catch (error) {
+        globalLogger.error(error)
+        if (signal.aborted) return
+
+        const stopShortcuts = shortcuts(retry)
+        await changed.promise
+        stopShortcuts()
+        changed = Promise.withResolvers<void>()
+      }
+    }
+  }
+
   const configChunksByPkg = initBundleByPkg(configs)
 
-  function done(bundle: TsdownBundle) {
-    return bundleDone(configChunksByPkg, bundle)
+  const lifecycle: BuildLifecycle = {
+    recoveryFiles,
+    signal,
+    clean() {
+      cleanPromise ??= cleanOutDir(configs)
+      return cleanPromise
+    },
+    onDispose(callback) {
+      if (hasWatchConfig) disposeCbs.push(callback)
+    },
+    restart(file) {
+      restartOnChange(file).catch((error) => globalLogger.error(error))
+    },
+    done(bundle) {
+      return bundleDone(configChunksByPkg, bundle)
+    },
   }
 
   globalLogger.info('Build start')
@@ -132,15 +226,16 @@ export async function buildWithConfigs(
         // each watcher only needs its own config's deps (e.g. env files)
         new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
-        clean,
-        () => {
-          if (restarted) return
-          restart().catch((error) => globalLogger.error(error))
-        },
-        done,
+        lifecycle,
       )
     }),
-  )
+  ).catch(async (error) => {
+    // Stop late siblings without waiting for user hooks. Any cleanup already
+    // in progress must finish before a retry can write to the same directory.
+    await stopBuild(error)
+    await cleanPromise
+    throw error
+  })
 
   const firstDevtoolsConfig = configs.find(
     (config) => config.devtools && config.devtools.ui,
@@ -149,32 +244,29 @@ export async function buildWithConfigs(
   if (hasWatchConfig) {
     // Watch mode with shortcuts
     disposeCbs.push(shortcuts(restart))
-    for (const bundle of bundles) {
-      disposeCbs.push(bundle[Symbol.asyncDispose])
-    }
   } else if (firstDevtoolsConfig) {
     typeAssert(firstDevtoolsConfig.devtools)
     // build done, start devtools
     startDevtoolsUI(firstDevtoolsConfig.devtools)
   }
 
-  return {
-    bundles,
-    watch: { restart, close },
-  }
+  return { bundles, watch }
 }
 
-/**
- * Build a single configuration, without watch and shortcuts features.
- * @param config Resolved options
- */
+interface BuildLifecycle {
+  recoveryFiles: Set<string>
+  signal: AbortSignal
+  clean: () => Promise<void>
+  onDispose: (callback: () => PromiseLike<void>) => void
+  restart: (file?: string) => void
+  done: (bundle: TsdownBundle) => Promise<void>
+}
+
 async function buildSingle(
   config: ResolvedConfig,
   configDeps: Set<string>,
   isDualFormat: boolean,
-  clean: () => Promise<void>,
-  restart: () => void,
-  done: (bundle: TsdownBundle) => Promise<void>,
+  { recoveryFiles, signal, clean, onDispose, restart, done }: BuildLifecycle,
 ): Promise<TsdownBundle> {
   const { format, dts, watch, logger, outDir } = config
   const { hooks, context } = await createHooks(config)
@@ -184,6 +276,7 @@ async function buildSingle(
   const startTime = performance.now()
   await hooks.callHook('build:prepare', context)
 
+  signal.throwIfAborted()
   await clean()
 
   // output rolldown config for debugging
@@ -209,17 +302,24 @@ async function buildSingle(
   }
 
   const configs = await initBuildOptions()
+  signal.throwIfAborted()
+  onDispose(bundle[Symbol.asyncDispose])
   if (watch) {
+    const trackFiles = TrackConfigFilesPlugin(config, configDeps, recoveryFiles)
+    for (const options of configs) {
+      options.plugins = [options.plugins, trackFiles]
+    }
     watcher = rolldownWatch(configs)
     await handleWatcher(watcher)
   } else {
-    const outputs = await config.runBuild(() => rolldownBuild(configs))
+    const outputs = await config.runBuild(() => {
+      signal.throwIfAborted()
+      return rolldownBuild(configs)
+    })
     for (const { output } of outputs) {
       chunks.push(...addOutDirToChunks(output, outDir))
     }
-  }
 
-  if (!watch) {
     logger.success(
       config.nameLabel,
       `Build complete in ${styleText.green(`${Math.round(performance.now() - startTime)}ms`)}`,
@@ -246,7 +346,7 @@ async function buildSingle(
       }
       if (configDeps.has(id) || endsWithConfig.test(id)) {
         globalLogger.info(`Reload config: ${id}, restarting...`)
-        restart()
+        restart(id)
       }
       // eslint-disable-next-line unicorn/prefer-early-return
       if (

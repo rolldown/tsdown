@@ -11,7 +11,7 @@ export interface Shortcut {
   action: () => void | Promise<unknown>
 }
 
-export function shortcuts(restart: () => Promise<unknown>): () => void {
+export function shortcuts(restart: Shortcut['action']): () => void {
   let actionRunning = false
   async function onInput(input: string) {
     if (actionRunning) return
