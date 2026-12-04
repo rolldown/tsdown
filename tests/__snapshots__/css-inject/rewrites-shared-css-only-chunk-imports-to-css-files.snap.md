@@ -1,4 +1,4 @@
-## async-a-Bq-F8wRV.css
+## async-a-109496ee.css
 
 ```css
 .a {
@@ -7,21 +7,21 @@
 
 ```
 
-## async-a-Bq-F8wRV.mjs
+## async-a-109496ee.mjs
 
 ```mjs
-import "./async-a-Bq-F8wRV.css";
-import "./shared-msdYkXJ-.css";
+import "./async-a-109496ee.css";
+import "./shared-385c37a5.css";
 // async-a.ts
 const a = 1;
 export { a };
 
 ```
 
-## async-b-rzSHf1er.mjs
+## async-b-716dffc5.mjs
 
 ```mjs
-import "./shared-msdYkXJ-.css";
+import "./shared-385c37a5.css";
 // async-b.ts
 const b = 2;
 export { b };
@@ -32,13 +32,13 @@ export { b };
 
 ```mjs
 // index.ts
-const loadA = () => import("./async-a-Bq-F8wRV.mjs");
-const loadB = () => import("./async-b-rzSHf1er.mjs");
+const loadA = () => import("./async-a-109496ee.mjs");
+const loadB = () => import("./async-b-716dffc5.mjs");
 export { loadA, loadB };
 
 ```
 
-## shared-msdYkXJ-.css
+## shared-385c37a5.css
 
 ```css
 .shared {

@@ -182,6 +182,24 @@ dist/
     └── button.mjs
 ```
 
+### Chunk Hash
+
+Shared chunks from code splitting get a hash in their names (e.g. `utils-3f9a1c0e.mjs`). Control it with `hash`:
+
+| Value | Hash based on | Chunk renamed when |
+|-------|---------------|--------------------|
+| `true` (default) | Module paths in the chunk (relative to `cwd`) | Modules are added to or removed from the chunk |
+| `'content'` | Chunk content | Any code in the chunk changes |
+| `false` | No hash (`utils2.mjs` on conflict) | — |
+
+```ts
+export default defineConfig({
+  hash: 'content',
+})
+```
+
+Hashes (including asset hashes such as CSS) are 8 lowercase hex characters by default; change with `outputOptions.hashCharacters`. `outputOptions.chunkFileNames` overrides `hash`.
+
 ## Multiple Builds
 
 ### Same Output Directory

@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto'
+import path from 'node:path'
 import { RE_CSS, RE_DTS, RE_JS } from 'rolldown-plugin-dts/internal'
+import { slash } from '../utils/general.ts'
 import { getPackageType, type PackageType } from '../utils/package.ts'
 import type {
   Format,
@@ -8,6 +11,7 @@ import type {
 import type {
   AddonFunction,
   InputOptions,
+  OutputOptions,
   PreRenderedChunk,
   RenderedChunk,
 } from 'rolldown'
@@ -43,11 +47,15 @@ function resolveJsOutputExtension(
   }
 }
 
+type HashCharacters = NonNullable<OutputOptions['hashCharacters']>
+
 export function resolveChunkFilename(
-  { outExtensions, fixedExtension, pkg, hash, dts }: ResolvedConfig,
+  { outExtensions, fixedExtension, pkg, hash, dts, cwd }: ResolvedConfig,
   inputOptions: InputOptions,
   format: NormalizedFormat,
   cjsDts: boolean,
+  // Read lazily, as user output options are merged afterwards.
+  getHashCharacters: () => HashCharacters | undefined = () => undefined,
 ): [entry: ChunkFileName, chunk: ChunkFileName] {
   const packageType = getPackageType(pkg)
 
@@ -77,28 +85,77 @@ export function resolveChunkFilename(
       !!(dts.dtsOnly || dts.emitDtsOnly || dts.dtsInput))
 
   const suffix = format === 'iife' || format === 'umd' ? `.${format}` : ''
+  let chunkBasename: string | ((chunk: PreRenderedChunk) => string)
+  if (hash === true) {
+    // TODO: switch to Rolldown's built-in placeholder once it lands.
+    // https://github.com/rolldown/rolldown/issues/12122
+    chunkBasename = (chunk) =>
+      `[name]${suffix}-${getModuleIdsHash(chunk.moduleIds, cwd, getHashCharacters())}`
+  } else {
+    chunkBasename = `[name]${suffix}${hash === 'content' ? '-[hash]' : ''}`
+  }
+
   return [
     createChunkFilename(`[name]${suffix}`, jsExtension, dtsExtension, dtsOnly),
-    createChunkFilename(
-      `[name]${suffix}${hash ? '-[hash]' : ''}`,
-      jsExtension,
-      dtsExtension,
-      dtsOnly,
-    ),
+    createChunkFilename(chunkBasename, jsExtension, dtsExtension, dtsOnly),
   ]
 }
 
 type ChunkFileName = string | ((chunk: PreRenderedChunk) => string)
 function createChunkFilename(
-  basename: string,
+  basename: string | ((chunk: PreRenderedChunk) => string),
   jsExtension: string,
   dtsExtension?: string,
   dtsOnly?: boolean,
 ): ChunkFileName {
-  if (dtsExtension === undefined) return `${basename}${jsExtension}`
-  if (dtsOnly) return `${basename}${dtsExtension}`
+  if (typeof basename === 'string') {
+    if (dtsExtension === undefined) return `${basename}${jsExtension}`
+    if (dtsOnly) return `${basename}${dtsExtension}`
+  }
   return (chunk: PreRenderedChunk) => {
-    return `${basename}${chunk.name.endsWith('.d') ? dtsExtension : jsExtension}`
+    const extension =
+      dtsExtension !== undefined && (dtsOnly || chunk.name.endsWith('.d'))
+        ? dtsExtension
+        : jsExtension
+    const name = typeof basename === 'string' ? basename : basename(chunk)
+    return `${name}${extension}`
+  }
+}
+
+const HASH_LENGTH = 8
+
+/**
+ * Hash of a chunk's module ids, so its file name stays the same when only
+ * the content of its modules changes.
+ *
+ * Ids are made relative to `cwd` with forward slashes, so the hash doesn't
+ * depend on where the project lives or on the OS.
+ */
+export function getModuleIdsHash(
+  moduleIds: string[],
+  cwd: string,
+  hashCharacters: HashCharacters = 'hex',
+  pathImpl: Pick<typeof path, 'isAbsolute' | 'relative'> = path,
+): string {
+  const input = moduleIds
+    .map((id) =>
+      pathImpl.isAbsolute(id) ? slash(pathImpl.relative(cwd, id)) : id,
+    )
+    .toSorted()
+    .join('\n')
+  const digest = createHash('sha256').update(input).digest()
+  switch (hashCharacters) {
+    case 'base64':
+      // URL-safe, the same character set as Rolldown's base64
+      return digest.toString('base64url').slice(0, HASH_LENGTH)
+    case 'base36':
+      return digest
+        .readBigUInt64BE()
+        .toString(36)
+        .padStart(HASH_LENGTH, '0')
+        .slice(-HASH_LENGTH)
+    default:
+      return digest.toString('hex').slice(0, HASH_LENGTH)
   }
 }
 
