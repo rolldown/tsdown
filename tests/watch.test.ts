@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { mkdtemp, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { expect, test, type TestContext } from 'vitest'
 import { fsRemove } from '../src/utils/fs.ts'
 
@@ -11,7 +12,11 @@ async function replaceFile(file: string, contents: string) {
   await rename(`${file}.tmp`, file)
 }
 
-async function startWatch(context: TestContext, ext: 'json' | 'mjs' = 'json') {
+async function startWatch(
+  context: TestContext,
+  ext: 'json' | 'mjs' = 'json',
+  ...args: string[]
+) {
   // Keep config discovery from finding the repo's tsdown.config.ts after deletion.
   const testDir = await mkdtemp(path.join(tmpdir(), 'tsdown-watch-'))
   context.onTestFinished(() => fsRemove(testDir))
@@ -27,7 +32,7 @@ async function startWatch(context: TestContext, ext: 'json' | 'mjs' = 'json') {
   const initial = '{"outDir":"initial"}'
   await writeFile(config, ext === 'mjs' ? `export default ${initial}` : initial)
   const cli = path.resolve(import.meta.dirname, '../src/run.ts')
-  const child = fork(cli, ['index.ts', '--watch'], {
+  const child = fork(cli, ['index.ts', '--watch', ...args], {
     cwd: testDir,
     execArgv: ['-C', 'dev'],
     silent: true,
@@ -63,7 +68,15 @@ async function startWatch(context: TestContext, ext: 'json' | 'mjs' = 'json') {
   }
 
   await expectBuild('initial')
-  return { child, testDir, config, editConfig, breakConfig, expectBuild }
+  return {
+    child,
+    testDir,
+    config,
+    editConfig,
+    breakConfig,
+    expectBuild,
+    getStderr: () => stderr,
+  }
 }
 
 test('watch recovers from a config syntax error', async (context) => {
@@ -117,6 +130,26 @@ test('watch retries a failed config when only package.json changes', async (cont
     '{"type":"module","engines":{"node":"22"}}',
   )
   await expectBuild('recovered')
+})
+
+test('watch ignores excluded package.json changes after a failed reload', async (context) => {
+  const watch = await startWatch(
+    context,
+    'json',
+    '--ignore-watch',
+    'package.json',
+  )
+  await watch.breakConfig('{')
+  await replaceFile(
+    path.join(watch.testDir, 'package.json'),
+    '{"type":"module"}',
+  )
+  // Allow multiple recovery polls to observe the ignored edit.
+  await delay(600)
+  expect(watch.getStderr().match(/SyntaxError/g)).toHaveLength(1)
+
+  await watch.editConfig('{"outDir":"recovered"}')
+  await watch.expectBuild('recovered')
 })
 
 test('watch accepts the quit shortcut after a failed reload', async (context) => {

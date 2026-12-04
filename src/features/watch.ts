@@ -1,6 +1,6 @@
 import { unwatchFile, watchFile, type Stats } from 'node:fs'
 import { addOutDirToChunks } from '../utils/chunks.ts'
-import { resolveComma, toArray } from '../utils/general.ts'
+import { matchPattern, resolveComma, slash, toArray } from '../utils/general.ts'
 import { resolveCopyEntries } from './copy.ts'
 import type { ResolvedConfig, TsdownBundle } from '../config/types.ts'
 import type { Plugin } from 'rolldown'
@@ -15,12 +15,21 @@ export function watchConfigFiles(
   changedFile: string,
   onChange: () => void,
 ): () => void {
-  const files = new Set([...configDeps, changedFile])
+  const files = new Set<string>()
   for (const config of configs) {
     if (!config.watch) continue
-    for (const file of config.configDeps) files.add(file)
-    if (config.tsconfig) files.add(config.tsconfig)
-    if (config.pkg) files.add(config.pkg.packageJsonPath)
+    // A file excluded by one config may still be watched by another.
+    const ignored = config.ignoreWatch.map((pattern) =>
+      typeof pattern === 'string' ? slash(pattern) : pattern,
+    )
+    const add = (file: string) => {
+      if (!matchPattern(slash(file), ignored)) files.add(file)
+    }
+    add(changedFile)
+    configDeps.forEach(add)
+    config.configDeps.forEach(add)
+    if (config.tsconfig) add(config.tsconfig)
+    if (config.pkg) add(config.pkg.packageJsonPath)
   }
 
   const retry = (current: Stats, previous: Stats) => {
