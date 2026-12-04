@@ -73,6 +73,12 @@ export async function build(
   }
 }
 
+type Watch = TsdownHandle['watch']
+
+// Automatic reloads share one shutdown target. Keeping the original handle
+// alive must not keep a chain of previous builds and their chunks alive.
+const watchSessions = new WeakMap<Watch, { close?: Watch['close'] }>()
+
 /**
  * Build with `ResolvedConfigs`.
  *
@@ -94,16 +100,29 @@ export async function buildWithConfigs(
   const disposeCbs: Array<() => void | PromiseLike<void>> = []
   let restarted = false
   let closed = false
+  const watch = { restart, close }
+  if (hasWatchConfig) {
+    watchSessions.set(watch, {
+      close: () => {
+        closed = true
+        return dispose()
+      },
+    })
+  }
 
-  function assertWatchMode() {
-    if (!hasWatchConfig) {
+  function getSession() {
+    const session = watchSessions.get(watch)
+    if (!session) {
       throw new Error('`watch` is only available in watch mode.')
     }
+    return session
   }
+
   async function close() {
-    assertWatchMode()
-    closed = true
-    await dispose()
+    const session = getSession()
+    const stop = session.close
+    session.close = undefined
+    await stop?.()
   }
 
   async function dispose() {
@@ -111,7 +130,7 @@ export async function buildWithConfigs(
   }
 
   async function prepareRestart() {
-    assertWatchMode()
+    getSession()
     if (restarted) {
       throw new Error('`watch.restart` can only be called once per handle.')
     }
@@ -157,11 +176,16 @@ export async function buildWithConfigs(
       }
 
       await dispose()
-      // Automatic restarts have no caller to receive the replacement handle.
-      if (next.bundles.some(({ config }) => config.watch)) {
-        if (closed) await next.watch.close()
-        else disposeCbs.push(next.watch.close)
+      const session = getSession()
+      if (next.bundles.every(({ config }) => !config.watch)) {
+        session.close = undefined
+        return
       }
+      if (closed) return next.watch.close()
+
+      const replacement = watchSessions.get(next.watch)
+      session.close = replacement ? replacement.close : next.watch.close
+      watchSessions.set(next.watch, session)
       return
     }
   }
@@ -212,10 +236,7 @@ export async function buildWithConfigs(
     startDevtoolsUI(firstDevtoolsConfig.devtools)
   }
 
-  return {
-    bundles,
-    watch: { restart, close },
-  }
+  return { bundles, watch }
 }
 
 /**

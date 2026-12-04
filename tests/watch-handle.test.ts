@@ -1,19 +1,23 @@
+import { execFile } from 'node:child_process'
 import { unwatchFile, watchFile } from 'node:fs'
 import { rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
+import { promisify } from 'node:util'
 import { expect, test, vi, type TestContext } from 'vitest'
 import { build, globalLogger, type InlineConfig } from '../src/index.ts'
 import { writeFixtures } from './utils.ts'
 
 const poll = { timeout: 5000 }
 
+const files = {
+  'index.ts': 'export const value = 1',
+  'package.json': '{"type":"module"}',
+  'tsdown.config.json': '{"outDir":"initial"}',
+}
+
 async function startWatch(context: TestContext, options: InlineConfig = {}) {
-  const { testDir } = await writeFixtures(context, {
-    'index.ts': 'export const value = 1',
-    'package.json': '{"type":"module"}',
-    'tsdown.config.json': '{"outDir":"initial"}',
-  })
+  const { testDir } = await writeFixtures(context, files)
   const config = path.join(testDir, 'tsdown.config.json')
   const level = globalLogger.level
   const error = vi.spyOn(globalLogger, 'error').mockImplementation(() => {})
@@ -95,4 +99,17 @@ test('the original handle closes recovery after an automatic restart', async (co
   await edit('{"outDir":"after-close"}')
   await changed.promise
   expect(built).toEqual(['initial', 'next'])
+})
+
+test('the original handle releases chunks from intermediate builds', async (context) => {
+  const { testDir } = await writeFixtures(context, files)
+  const script = path.join(import.meta.dirname, 'fixtures/watch-gc.mjs')
+  await promisify(execFile)(
+    process.execPath,
+    ['--expose-gc', '-C', 'dev', script],
+    {
+      cwd: testDir,
+      timeout: 10_000,
+    },
+  )
 })
