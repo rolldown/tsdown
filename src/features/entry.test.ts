@@ -328,6 +328,23 @@ describe('toObjectEntry', () => {
     })
   })
 
+  test('mixed relative and absolute entries use the configured root', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/index.ts': '',
+      'src/utils/helper.ts': '',
+    })
+    const helper = path.join(testDir, 'src/utils/helper.ts')
+    const [result] = await toObjectEntry(
+      ['src/index.ts', helper],
+      testDir,
+      path.join(testDir, 'src'),
+    )
+    expect(result).toEqual({
+      index: 'src/index.ts',
+      'utils/helper': helper,
+    })
+  })
+
   test('glob entry with custom root', async (context) => {
     const { testDir } = await writeFixtures(context, {
       'src/index.ts': '',

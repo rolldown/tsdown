@@ -188,12 +188,12 @@ async function resolveArrayEntry(
   }
 
   const computedRoot = root || lowestCommonAncestor(...resolvedEntries)
-  // For entry name computation, base must match the path style of entries:
-  // glob entries are absolute, non-glob entries stay relative (may be virtual files)
-  const base = root && !isGlob ? path.relative(cwd, root) || '.' : computedRoot
   const arrayEntryMap = Object.fromEntries(
     resolvedEntries.map((file) => {
-      const relative = path.relative(base, file)
+      const relative = path.relative(
+        computedRoot,
+        root ? path.resolve(cwd, file) : file,
+      )
       return [slash(stripExtname(relative)), file]
     }),
   )
