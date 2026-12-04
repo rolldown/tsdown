@@ -130,15 +130,8 @@ async function resolveObjectEntry(
 
             return files.toSorted().map((file) => {
               const resolved = path.resolve(cwd, file)
-              return [
-                slash(
-                  key.replaceAll(
-                    '*',
-                    stripExtname(path.relative(valueGlobBase, resolved)),
-                  ),
-                ),
-                resolved,
-              ]
+              const name = stripExtname(path.relative(valueGlobBase, resolved))
+              return [slash(key.replaceAll('*', () => name)), resolved]
             })
           },
         ),

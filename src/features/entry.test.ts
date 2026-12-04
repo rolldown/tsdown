@@ -91,6 +91,20 @@ describe('toObjectEntry', () => {
     expect(Object.keys(first)).toEqual(['z', 'lib/a/index', 'lib/b/index', 'a'])
   })
 
+  test('object glob entries preserve dollar signs in filenames', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/$$store.ts': '',
+      'src/$store.ts': '',
+      'src/nested/cash$&carry.ts': '',
+    })
+    const [result] = await toObjectEntry({ 'lib/*': 'src/**/*.ts' }, testDir)
+    expect(result).toEqual({
+      'lib/$$store': path.join(testDir, 'src/$$store.ts'),
+      'lib/$store': path.join(testDir, 'src/$store.ts'),
+      'lib/nested/cash$&carry': path.join(testDir, 'src/nested/cash$&carry.ts'),
+    })
+  })
+
   test('object entry with globs', async (context) => {
     const { testDir } = await writeFixtures(context, {
       'index.ts': '',
