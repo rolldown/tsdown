@@ -377,8 +377,8 @@ catalogs:
       specifier: ^6.0.1
       version: 6.0.1
     rolldown-plugin-dts:
-      specifier: ^0.31.0
-      version: 0.31.0
+      specifier: https://pkg.pr.new/rolldown-plugin-dts@e239df3
+      version: https://pkg.pr.new/rolldown-plugin-dts@e239df3
     tinyexec:
       specifier: ^1.5.1
       version: 1.5.1
@@ -431,7 +431,7 @@ importers:
         version: 1.5.0
       rolldown-plugin-dts:
         specifier: catalog:prod
-        version: 0.31.0(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))
+        version: https://pkg.pr.new/rolldown-plugin-dts@e239df3(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))
       tinyexec:
         specifier: catalog:prod
         version: 1.5.1
@@ -5134,15 +5134,16 @@ packages:
     resolution: {integrity: sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==}
     engines: {node: '>= 4'}
 
-  rolldown-plugin-dts@0.31.0:
-    resolution: {integrity: sha512-SPVqnLmdRYVGBoKzMR2wr6sKGW5b5Ykt7tzWCzfypucTu2p8iAK0n3xZnIwdU89tF0qyX0UIUBmqz4cVAjHVOw==}
+  rolldown-plugin-dts@https://pkg.pr.new/rolldown-plugin-dts@e239df3:
+    resolution: {integrity: sha512-MIzD2o6vU7qydgbyTZ2n3arGwZBI2RfJR1dm1FUigIdK6GwULhghOeEnkiaLEt9GgYrCq9vIl5B9V17z5Kuf6g==, tarball: https://pkg.pr.new/rolldown-plugin-dts@e239df3}
+    version: 0.31.0
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@volar/typescript': ~2.4.0
       '@vue/language-core': ^3.2.0
       rolldown: ~1.5.0
       tsrs: '*'
-      typescript: ^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0 || ~7.1.1-0
+      typescript: ^5.0.0 || ^6.0.0 || ~7.1.0-0 || ~7.1.1-0
       vue-tsc: ^3.2.0
     peerDependenciesMeta:
       '@volar/typescript':
@@ -10202,7 +10203,7 @@ snapshots:
 
   retry@0.12.0: {}
 
-  rolldown-plugin-dts@0.31.0(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3)):
+  rolldown-plugin-dts@https://pkg.pr.new/rolldown-plugin-dts@e239df3(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3)):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
