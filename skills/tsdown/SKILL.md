@@ -79,7 +79,7 @@ export default defineConfig({
 |--------|-------|-----------|
 | Entry points | `entry: ['src/*.ts', '!**/*.test.ts']` | [option-entry](references/option-entry.md) |
 | Output formats | `format: ['esm', 'cjs', 'iife', 'umd']` | [option-output-format](references/option-output-format.md) |
-| Output directory | `outDir: 'dist'`, `outExtensions` | [option-output-directory](references/option-output-directory.md) |
+| Output directory | `outDir: 'dist'`, `outExtensions`, `hash` | [option-output-directory](references/option-output-directory.md) |
 | Type declarations | `dts: true`, `dts: { sourcemap, compilerOptions, vue }` | [option-dts](references/option-dts.md) |
 | Target environment | `target: 'es2020'`, `target: 'esnext'` | [option-target](references/option-target.md) |
 | Platform | `platform: 'node'`, `platform: 'browser'` | [option-platform](references/option-platform.md) |

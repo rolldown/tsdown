@@ -1,7 +1,7 @@
 ## a.mjs
 
 ```mjs
-import "./shared-D6TcfI7r.mjs";
+import "./shared-OFw3pe1o.mjs";
 // a.ts
 const a = 1;
 export { a };
@@ -11,7 +11,7 @@ export { a };
 ## b.mjs
 
 ```mjs
-import "./shared-D6TcfI7r.mjs";
+import "./shared-OFw3pe1o.mjs";
 // b.ts
 const b = 2;
 export { b };
@@ -21,14 +21,14 @@ export { b };
 ## c.mjs
 
 ```mjs
-import "./register-CTzf4skp.mjs";
+import "./register-8TX_U2FF.mjs";
 // c.ts
 const c = 3;
 export { c };
 
 ```
 
-## register-CTzf4skp.mjs
+## register-8TX_U2FF.mjs
 
 ```mjs
 // register.ts
@@ -37,11 +37,11 @@ export {};
 
 ```
 
-## shared-D6TcfI7r.mjs
+## shared-OFw3pe1o.mjs
 
 ```mjs
 import "polyfill";
-import "./register-CTzf4skp.mjs";
+import "./register-8TX_U2FF.mjs";
 export {};
 
 ```

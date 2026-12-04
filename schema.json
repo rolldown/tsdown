@@ -193,8 +193,12 @@
           "description": "Use a fixed extension for output files.\nThe extension will always be `.cjs` or `.mjs`.\nOtherwise, it will depend on the package type.\n\nDefaults to `true` if {@linkcode platform} is set to `node`,\n`false` otherwise."
         },
         "hash": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "If enabled, appends hash to chunk filenames.",
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "content" }
+          ],
+          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Ignored when `outputOptions.chunkFileNames`\nis set.",
           "default": true
         },
         "cjsDefault": {
@@ -561,8 +565,12 @@
             "description": "Use a fixed extension for output files.\nThe extension will always be `.cjs` or `.mjs`.\nOtherwise, it will depend on the package type.\n\nDefaults to `true` if {@linkcode platform} is set to `node`,\n`false` otherwise."
           },
           "hash": {
-            "anyOf": [{ "const": false }, { "const": true }],
-            "description": "If enabled, appends hash to chunk filenames.",
+            "anyOf": [
+              { "const": false },
+              { "const": true },
+              { "const": "content" }
+            ],
+            "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Ignored when `outputOptions.chunkFileNames`\nis set.",
             "default": true
           },
           "cjsDefault": {
@@ -5254,8 +5262,12 @@
           "description": "Use a fixed extension for output files.\nThe extension will always be `.cjs` or `.mjs`.\nOtherwise, it will depend on the package type.\n\nDefaults to `true` if {@linkcode platform} is set to `node`,\n`false` otherwise."
         },
         "hash": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "If enabled, appends hash to chunk filenames.",
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "content" }
+          ],
+          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Ignored when `outputOptions.chunkFileNames`\nis set.",
           "default": true
         },
         "cjsDefault": {

@@ -1,15 +1,15 @@
-## async-a-BCHCFGT7.cjs
+## async-a-EJSW7nsR.cjs
 
 ```cjs
-require("./async-a-BCHCFGT7.css");
-require("./shared-CRkVNR4g.css");
+require("./async-a-EJSW7nsR.css");
+require("./shared-OFw3pe1o.css");
 // async-a.ts
 const a = 1;
 exports.a = a;
 
 ```
 
-## async-a-BCHCFGT7.css
+## async-a-EJSW7nsR.css
 
 ```css
 .a {
@@ -18,10 +18,10 @@ exports.a = a;
 
 ```
 
-## async-b-BWXziA1U.cjs
+## async-b-cW3_xbLa.cjs
 
 ```cjs
-require("./shared-CRkVNR4g.css");
+require("./shared-OFw3pe1o.css");
 // async-b.ts
 const b = 2;
 exports.b = b;
@@ -33,14 +33,14 @@ exports.b = b;
 ```cjs
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 // index.ts
-const loadA = () => Promise.resolve().then(() => require("./async-a-BCHCFGT7.cjs"));
-const loadB = () => Promise.resolve().then(() => require("./async-b-BWXziA1U.cjs"));
+const loadA = () => Promise.resolve().then(() => require("./async-a-EJSW7nsR.cjs"));
+const loadB = () => Promise.resolve().then(() => require("./async-b-cW3_xbLa.cjs"));
 exports.loadA = loadA;
 exports.loadB = loadB;
 
 ```
 
-## shared-CRkVNR4g.css
+## shared-OFw3pe1o.css
 
 ```css
 .shared {

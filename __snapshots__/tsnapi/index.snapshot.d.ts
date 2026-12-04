@@ -172,7 +172,7 @@ export interface UserConfig {
   root?: string;
   fixedExtension?: boolean;
   outExtensions?: OutExtensionFactory;
-  hash?: boolean;
+  hash?: boolean | "content";
   cjsDefault?: boolean;
   outputOptions?: OutputOptions | ((_: OutputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;

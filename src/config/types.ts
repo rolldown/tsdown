@@ -449,10 +449,20 @@ export interface UserConfig {
   outExtensions?: OutExtensionFactory
 
   /**
-   * If enabled, appends hash to chunk filenames.
+   * Controls the hash appended to chunk file names.
+   *
+   * - `true`: Hash the ids of the modules in each chunk, so a chunk keeps its
+   *   file name when only the code inside it changes.
+   * - `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any
+   *   code change renames the chunk and the files that import it.
+   * - `false`: No hash. Chunks with the same name get a number suffix instead.
+   *
+   * Entry chunks never get a hash. Ignored when `outputOptions.chunkFileNames`
+   * is set.
+   *
    * @default true
    */
-  hash?: boolean
+  hash?: boolean | 'content'
 
   /**
    * Converts a single default export from an explicit CJS entry module to
