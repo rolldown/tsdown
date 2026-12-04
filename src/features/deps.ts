@@ -273,6 +273,13 @@ export function DepsPlugin(
               if (matchPattern(parsePackageSpecifier(source)[0], onlyImport)) {
                 continue
               }
+              if (
+                RE_DTS.test(chunk.fileName) &&
+                !source.startsWith('@types/')
+              ) {
+                const typesName = getTypesPackageName(source)
+                if (typesName && matchPattern(typesName, onlyImport)) continue
+              }
 
               errors.push(
                 `${styleText.yellow(source)} is imported in ${styleText.blue(
