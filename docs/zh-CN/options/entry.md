@@ -55,7 +55,7 @@ export default defineConfig({
 })
 ```
 
-此配置会生成两个打包文件：`src/index.ts`（输出为 `dist/main.js`）和 `src/utils.ts`（输出为 `dist/utils.js`）。
+使用默认的 Node 平台和 ESM 格式时，`src/index.ts` 会输出为 `dist/main.mjs`，`src/utils.ts` 会输出为 `dist/utils.mjs`。
 
 ## 使用 Glob 模式
 
@@ -90,7 +90,7 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   entry: {
-    // 将 src/foo.ts → dist/lib/foo.js，src/bar.ts → dist/lib/bar.js
+    // 将 src/foo.ts → dist/lib/foo.mjs，src/bar.ts → dist/lib/bar.mjs
     'lib/*': 'src/*.ts',
   },
 })

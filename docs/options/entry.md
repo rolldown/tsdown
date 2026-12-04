@@ -55,7 +55,7 @@ export default defineConfig({
 })
 ```
 
-This configuration will create two bundles: one for `src/index.ts` (output as `dist/main.js`) and one for `src/utils.ts` (output as `dist/utils.js`).
+With the default Node platform and ESM format, `src/index.ts` builds to `dist/main.mjs` and `src/utils.ts` builds to `dist/utils.mjs`.
 
 ## Using Glob Patterns
 
@@ -90,7 +90,7 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   entry: {
-    // Maps src/foo.ts → dist/lib/foo.js, src/bar.ts → dist/lib/bar.js
+    // Maps src/foo.ts → dist/lib/foo.mjs, src/bar.ts → dist/lib/bar.mjs
     'lib/*': 'src/*.ts',
   },
 })
