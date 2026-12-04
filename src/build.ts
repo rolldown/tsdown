@@ -24,7 +24,11 @@ import {
   getDebugRolldownDir,
 } from './features/rolldown.ts'
 import { shortcuts } from './features/shortcuts.ts'
-import { endsWithConfig, watchConfigFiles } from './features/watch.ts'
+import {
+  endsWithConfig,
+  TrackConfigFilesPlugin,
+  watchConfigFiles,
+} from './features/watch.ts'
 import {
   addOutDirToChunks,
   type RolldownChunk,
@@ -99,12 +103,14 @@ export async function buildWithConfigs(
 
   const disposeCbs: Array<() => void | PromiseLike<void>> = []
   let restarted = false
-  let closed = false
+  const controller = new AbortController()
+  const { signal } = controller
+  const recoveryFiles = new Set<string>()
   const watch = { restart, close }
   if (hasWatchConfig) {
     watchSessions.set(watch, {
       close: () => {
-        closed = true
+        controller.abort()
         return dispose()
       },
     })
@@ -149,25 +155,26 @@ export async function buildWithConfigs(
   }
 
   async function restartOnChange(file?: string) {
-    if (restarted || closed) return
+    if (restarted || signal.aborted) return
     await prepareRestart()
-    if (closed) return
+    if (signal.aborted) return
 
     // A save during an async reload should retry a failed attempt once, even
     // if several files changed. Closing the handle also wakes a pending wait.
     let changed = Promise.withResolvers<void>()
     const retry = () => changed.resolve()
     if (file) {
-      disposeCbs.push(watchConfigFiles(configs, configDeps, file, retry), retry)
+      recoveryFiles.add(file)
+      disposeCbs.push(watchConfigFiles(recoveryFiles, retry), retry)
     }
 
-    while (!closed) {
+    while (!signal.aborted) {
       let next: TsdownHandle
       try {
         next = await reload()
       } catch (error) {
         globalLogger.error(error)
-        if (!file || closed) return
+        if (!file || signal.aborted) return
         const stopShortcuts = shortcuts(retry)
         await changed.promise
         stopShortcuts()
@@ -181,7 +188,7 @@ export async function buildWithConfigs(
         session.close = undefined
         return
       }
-      if (closed) return next.watch.close()
+      if (signal.aborted) return next.watch.close()
 
       const replacement = watchSessions.get(next.watch)
       session.close = replacement ? replacement.close : next.watch.close
@@ -192,34 +199,41 @@ export async function buildWithConfigs(
 
   const configChunksByPkg = initBundleByPkg(configs)
 
-  function done(bundle: TsdownBundle) {
-    return bundleDone(configChunksByPkg, bundle)
+  const lifecycle: BuildLifecycle = {
+    recoveryFiles,
+    signal,
+    clean,
+    onDispose(callback) {
+      if (hasWatchConfig) disposeCbs.push(callback)
+    },
+    restart(file) {
+      restartOnChange(file).catch((error) => globalLogger.error(error))
+    },
+    done(bundle) {
+      return bundleDone(configChunksByPkg, bundle)
+    },
   }
 
   globalLogger.info('Build start')
   const bundles = await Promise.all(
-    configs.map(async (options) => {
+    configs.map((options) => {
       const isDualFormat =
         !options.pkg ||
         configChunksByPkg[options.pkg.packageJsonPath].formats.size > 1
-      const bundle = await buildSingle(
+      return buildSingle(
         options,
         // each watcher only needs its own config's deps (e.g. env files)
         new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
-        clean,
-        (file) =>
-          restartOnChange(file).catch((error) => globalLogger.error(error)),
-        done,
+        lifecycle,
       )
-      if (closed) await bundle[Symbol.asyncDispose]()
-      else if (hasWatchConfig) disposeCbs.push(bundle[Symbol.asyncDispose])
-      return bundle
     }),
   ).catch(async (error) => {
-    // Other bundles may already be watching when a sibling fails to start.
-    closed = true
+    // Stop late siblings without waiting for user hooks. Any cleanup already
+    // in progress must finish before a retry can write to the same directory.
+    controller.abort(error)
     await dispose()
+    await cleanPromise
     throw error
   })
 
@@ -239,6 +253,15 @@ export async function buildWithConfigs(
   return { bundles, watch }
 }
 
+interface BuildLifecycle {
+  recoveryFiles: Set<string>
+  signal: AbortSignal
+  clean: () => Promise<void>
+  onDispose: (callback: () => PromiseLike<void>) => void
+  restart: (file?: string) => void
+  done: (bundle: TsdownBundle) => Promise<void>
+}
+
 /**
  * Build a single configuration, without watch and shortcuts features.
  * @param config Resolved options
@@ -247,9 +270,7 @@ async function buildSingle(
   config: ResolvedConfig,
   configDeps: Set<string>,
   isDualFormat: boolean,
-  clean: () => Promise<void>,
-  restart: (file?: string) => void,
-  done: (bundle: TsdownBundle) => Promise<void>,
+  { recoveryFiles, signal, clean, onDispose, restart, done }: BuildLifecycle,
 ): Promise<TsdownBundle> {
   const { format, dts, watch, logger, outDir } = config
   const { hooks, context } = await createHooks(config)
@@ -259,6 +280,7 @@ async function buildSingle(
   const startTime = performance.now()
   await hooks.callHook('build:prepare', context)
 
+  signal.throwIfAborted()
   await clean()
 
   // output rolldown config for debugging
@@ -284,11 +306,20 @@ async function buildSingle(
   }
 
   const configs = await initBuildOptions()
+  signal.throwIfAborted()
+  onDispose(bundle[Symbol.asyncDispose])
   if (watch) {
+    const trackFiles = TrackConfigFilesPlugin(config, configDeps, recoveryFiles)
+    for (const options of configs) {
+      options.plugins = [options.plugins, trackFiles]
+    }
     watcher = rolldownWatch(configs)
     await handleWatcher(watcher)
   } else {
-    const outputs = await config.runBuild(() => rolldownBuild(configs))
+    const outputs = await config.runBuild(() => {
+      signal.throwIfAborted()
+      return rolldownBuild(configs)
+    })
     for (const { output } of outputs) {
       chunks.push(...addOutDirToChunks(output, outDir))
     }

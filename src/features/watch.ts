@@ -1,37 +1,28 @@
 import { unwatchFile, watchFile, type Stats } from 'node:fs'
+import path from 'node:path'
+import picomatch from 'picomatch'
 import { addOutDirToChunks } from '../utils/chunks.ts'
 import { matchPattern, resolveComma, slash, toArray } from '../utils/general.ts'
 import { resolveCopyEntries } from './copy.ts'
 import type { ResolvedConfig, TsdownBundle } from '../config/types.ts'
-import type { Plugin } from 'rolldown'
+import type { Plugin, WatcherOptions } from 'rolldown'
 
 export const endsWithConfig: RegExp =
   /[\\/](?:tsdown\.config.*|package\.json|tsconfig\.json)$/
 
-// A reload replaces every bundle, so any of their config files can fix it.
+// Rolldown resolves relative globs against its cwd and matches dotfiles.
+function watchPatterns(patterns: WatcherOptions['exclude'], cwd: string) {
+  return toArray(patterns).map((pattern) => {
+    if (typeof pattern !== 'string') return pattern
+    const glob = pattern.startsWith('**') ? pattern : path.resolve(cwd, pattern)
+    return picomatch.makeRe(slash(glob), { dot: true })
+  })
+}
+
 export function watchConfigFiles(
-  configs: ResolvedConfig[],
-  configDeps: Set<string>,
-  changedFile: string,
+  files: Set<string>,
   onChange: () => void,
 ): () => void {
-  const files = new Set<string>()
-  for (const config of configs) {
-    if (!config.watch) continue
-    // A file excluded by one config may still be watched by another.
-    const ignored = config.ignoreWatch.map((pattern) =>
-      typeof pattern === 'string' ? slash(pattern) : pattern,
-    )
-    const add = (file: string) => {
-      if (!matchPattern(slash(file), ignored)) files.add(file)
-    }
-    add(changedFile)
-    configDeps.forEach(add)
-    config.configDeps.forEach(add)
-    if (config.tsconfig) add(config.tsconfig)
-    if (config.pkg) add(config.pkg.packageJsonPath)
-  }
-
   const retry = (current: Stats, previous: Stats) => {
     // Ignore files already missing at registration, but retry on deletion.
     if (!current.nlink && !previous.nlink) return
@@ -40,6 +31,39 @@ export function watchConfigFiles(
   for (const file of files) watchFile(file, { interval: 200 }, retry)
   return () => {
     for (const file of files) unwatchFile(file, retry)
+  }
+}
+
+function configFiles(config: ResolvedConfig, configDeps: Set<string>) {
+  const files = [...configDeps]
+  if (config.tsconfig) files.push(config.tsconfig)
+  if (config.pkg) files.push(config.pkg.packageJsonPath)
+  return files
+}
+
+// Run after the other options hooks, including WatchPlugin, so recovery sees
+// the same filters as Rolldown. A file can be watched by any of the builds.
+export function TrackConfigFilesPlugin(
+  config: ResolvedConfig,
+  configDeps: Set<string>,
+  recoveryFiles: Set<string>,
+): Plugin {
+  return {
+    name: 'tsdown:track-config-files',
+    options: {
+      order: 'post',
+      handler({ watch, cwd = config.cwd }) {
+        if (watch === false) return
+        const include = watchPatterns(watch?.include, cwd)
+        const exclude = watchPatterns(watch?.exclude, cwd)
+        for (const file of configFiles(config, configDeps)) {
+          const id = slash(file)
+          if (matchPattern(id, exclude)) continue
+          if (include.length && !matchPattern(id, include)) continue
+          recoveryFiles.add(file)
+        }
+      },
+    },
   }
 }
 
@@ -57,17 +81,13 @@ export function WatchPlugin(
         }
       : undefined,
     async buildStart() {
-      config.tsconfig && this.addWatchFile(config.tsconfig)
-      for (const file of configDeps) {
+      for (const file of configFiles(config, configDeps)) {
         this.addWatchFile(file)
       }
       if (typeof config.watch !== 'boolean') {
         for (const file of resolveComma(toArray(config.watch))) {
           this.addWatchFile(file)
         }
-      }
-      if (config.pkg) {
-        this.addWatchFile(config.pkg.packageJsonPath)
       }
 
       // Watch copy source files

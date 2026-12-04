@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { unwatchFile, watchFile } from 'node:fs'
-import { rename, writeFile } from 'node:fs/promises'
+import { readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { promisify } from 'node:util'
@@ -79,6 +79,51 @@ test('a partial config failure closes the watcher that already started', async (
   await writeFile(path.join(testDir, 'index.ts'), 'export const value = 2')
   await expect.poll(() => built, poll).toEqual(['initial', 'fixed', 'fixed'])
 })
+
+test.for(['build:prepare', 'build:before'])(
+  'a config delayed in %s cannot clean or rebuild recovered output',
+  async (hook, context) => {
+    const paused = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    function pause() {
+      paused.resolve()
+      return resume.promise
+    }
+    const staleStart = vi.fn()
+    const { testDir, built, error, edit } = await startWatch(context, {
+      hooks: {
+        'build:prepare': async ({ options, hooks }) => {
+          if (options.name === 'delayed') {
+            options.plugins = [
+              { name: 'track-stale-watcher', buildStart: staleStart },
+            ]
+            if (hook === 'build:prepare') await pause()
+            else hooks.hook('build:before', pause)
+          } else if (options.name === 'broken') {
+            await paused.promise
+            throw new Error('broken config')
+          }
+        },
+      },
+    })
+    await edit('[{"name":"delayed","outDir":"shared"},{"name":"broken"}]')
+    await expect
+      .poll(() => error, poll)
+      .toHaveBeenCalledWith(new Error('broken config'))
+    await edit('{"outDir":"shared","banner":{"js":"// recovered"}}')
+    await expect.poll(() => built, poll).toEqual(['initial', 'shared'])
+    const output = path.join(testDir, 'shared/index.mjs')
+    const recovered = await readFile(output, 'utf8')
+    expect(recovered).toContain('// recovered')
+
+    // Wait for another complete reload without touching the recovered directory.
+    resume.resolve()
+    await edit('{"outDir":"final"}')
+    await expect.poll(() => built, poll).toEqual(['initial', 'shared', 'final'])
+    expect(await readFile(output, 'utf8')).toBe(recovered)
+    expect(staleStart).not.toHaveBeenCalled()
+  },
+)
 
 test('the original handle closes recovery after an automatic restart', async (context) => {
   const { config, built, error, handle, edit } = await startWatch(context)
