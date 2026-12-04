@@ -77,7 +77,8 @@ export async function build(
 /**
  * Build with `ResolvedConfigs`.
  *
- * **Internal API, not for public use**
+ * Internal API, exported from `tsdown/internal` for integrations.
+ * Not covered by semver.
  * @private
  */
 export async function buildWithConfigs(
