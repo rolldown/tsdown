@@ -1,3 +1,9 @@
+/**
+ * Internal APIs shared by tsdown's own packages (e.g. `@tsdown/css`,
+ * `@tsdown/exe`) and integrations. Not covered by semver: anything here may
+ * change in any release.
+ * @module
+ */
 export { buildWithConfigs } from './build.ts'
 export { resolveUserConfig } from './config/options.ts'
 export {
