@@ -71,14 +71,7 @@ export async function importWithError<T>(moduleName: string): Promise<T> {
 
 export type ConcurrencyExecutor = <T>(task: () => Promise<T>) => Promise<T>
 
-/**
- * Create an executor that runs at most `concurrency` tasks at the same time.
- * Without `concurrency`, it runs each task at once. Give the same executor to
- * each `resolveUserConfig` call to limit the builds of all configs together.
- *
- * **Internal API, not for public use**
- * @private
- */
+/** Share one executor across `resolveUserConfig` calls to limit all builds together. */
 export function createConcurrencyExecutor(
   concurrency?: number,
 ): ConcurrencyExecutor {

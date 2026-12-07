@@ -43,13 +43,7 @@ export interface ResolveWorkspaceOptions {
   loadConfig?: WorkspaceConfigLoader
 }
 
-/**
- * Expand the `workspace` option into one user config per package config.
- * Each package config merges over the root config.
- *
- * **Internal API, not for public use**
- * @private
- */
+/** Expand the `workspace` option into one user config per package config. */
 export async function resolveWorkspace(
   config: UserConfig,
   inlineConfig: InlineConfig,

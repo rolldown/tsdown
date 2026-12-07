@@ -12,20 +12,36 @@ export interface Logger {
   success: (..._: any[]) => void;
   clearScreen: (_: LogType) => void;
 }
+export interface ResolveWorkspaceOptions {
+  deps?: Set<string>;
+  loadConfig?: WorkspaceConfigLoader;
+}
 // #endregion
 
 // #region Types
+export type ConcurrencyExecutor = <T>(_: () => Promise<T>) => Promise<T>;
 export type MarkPartial<T, K extends keyof T> = Omit<Required<T>, K> & Partial<Pick<T, K>>;
 export type Overwrite<T, U> = Omit<T, keyof U> & U;
+export type WorkspaceConfigLoader = (_: InlineConfig, _: UserConfigFnContext) => Awaitable<{
+  configs: UserConfig[];
+  deps?: Set<string>;
+}>;
 // #endregion
 
 // #region Functions
+export declare function buildWithConfigs(_: ResolvedConfig[], _: Set<string>, _: () => Promise<TsdownHandle>): Promise<TsdownHandle>;
 export declare function camelizeFlags(_: Record<string, any>, _?: string): void;
+export declare function createConcurrencyExecutor(_?: number): ConcurrencyExecutor;
 export declare function expandBaselineTarget(_: string[]): string[];
 export declare function fsExists(_: string): Promise<boolean>;
 export declare function fsRemove(_: string): Promise<void>;
 export declare function importWithError<T>(_: string): Promise<T>;
 export declare function resolveComma<T extends string>(_: T[]): T[];
+export declare function resolveUserConfig(_: UserConfig, _: InlineConfig, _: Set<string>, _?: ConcurrencyExecutor): Promise<ResolvedConfig[]>;
+export declare function resolveWorkspace(_: UserConfig, _: InlineConfig, _: UserConfigFnContext, _?: ResolveWorkspaceOptions): Promise<{
+  configs: UserConfig[];
+  deps: Set<string>;
+}>;
 export declare function toArray<T>(_: T | T[] | null | undefined, _?: T): T[];
 // #endregion
 
