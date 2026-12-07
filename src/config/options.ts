@@ -101,6 +101,11 @@ async function dispatchConfigHook(
   userConfig: UserConfig,
   inlineConfig: InlineConfig,
 ): Promise<UserConfig> {
+  // A hook can push to `config.plugins`, and other configs can share the
+  // array, such as other formats or workspace packages. Give it a copy.
+  if (Array.isArray(userConfig.plugins)) {
+    userConfig = { ...userConfig, plugins: [...userConfig.plugins] }
+  }
   const flat = await flattenPlugins(userConfig.plugins)
   for (const plugin of flat) {
     const result = await plugin.tsdownConfig?.(userConfig, inlineConfig)

@@ -66,14 +66,25 @@ export async function loadViteConfig(
 
 const configPrefix = 'tsdown.config'
 
+export interface LoadedConfigFile {
+  configs: UserConfig[]
+  deps?: Set<string>
+  file?: string
+  /** The export of the config file, before tsdown calls a config function. */
+  exported?: UserConfigExport
+}
+
+/**
+ * Loads the tsdown config file. For a workspace package, `workspace` is the
+ * package directory, and the search for the file stops there. For the root
+ * package, `root` is the loaded root config file of the workspace.
+ */
 export async function loadConfigFile(
   inlineConfig: InlineConfig,
   context: UserConfigFnContext,
   workspace?: string,
-): Promise<{
-  configs: UserConfig[]
-  deps?: Set<string>
-}> {
+  root?: LoadedConfigFile,
+): Promise<LoadedConfigFile> {
   let cwd = inlineConfig.cwd || process.cwd()
 
   let { config: filePath } = inlineConfig
@@ -114,51 +125,65 @@ export async function loadConfigFile(
         { files: ['package.json'], parser },
       ]
 
-  const [result] = await createConfigCoreLoader<
+  const configLoader = createConfigCoreLoader<
     [exported: UserConfigExport, deps: Set<string>]
   >({
     sources,
     cwd,
     stopAt: workspace && path.dirname(workspace),
-  }).load(true)
+  })
+  const [found] = await configLoader.findConfigs()
 
   let exported: UserConfigExport = []
   let file: string | undefined
   let deps: Set<string> | undefined
-  if (result) {
-    ;({
-      config: [exported, deps],
-      source: file,
-    } = result)
+  if (found && root?.file && path.resolve(found) === path.resolve(root.file)) {
+    // The root package found the root config file. Reuse its export, and do
+    // not load the file again. A static config is the root config itself, and
+    // a config function runs again with the package context.
+    debug('reuse the root config file %s', found)
+    if (typeof root.exported !== 'function') return { configs: [{}] }
+    exported = root.exported
+  } else {
+    const [result] = await configLoader.load()
+    if (result) {
+      ;({
+        config: [exported, deps],
+        source: file,
+      } = result)
 
-    globalLogger.info(
-      `config file: ${styleText.underline(file)}`,
-      loader === 'native' ? '' : `(${loader})`,
-    )
+      globalLogger.info(
+        `config file: ${styleText.underline(file)}`,
+        loader === 'native' ? '' : `(${loader})`,
+      )
 
-    exported = await exported
-    if (typeof exported === 'function') {
-      exported = await exported(inlineConfig, context)
+      exported = await exported
     }
   }
 
-  exported = toArray(exported)
-  if (exported.length === 0) {
-    exported.push({})
+  const configs = toArray(
+    typeof exported === 'function'
+      ? await exported(inlineConfig, context)
+      : exported,
+  )
+  if (configs.length === 0) {
+    configs.push({})
   }
 
-  if (exported.some((config) => typeof config === 'function')) {
+  if (configs.some((config) => typeof config === 'function')) {
     throw new Error(
       'Function should not be nested within multiple tsdown configurations. It must be at the top level.\nExample: export default defineConfig(() => [...])',
     )
   }
 
   return {
-    configs: exported.map((config) => ({
+    configs: configs.map((config) => ({
       ...config,
       cwd: config.cwd ? path.resolve(cwd, config.cwd) : cwd,
     })),
     deps,
+    file,
+    exported,
   }
 }
 
