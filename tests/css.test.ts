@@ -2132,4 +2132,241 @@ describe('css', () => {
       expect(outputFiles).toContain('index.mjs.map')
     })
   })
+
+  describe('multi-format deduplication', () => {
+    // #887
+    test('emits bundled CSS only once across multiple formats', async (context) => {
+      const { bundle, outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './style.css'\nexport const x = 1`,
+          'style.css': `.foo { color: red }`,
+        },
+        options: {
+          format: ['esm', 'cjs'],
+          css: {
+            splitting: false,
+            fileName: 'styles.css',
+            minify: true,
+          },
+        },
+      })
+
+      const [esmBundle, cjsBundle] = bundle.bundles
+      expect(esmBundle.chunks.map((c) => c.fileName)).toContain('styles.css')
+      expect(cjsBundle.chunks.map((c) => c.fileName)).not.toContain(
+        'styles.css',
+      )
+
+      const files = await readdir(outputDir)
+      expect(files.toSorted()).toEqual(['index.cjs', 'index.mjs', 'styles.css'])
+      const css = await readFile(path.join(outputDir, 'styles.css'), 'utf8')
+      expect(css).toContain('color:red')
+    })
+
+    test('preserves css.inject and css.modules in secondary formats', async (context) => {
+      const { bundle, outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './a.css'\nexport { default as styles } from './b.module.css'`,
+          'a.css': `.a { color: red }`,
+          'b.module.css': `.btn { color: blue }`,
+        },
+        options: {
+          format: ['esm', 'cjs'],
+          css: {
+            splitting: false,
+            fileName: 'styles.css',
+            inject: true,
+            modules: { generateScopedName: 'mod_[local]' },
+          },
+        },
+      })
+
+      const [esmBundle, cjsBundle] = bundle.bundles
+      expect(esmBundle.chunks.map((c) => c.fileName)).toContain('styles.css')
+      expect(cjsBundle.chunks.map((c) => c.fileName)).not.toContain(
+        'styles.css',
+      )
+
+      const esm = await readFile(path.join(outputDir, 'index.mjs'), 'utf8')
+      const cjs = await readFile(path.join(outputDir, 'index.cjs'), 'utf8')
+      const css = await readFile(path.join(outputDir, 'styles.css'), 'utf8')
+      expect(esm).toContain(`import "./styles.css"`)
+      expect(esm).toContain('mod_btn')
+      expect(cjs).toContain(`require("./styles.css")`)
+      expect(cjs).toContain('mod_btn')
+      expect(css).toContain('.a')
+      expect(css).toContain('.mod_btn')
+    })
+
+    test('emits CSS only once in unbundle mode across esm and cjs', async (context) => {
+      const { bundle, outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './a.css'\nexport { x } from './other.ts'`,
+          'a.css': `.a { color: red }`,
+          'other.ts': `import './b.css'\nexport const x = 1`,
+          'b.css': `.b { color: blue }`,
+        },
+        options: {
+          format: ['esm', 'cjs'],
+          unbundle: true,
+          css: { inject: true },
+        },
+      })
+
+      const [esmBundle, cjsBundle] = bundle.bundles
+      expect(esmBundle.chunks.map((c) => c.fileName)).toContain('a.css')
+      expect(esmBundle.chunks.map((c) => c.fileName)).toContain('b.css')
+      expect(
+        cjsBundle.chunks.filter((c) => c.fileName.endsWith('.css')),
+      ).toEqual([])
+
+      const files = await readdir(outputDir)
+      expect(files.toSorted()).toEqual([
+        'a.css',
+        'b.css',
+        'index.cjs',
+        'index.mjs',
+        'other.cjs',
+        'other.mjs',
+      ])
+      const cjs = await readFile(path.join(outputDir, 'index.cjs'), 'utf8')
+      expect(cjs).toContain(`require("./a.css")`)
+    })
+
+    test('emits CSS per format when outDirs differ', async (context) => {
+      const { outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './style.css'\nexport const x = 1`,
+          'style.css': `.foo { color: red }`,
+        },
+        options: {
+          format: {
+            esm: { outDir: 'dist/esm' },
+            cjs: { outDir: 'dist/cjs' },
+          },
+        },
+      })
+
+      expect((await readdir(path.join(outputDir, 'esm'))).toSorted()).toEqual([
+        'index.mjs',
+        'style.css',
+      ])
+      expect((await readdir(path.join(outputDir, 'cjs'))).toSorted()).toEqual([
+        'index.cjs',
+        'style.css',
+      ])
+    })
+
+    test('emits CSS per format when fileNames differ', async (context) => {
+      const { outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './style.css'\nexport const x = 1`,
+          'style.css': `.foo { color: red }`,
+        },
+        options: {
+          format: {
+            esm: { css: { fileName: 'esm.css' } },
+            cjs: { css: { fileName: 'cjs.css' } },
+          },
+        },
+      })
+
+      expect((await readdir(outputDir)).toSorted()).toEqual([
+        'cjs.css',
+        'esm.css',
+        'index.cjs',
+        'index.mjs',
+      ])
+    })
+
+    test('emits CSS for secondary format when first format disables css', async (context) => {
+      const { outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './style.css'\nexport const x = 1`,
+          'style.css': `.foo { color: red }`,
+        },
+        options: {
+          format: {
+            esm: {
+              css: false,
+              plugins: [
+                {
+                  name: 'noop-css',
+                  load: (id) =>
+                    id.endsWith('.css')
+                      ? { code: '', moduleType: 'js' }
+                      : undefined,
+                },
+              ],
+            },
+            cjs: {},
+          },
+        },
+      })
+
+      expect((await readdir(outputDir)).toSorted()).toEqual([
+        'index.cjs',
+        'index.mjs',
+        'style.css',
+      ])
+    })
+
+    test('keeps split CSS chunks per format when chunk hashes differ', async (context) => {
+      const { outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './a.css'\nexport const load = () => import('./async.ts')`,
+          'a.css': `.a { color: red }`,
+          'async.ts': `import './b.css'\nimport path from 'node:path'\nexport default path.join('a', 'b')\nexport const b = 2`,
+          'b.css': `.b { color: blue }`,
+        },
+        options: {
+          format: ['esm', 'cjs'],
+          css: { splitting: true, inject: true },
+        },
+      })
+
+      const files = await readdir(outputDir)
+      for (const file of files.filter(
+        (f) => f.endsWith('.mjs') || f.endsWith('.cjs'),
+      )) {
+        const code = await readFile(path.join(outputDir, file), 'utf8')
+        for (const match of code.matchAll(/["']\.\/([^"']+\.css)["']/g)) {
+          expect(files).toContain(match[1])
+        }
+      }
+    })
+
+    test('emits CSS for cjs when esm is dtsOnly', async (context) => {
+      const { bundle, outputDir } = await testBuild({
+        context,
+        snapshot: false,
+        files: {
+          'index.ts': `import './style.css'\nexport const x = 1`,
+          'style.css': `.foo { color: red }`,
+        },
+        options: {
+          format: ['esm', 'cjs'],
+          dts: { dtsOnly: true },
+        },
+      })
+
+      const cjsBundle = bundle.bundles.find((b) => b.config.format === 'cjs')!
+      expect(cjsBundle.chunks.map((c) => c.fileName)).toContain('style.css')
+      expect(await readdir(outputDir)).toContain('style.css')
+    })
+  })
 })
