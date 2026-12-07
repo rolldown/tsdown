@@ -103,15 +103,18 @@ export async function resolveWorkspace(
   }
 
   const {
-    loadConfig = (inlineConfig, context) =>
-      loadConfigFile(
+    loadConfig = (inlineConfig, context) => {
+      // Only the root package reuses the loaded root config file. Other
+      // packages that point to the same file load it again, so they don't
+      // share plugin instances.
+      const isRoot = path.resolve(inlineConfig.cwd!) === path.resolve(rootCwd)
+      return loadConfigFile(
         inlineConfig,
         context,
         inlineConfig.cwd,
-        path.resolve(inlineConfig.cwd!) === path.resolve(rootCwd)
-          ? options.configFile
-          : undefined,
-      ),
+        isRoot ? options.configFile : undefined,
+      )
+    },
   } = options
 
   const rootPlugins = await flattenPlugins(normalized.plugins)
