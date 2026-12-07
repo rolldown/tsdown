@@ -2,12 +2,17 @@ import path from 'node:path'
 import process from 'node:process'
 import { createDebug } from 'obug'
 import { glob } from 'tinyglobby'
+import { flattenPlugins } from '../features/plugin.ts'
 import { slash } from '../utils/general.ts'
 import { loadConfigFile } from './file.ts'
 import { mergeConfig } from './options.ts'
-import type { TsdownPluginOption } from '../features/plugin.ts'
 import type { Awaitable } from '../utils/types.ts'
-import type { InlineConfig, UserConfig, UserConfigFnContext } from './types.ts'
+import type {
+  InlineConfig,
+  UserConfig,
+  UserConfigExport,
+  UserConfigFnContext,
+} from './types.ts'
 
 const debug = createDebug('tsdown:config:workspace')
 
@@ -19,14 +24,13 @@ const DEFAULT_EXCLUDE_WORKSPACE = [
 ]
 
 /**
- * Loads the configs of one workspace package. The root directory is a package
- * too when the workspace selects it. `inlineConfig.cwd` is the package
- * directory, and `inlineConfig.config` is the `workspace.config` option.
+ * Loads the configs of one workspace package (the root directory included,
+ * when selected). `inlineConfig.cwd` is the package directory and
+ * `inlineConfig.config` is the `workspace.config` option.
  *
- * Each config merges over the root config, and a config without `cwd` builds
- * in the package directory. Return `{ configs: [{}] }` to build the package
- * with the root config only, as for a package that would read the root config
- * file again. Return `{ configs: [] }` to skip the package.
+ * Each config merges over the root config; without `cwd` it builds in the
+ * package directory, and without `entry` it is skipped. `deps` must be
+ * absolute paths.
  */
 export type WorkspaceConfigLoader = (
   inlineConfig: InlineConfig,
@@ -34,12 +38,11 @@ export type WorkspaceConfigLoader = (
 ) => Awaitable<{ configs: UserConfig[]; deps?: Set<string> }>
 
 export interface ResolveWorkspaceOptions {
-  /** The files that the root config depends on, for watch mode. */
+  /** Files the root config depends on, for watch mode. */
   deps?: Set<string>
-  /**
-   * Loads the configs of one package. The default loader reads the tsdown
-   * config file of the package.
-   */
+  /** The root config file, reused by the root package instead of loading it again. */
+  configFile?: { file?: string; exported?: UserConfigExport }
+  /** Defaults to loading the package's tsdown config file. */
   loadConfig?: WorkspaceConfigLoader
 }
 
@@ -50,14 +53,9 @@ export async function resolveWorkspace(
   context: UserConfigFnContext,
   options: ResolveWorkspaceOptions = {},
 ): Promise<{ configs: UserConfig[]; deps: Set<string> }> {
-  const {
-    deps: rootDeps,
-    loadConfig = (inlineConfig, context) =>
-      loadConfigFile(inlineConfig, context, inlineConfig.cwd),
-  } = options
   const normalized = mergeConfig(config, inlineConfig)
   const rootCwd = normalized.cwd || process.cwd()
-  const deps = new Set<string>(rootDeps)
+  const deps = new Set<string>(options.deps)
 
   let { workspace } = normalized
   if (!workspace) {
@@ -104,44 +102,60 @@ export async function resolveWorkspace(
     throw new Error('No workspace packages found, please check your config')
   }
 
-  context = { ...context, rootConfig: normalized }
-  // A package config can return plugin objects of the root config again, as a
-  // root config function does when it runs again for the root package. Drop
-  // them, so that each object runs once.
-  const rootPlugins = new Set(flatPlugins(normalized.plugins))
+  const {
+    loadConfig = (inlineConfig, context) =>
+      loadConfigFile(
+        inlineConfig,
+        context,
+        inlineConfig.cwd,
+        path.resolve(inlineConfig.cwd!) === path.resolve(rootCwd)
+          ? options.configFile
+          : undefined,
+      ),
+  } = options
+
+  const rootPlugins = await flattenPlugins(normalized.plugins)
   const configs = (
     await Promise.all(
       packages.map(async (cwd) => {
         debug('loading workspace config %s', cwd)
-        const { configs, deps: workspaceDeps } = await loadConfig(
-          {
-            ...inlineConfig,
-            config: workspaceConfig,
-            cwd,
-          },
-          context,
+        // Concurrent loaders must not share a mutable plugins array.
+        const rootConfig = { ...normalized, plugins: [...rootPlugins] }
+        const { configs, deps: packageDeps } = await loadConfig(
+          { ...inlineConfig, config: workspaceConfig, cwd },
+          { ...context, rootConfig },
         )
-        workspaceDeps?.forEach((dep) => deps.add(dep))
-        return configs.map((config) =>
-          // A package config without `cwd`, as with `workspace.config: false`,
-          // must not inherit the root `cwd`.
-          mergeConfig(normalized, {
-            ...config,
-            plugins: flatPlugins(config.plugins).filter(
-              (plugin) => !rootPlugins.has(plugin),
-            ),
-            cwd: config.cwd ? path.resolve(cwd, config.cwd) : cwd,
-          }),
+        packageDeps?.forEach((dep) => deps.add(dep))
+
+        // A package config can return root plugins again, e.g. when the root
+        // config function runs for the root package. Run each plugin once.
+        const merged = await flattenPlugins(rootConfig.plugins)
+        return Promise.all(
+          configs.map(async (config) =>
+            mergeConfig(rootConfig, {
+              ...config,
+              plugins: (await flattenPlugins(config.plugins)).filter(
+                (plugin) => !merged.includes(plugin),
+              ),
+              cwd: config.cwd ? path.resolve(cwd, config.cwd) : cwd,
+            }),
+          ),
         )
       }),
     )
-  ).flat()
+  )
+    .flat()
+    .filter(hasEntry)
 
   return { configs, deps }
 }
 
-/** The plugins in nested arrays, as one array. Promises stay unresolved. */
-function flatPlugins(plugins: TsdownPluginOption): TsdownPluginOption[] {
-  if (!plugins) return []
-  return Array.isArray(plugins) ? plugins.flatMap(flatPlugins) : [plugins]
+/** Also checks per-format entries, e.g. `format: { esm: { entry } }`. */
+function hasEntry({ entry, format }: UserConfig): boolean {
+  if (entry) return true
+  return (
+    typeof format === 'object' &&
+    !Array.isArray(format) &&
+    Object.values(format).some((config) => config?.entry)
+  )
 }

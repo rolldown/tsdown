@@ -70,20 +70,19 @@ export interface LoadedConfigFile {
   configs: UserConfig[]
   deps?: Set<string>
   file?: string
-  /** The export of the config file, before tsdown calls a config function. */
+  /** The raw export, before a config function is called. */
   exported?: UserConfigExport
 }
 
 /**
- * Loads the tsdown config file. For a workspace package, `workspace` is the
- * package directory, and the search for the file stops there. For the root
- * package, `root` is the loaded root config file of the workspace.
+ * `workspace` is the package directory when loading a workspace package.
+ * `root` is reused instead of loading the same config file again.
  */
 export async function loadConfigFile(
   inlineConfig: InlineConfig,
   context: UserConfigFnContext,
   workspace?: string,
-  root?: LoadedConfigFile,
+  root?: Pick<LoadedConfigFile, 'file' | 'exported'>,
 ): Promise<LoadedConfigFile> {
   let cwd = inlineConfig.cwd || process.cwd()
 
@@ -138,9 +137,8 @@ export async function loadConfigFile(
   let file: string | undefined
   let deps: Set<string> | undefined
   if (found && root?.file && path.resolve(found) === path.resolve(root.file)) {
-    // The root package found the root config file. Reuse its export, and do
-    // not load the file again. A static config is the root config itself, and
-    // a config function runs again with the package context.
+    // A static root config is already the base config; a config function
+    // runs again with the package context.
     debug('reuse the root config file %s', found)
     if (typeof root.exported !== 'function') return { configs: [{}] }
     exported = root.exported
@@ -161,29 +159,33 @@ export async function loadConfigFile(
     }
   }
 
-  const configs = toArray(
-    typeof exported === 'function'
-      ? await exported(inlineConfig, context)
-      : exported,
-  )
-  if (configs.length === 0) {
-    configs.push({})
+  const raw = exported
+  if (typeof exported === 'function') {
+    exported = await exported(inlineConfig, context)
   }
 
-  if (configs.some((config) => typeof config === 'function')) {
+  exported = toArray(exported)
+  if (exported.length === 0) {
+    exported.push({})
+  }
+
+  if (exported.some((config) => typeof config === 'function')) {
     throw new Error(
       'Function should not be nested within multiple tsdown configurations. It must be at the top level.\nExample: export default defineConfig(() => [...])',
     )
   }
 
+  // In a workspace, configs default to the package directory, even when
+  // `workspace.config` points to a shared file elsewhere.
+  const baseDir = workspace || cwd
   return {
-    configs: configs.map((config) => ({
+    configs: exported.map((config) => ({
       ...config,
-      cwd: config.cwd ? path.resolve(cwd, config.cwd) : cwd,
+      cwd: config.cwd ? path.resolve(baseDir, config.cwd) : baseDir,
     })),
     deps,
     file,
-    exported,
+    exported: raw,
   }
 }
 

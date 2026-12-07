@@ -14,6 +14,10 @@ export interface Logger {
 }
 export interface ResolveWorkspaceOptions {
   deps?: Set<string>;
+  configFile?: {
+    file?: string;
+    exported?: UserConfigExport;
+  };
   loadConfig?: WorkspaceConfigLoader;
 }
 // #endregion

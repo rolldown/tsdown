@@ -101,8 +101,7 @@ async function dispatchConfigHook(
   userConfig: UserConfig,
   inlineConfig: InlineConfig,
 ): Promise<UserConfig> {
-  // A hook can push to `config.plugins`, and other configs can share the
-  // array, such as other formats or workspace packages. Give it a copy.
+  // Hooks may push to `plugins`, which other formats can share
   if (Array.isArray(userConfig.plugins)) {
     userConfig = { ...userConfig, plugins: [...userConfig.plugins] }
   }

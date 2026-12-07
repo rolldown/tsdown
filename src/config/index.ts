@@ -9,7 +9,6 @@ import { resolveWorkspace } from './workspace.ts'
 import type {
   InlineConfig,
   ResolvedConfig,
-  UserConfig,
   UserConfigFnContext,
 } from './types.ts'
 
@@ -43,45 +42,24 @@ export async function resolveConfig(
     watch,
   }
   const root = await loadConfigFile(inlineConfig, context)
-  const { configs: rootConfigs, deps: rootDeps } = root
-  const globalDeps = new Set<string>(rootDeps)
+  const globalDeps = new Set<string>(root.deps)
   const runBuild = createConcurrencyExecutor(inlineConfig.concurrency)
 
   const configs: ResolvedConfig[] = (
     await Promise.all(
-      rootConfigs.map(async (rootConfig): Promise<ResolvedConfig[]> => {
+      root.configs.map(async (rootConfig): Promise<ResolvedConfig[]> => {
         const { configs: workspaceConfigs, deps: workspaceDeps } =
           await resolveWorkspace(rootConfig, inlineConfig, context, {
-            deps: rootDeps,
-            loadConfig(inlineConfig, context) {
-              // The root package can find the root config file again and
-              // reuse its export. Other packages that select the file load it
-              // again, so each one gets its own plugin instances.
-              const isRoot =
-                path.resolve(inlineConfig.cwd!) ===
-                path.resolve(context.rootConfig?.cwd || '.')
-              return loadConfigFile(
-                inlineConfig,
-                context,
-                inlineConfig.cwd,
-                isRoot ? root : undefined,
-              )
-            },
+            deps: root.deps,
+            configFile: root,
           })
         debug('workspace configs %O', workspaceConfigs)
 
         const configs = (
           await Promise.all(
-            workspaceConfigs
-              .filter((config) => !config.workspace || hasEntry(config))
-              .map((config) =>
-                resolveUserConfig(
-                  config,
-                  inlineConfig,
-                  workspaceDeps,
-                  runBuild,
-                ),
-              ),
+            workspaceConfigs.map((config) =>
+              resolveUserConfig(config, inlineConfig, workspaceDeps, runBuild),
+            ),
           )
         )
           .flat()
@@ -107,17 +85,4 @@ export async function resolveConfig(
   }
 
   return { configs, deps: globalDeps }
-}
-
-/**
- * Whether the config sets `entry` at the top level or for one format, as in
- * `format: { esm: { entry: ['src/main.ts'] } }`.
- */
-function hasEntry({ entry, format }: UserConfig): boolean {
-  if (entry) return true
-  return (
-    typeof format === 'object' &&
-    !Array.isArray(format) &&
-    Object.values(format).some((config) => config?.entry)
-  )
 }

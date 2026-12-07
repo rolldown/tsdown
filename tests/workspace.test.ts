@@ -1,10 +1,12 @@
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { loadConfigFile } from '../src/config/file.ts'
 import {
   resolveConfig as _resolveConfig,
   type InlineConfig,
 } from '../src/config/index.ts'
 import { resolveWorkspace } from '../src/config/workspace.ts'
+import { flattenPlugins } from '../src/features/plugin.ts'
 import { slash } from '../src/utils/general.ts'
 import { testBuild, writeFixtures } from './utils.ts'
 
@@ -159,9 +161,9 @@ describe('workspace', () => {
           },
           transform: (code) => code.replace('original', 'original-' + name),
         }
-        export default ({ cwd }, { rootConfig }) =>
+        export default (_, { rootConfig }) =>
           rootConfig
-            ? { cwd, entry: ['src/main.ts'], plugins: [packageName] }
+            ? { entry: ['src/main.ts'], plugins: [packageName] }
             : {
                 workspace: {
                   include: ['packages/*'],
@@ -189,6 +191,38 @@ describe('workspace', () => {
     ])
     expect(fileMap['packages/bar/dist/main.mjs']).toContain('"original-bar"')
     expect(fileMap['packages/foo/dist/main.mjs']).toContain('"original-foo"')
+  })
+
+  test('shared config file builds in the package directory', async (context) => {
+    const files = {
+      'package.json': JSON.stringify({ name: 'workspace-root' }),
+      'configs/shared.config.ts': `
+        export default {
+          entry: ['src/index.ts'],
+        }
+      `,
+      'packages/foo/package.json': JSON.stringify({ name: 'foo' }),
+      'packages/foo/src/index.ts': `export default 'foo'`,
+      'packages/bar/package.json': JSON.stringify({ name: 'bar' }),
+      'packages/bar/src/index.ts': `export default 'bar'`,
+    }
+    const { outputFiles } = await testBuild({
+      context,
+      files,
+      options: {
+        workspace: {
+          include: ['packages/*'],
+          config: 'configs/shared.config.ts',
+        },
+        entry: undefined,
+      },
+      expectDir: '..',
+      expectPattern: '**/dist',
+    })
+    expect(outputFiles).toEqual([
+      'packages/bar/dist/index.mjs',
+      'packages/foo/dist/index.mjs',
+    ])
   })
 
   test('root package from the root config function', async (context) => {
@@ -291,6 +325,73 @@ describe('workspace', () => {
     ])
   })
 
+  test('resolveWorkspace reuses the root config file', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'package.json': JSON.stringify({ name: 'workspace-root' }),
+      'tsdown.config.ts': `
+        export default {
+          workspace: ['.'],
+          entry: ['src/index.ts'],
+          plugins: [{ name: 'root' }],
+        }
+      `,
+    })
+    // `unrun` imports the file again, so a second load would create new
+    // plugin objects instead of hitting the vitest module cache.
+    const inlineConfig: InlineConfig = { cwd: testDir, configLoader: 'unrun' }
+    const ctx = { ci: false, watch }
+    const root = await loadConfigFile(inlineConfig, ctx)
+    const { configs } = await resolveWorkspace(
+      root.configs[0],
+      inlineConfig,
+      ctx,
+      { deps: root.deps, configFile: root },
+    )
+
+    expect(configs).toHaveLength(1)
+    const plugins = await flattenPlugins(configs[0].plugins)
+    expect(plugins.map(({ name }) => name)).toEqual(['root'])
+  })
+
+  test('package plugins dedup against the merged root plugins', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'package.json': JSON.stringify({ name: 'workspace' }),
+      'packages/foo/package.json': JSON.stringify({ name: 'foo' }),
+      'packages/bar/package.json': JSON.stringify({ name: 'bar' }),
+    })
+    const a = { name: 'a' }
+    const b = { name: 'b' }
+    const { configs } = await resolveWorkspace(
+      {
+        cwd: testDir,
+        entry: ['index.ts'],
+        workspace: ['packages/*'],
+        plugins: [a, Promise.resolve(b)],
+      },
+      {},
+      { ci: false, watch },
+      {
+        loadConfig(inlineConfig, { rootConfig }) {
+          // removing `b` from the root must not drop it from the package
+          if (inlineConfig.cwd!.endsWith('foo')) {
+            ;(rootConfig!.plugins as unknown[]).pop()
+          }
+          return { configs: [{ plugins: [Promise.resolve(a), b] }] }
+        },
+      },
+    )
+
+    const names = await Promise.all(
+      configs.map(async (config) =>
+        (await flattenPlugins(config.plugins)).map(({ name }) => name),
+      ),
+    )
+    expect(names.toSorted()).toEqual([
+      ['a', 'b'],
+      ['a', 'b'],
+    ])
+  })
+
   test('custom package config loader', async (context) => {
     const { testDir } = await writeFixtures(context, {
       'package.json': JSON.stringify({ name: 'workspace' }),
@@ -301,16 +402,13 @@ describe('workspace', () => {
         }
       `,
       'packages/bar/package.json': JSON.stringify({ name: 'bar' }),
+      'packages/baz/package.json': JSON.stringify({ name: 'baz' }),
     })
     const relative = (cwd = '') => slash(path.relative(testDir, cwd))
 
     const loaded: string[] = []
     const { configs, deps } = await resolveWorkspace(
-      {
-        cwd: testDir,
-        entry: ['src/index.ts'],
-        workspace: ['.', 'packages/*'],
-      },
+      { cwd: testDir, workspace: ['.', 'packages/*'] },
       {},
       { ci: false, watch },
       {
@@ -318,8 +416,10 @@ describe('workspace', () => {
         loadConfig(inlineConfig) {
           const cwd = relative(inlineConfig.cwd)
           loaded.push(cwd)
-          if (cwd === '') return { configs: [{}] }
+          if (cwd === '') return { configs: [{ entry: ['src/index.ts'] }] }
           if (cwd === 'packages/bar') return { configs: [] }
+          // skipped, no entry
+          if (cwd === 'packages/baz') return { configs: [{}] }
           return {
             configs: [{ entry: ['src/main.ts'] }],
             deps: new Set([`${cwd}/package.config.ts`]),
@@ -328,7 +428,12 @@ describe('workspace', () => {
       },
     )
 
-    expect(loaded.toSorted()).toEqual(['', 'packages/bar', 'packages/foo'])
+    expect(loaded.toSorted()).toEqual([
+      '',
+      'packages/bar',
+      'packages/baz',
+      'packages/foo',
+    ])
     const resolved = configs
       .map((config) => [relative(config.cwd), config.entry])
       .toSorted()
