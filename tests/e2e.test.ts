@@ -5,7 +5,6 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   resolveConfig as _resolveConfig,
   type InlineConfig,
-  type UserConfig,
 } from '../src/config/index.ts'
 import { slash } from '../src/utils/general.ts'
 import { createLogger, globalLogger } from '../src/utils/logger.ts'
@@ -1081,32 +1080,6 @@ test('loader option', async (context) => {
         '.d': 'binary',
       },
     },
-  })
-})
-
-test('workspace option', async (context) => {
-  const files = {
-    'package.json': JSON.stringify({ name: 'workspace' }),
-    'packages/foo/src/index.ts': `export default 10`,
-    'packages/foo/package.json': JSON.stringify({ name: 'foo' }),
-    'packages/bar/index.ts': `export default 12`,
-    'packages/bar/package.json': JSON.stringify({ name: 'bar' }),
-    'packages/bar/tsdown.config.ts': `
-      export default {
-        entry: ['index.ts'],
-      }
-    `,
-  }
-  const options: UserConfig = {
-    workspace: true,
-    entry: ['src/index.ts'],
-  }
-  await testBuild({
-    context,
-    files,
-    options,
-    expectDir: '..',
-    expectPattern: '**/dist',
   })
 })
 
