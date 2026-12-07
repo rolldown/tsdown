@@ -20,6 +20,7 @@ export type Overwrite<T, U> = Omit<T, keyof U> & U;
 // #endregion
 
 // #region Functions
+export declare function camelizeFlags(_: Record<string, any>, _?: string): void;
 export declare function expandBaselineTarget(_: string[]): string[];
 export declare function fsExists(_: string): Promise<boolean>;
 export declare function fsRemove(_: string): Promise<void>;
