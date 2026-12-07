@@ -1,3 +1,10 @@
+export { buildWithConfigs } from './build.ts'
+export { resolveUserConfig } from './config/options.ts'
+export {
+  resolveWorkspace,
+  type ResolveWorkspaceOptions,
+  type WorkspaceConfigLoader,
+} from './config/workspace.ts'
 export {
   NODE_SEA_MIN_VERSION,
   NODE_SEA_MIN_VERSION_PARSED,
@@ -5,6 +12,12 @@ export {
 export { expandBaselineTarget } from './features/target.ts'
 export { camelizeFlags } from './utils/flags.ts'
 export { fsExists, fsRemove } from './utils/fs.ts'
-export { importWithError, resolveComma, toArray } from './utils/general.ts'
+export {
+  createConcurrencyExecutor,
+  importWithError,
+  resolveComma,
+  toArray,
+  type ConcurrencyExecutor,
+} from './utils/general.ts'
 export type { Logger } from './utils/logger.ts'
 export type { MarkPartial, Overwrite } from './utils/types.ts'

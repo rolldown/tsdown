@@ -66,14 +66,24 @@ export async function loadViteConfig(
 
 const configPrefix = 'tsdown.config'
 
+export interface LoadedConfigFile {
+  configs: UserConfig[]
+  deps?: Set<string>
+  file?: string
+  /** The raw export, before a config function is called. */
+  exported?: UserConfigExport
+}
+
+/**
+ * `workspace` is the package directory when loading a workspace package.
+ * `root` is reused instead of loading the same config file again.
+ */
 export async function loadConfigFile(
   inlineConfig: InlineConfig,
   context: UserConfigFnContext,
   workspace?: string,
-): Promise<{
-  configs: UserConfig[]
-  deps?: Set<string>
-}> {
+  root?: Pick<LoadedConfigFile, 'file' | 'exported'>,
+): Promise<LoadedConfigFile> {
   let cwd = inlineConfig.cwd || process.cwd()
 
   let { config: filePath } = inlineConfig
@@ -114,32 +124,44 @@ export async function loadConfigFile(
         { files: ['package.json'], parser },
       ]
 
-  const [result] = await createConfigCoreLoader<
+  const configLoader = createConfigCoreLoader<
     [exported: UserConfigExport, deps: Set<string>]
   >({
     sources,
     cwd,
     stopAt: workspace && path.dirname(workspace),
-  }).load(true)
+  })
+  const [found] = await configLoader.findConfigs()
 
   let exported: UserConfigExport = []
   let file: string | undefined
   let deps: Set<string> | undefined
-  if (result) {
-    ;({
-      config: [exported, deps],
-      source: file,
-    } = result)
+  if (found && root?.file && path.resolve(found) === path.resolve(root.file)) {
+    // A static root config is already the base config; a config function
+    // runs again with the package context.
+    debug('reuse the root config file %s', found)
+    if (typeof root.exported !== 'function') return { configs: [{}] }
+    exported = root.exported
+  } else {
+    const [result] = await configLoader.load()
+    if (result) {
+      ;({
+        config: [exported, deps],
+        source: file,
+      } = result)
 
-    globalLogger.info(
-      `config file: ${styleText.underline(file)}`,
-      loader === 'native' ? '' : `(${loader})`,
-    )
+      globalLogger.info(
+        `config file: ${styleText.underline(file)}`,
+        loader === 'native' ? '' : `(${loader})`,
+      )
 
-    exported = await exported
-    if (typeof exported === 'function') {
-      exported = await exported(inlineConfig, context)
+      exported = await exported
     }
+  }
+
+  const raw = exported
+  if (typeof exported === 'function') {
+    exported = await exported(inlineConfig, context)
   }
 
   exported = toArray(exported)
@@ -153,12 +175,17 @@ export async function loadConfigFile(
     )
   }
 
+  // In a workspace, configs default to the package directory, even when
+  // `workspace.config` points to a shared file elsewhere.
+  const baseDir = workspace || cwd
   return {
     configs: exported.map((config) => ({
       ...config,
-      cwd: config.cwd ? path.resolve(cwd, config.cwd) : cwd,
+      cwd: config.cwd ? path.resolve(baseDir, config.cwd) : baseDir,
     })),
     deps,
+    file,
+    exported: raw,
   }
 }
 
