@@ -1,8 +1,8 @@
-## dist/main.mjs
+## packages/bar/dist/main.mjs
 
 ```mjs
 // src/main.ts
-var main_default = "original-root";
+var main_default = "original";
 export { main_default as default };
 
 ```
@@ -11,7 +11,7 @@ export { main_default as default };
 
 ```mjs
 // src/main.ts
-var main_default = "original";
+var main_default = "original-foo";
 export { main_default as default };
 
 ```
