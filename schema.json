@@ -4269,6 +4269,22 @@
       "required": [],
       "additionalProperties": { "$ref": "#/$defs/Record_39f29bb5" }
     },
+    "VModelPropRules": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {},
+          "description": "Tried in order; the first that matches decides."
+        },
+        "nativeRules": {
+          "anyOf": [{}, {}],
+          "description": "Whether elements no rule matches follow `@vue/compiler-dom`'s `transformModel`; off when\n`experimentalModelPropName` is set, which replaces them."
+        }
+      },
+      "required": ["rules", "nativeRules"],
+      "additionalProperties": false
+    },
     "Partial_9f48503b": {
       "type": "object",
       "properties": {
@@ -4393,7 +4409,19 @@
           ],
           "additionalProperties": false
         },
-        "experimentalModelPropName": { "$ref": "#/$defs/Record_ab245659" }
+        "vModelPropName": {
+          "$ref": "#/$defs/Record_2f375fb3",
+          "description": "Prop that an argument-less `v-model` binds, keyed by tag, or `false` to bind none. Entries override\nthe built-in rules of native elements, which follow `@vue/compiler-dom`; other tags bind `modelValue`."
+        },
+        "experimentalModelPropName": {
+          "$ref": "#/$defs/Record_ab245659",
+          "description": "Deprecated: Use `vModelPropName`; removed in v4. Prop that an argument-less `v-model` binds, keyed by prop\nname, then by tag; a tag maps to `true` or to the attribute values it must carry. The `''` prop name binds\nno prop. Setting it replaces the built-in rules of native elements; unset, it resolves to its old default.",
+          "deprecated": true
+        },
+        "vModelPropRules": {
+          "$ref": "#/$defs/VModelPropRules",
+          "description": "What an argument-less `v-model` binds, resolved from `vModelPropName` and `experimentalModelPropName`;\ncodegen reads only this."
+        }
       },
       "required": [],
       "additionalProperties": false
