@@ -54,7 +54,7 @@ catalogs:
     tsrs: ^7.1.0-rc.2
     tsx: ^4.23.15
     typescript: ~6.0.3
-    typescript-next: npm:typescript@7.1.0-beta
+    typescript-next: npm:typescript@7.1.0-dev.20261202.1
     unplugin-ast: ^0.19.2
     unplugin-raw: ^0.8.0
     unplugin-vue: ^8.0.1
