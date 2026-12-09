@@ -72,7 +72,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.26.0",
+      "version": "12.28.0",
       "onFail": "download"
     }
   },
@@ -82,7 +82,7 @@
     "build": "node -C dev ./src/run.ts",
     "dev": "pnpm run build",
     "test": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --fast",
     "format": "prettier --cache --write .",
     "schema:generate": "node ./scripts/generate-schema.ts",
     "schema:check": "node ./scripts/generate-schema.ts -c",
@@ -185,6 +185,7 @@
     "rolldown-plugin-require-cjs": "catalog:dev",
     "sass": "catalog:dev",
     "tsnapi": "catalog:dev",
+    "tsrs": "catalog:dev",
     "tsx": "catalog:dev",
     "typescript": "catalog:dev",
     "typescript-next": "catalog:dev",

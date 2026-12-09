@@ -49,8 +49,9 @@ catalogs:
     postcss-modules: ^9.1.4
     prettier: ^3.10.2
     rolldown-plugin-require-cjs: ^0.4.2
-    sass: ^1.108.2
+    sass: ^1.109.0
     tsnapi: ^1.6.1
+    tsrs: ^7.1.0-rc.2
     tsx: ^4.23.15
     typescript: ~6.0.3
     typescript-next: npm:typescript@7.1.0-beta
@@ -74,7 +75,7 @@ catalogs:
     vitepress: ^2.0.0-alpha.21
     vitepress-plugin-group-icons: ^1.8.2
     vitepress-plugin-llms: ^1.15.0
-    void: ^1.13.1
+    void: ^1.14.0
     vue: ^3.5.47
     vue-tsc: ^3.4.1
   migrate:
