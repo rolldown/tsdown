@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { clearRequireCache } from 'import-without-cache'
 import {
   build as rolldownBuild,
@@ -121,17 +122,22 @@ export async function buildWithConfigs(
     return bundleDone(configChunksByPkg, bundle)
   }
 
+  const seenCssTargets = new Set<string>()
   globalLogger.info('Build start')
   const bundles = await Promise.all(
     configs.map((options) => {
       const isDualFormat =
         !options.pkg ||
         configChunksByPkg[options.pkg.packageJsonPath].formats.size > 1
+      const cssEmitKey = getCssEmitKey(options)
+      const emitCss = !cssEmitKey || !seenCssTargets.has(cssEmitKey)
+      if (cssEmitKey) seenCssTargets.add(cssEmitKey)
       return buildSingle(
         options,
         // each watcher only needs its own config's deps (e.g. env files)
         new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
+        emitCss,
         clean,
         () => {
           if (restarted) return
@@ -172,6 +178,7 @@ async function buildSingle(
   config: ResolvedConfig,
   configDeps: Set<string>,
   isDualFormat: boolean,
+  emitCss: boolean,
   clean: () => Promise<void>,
   restart: () => void,
   done: (bundle: TsdownBundle) => Promise<void>,
@@ -323,6 +330,7 @@ async function buildSingle(
       bundle,
       false,
       isDualFormat,
+      emitCss,
     )
     await hooks.callHook('build:before', {
       ...context,
@@ -367,5 +375,53 @@ async function buildSingle(
 
     ab?.abort()
     ab = executeOnSuccess(config)
+  }
+}
+
+/**
+ * Returns a deduplication key for CSS asset emission when multiple format
+ * builds would otherwise emit the exact same CSS file(s) to the same location.
+ */
+function getCssEmitKey(config: ResolvedConfig): string | undefined {
+  if (config.css === false) return
+  if (
+    config.format === 'es' &&
+    config.dts &&
+    (config.dts.dtsOnly || config.dts.emitDtsOnly || config.dts.dtsInput)
+  ) {
+    return
+  }
+
+  // Custom `outputOptions` may redirect `dir` or `file` per format.
+  if (
+    typeof config.outputOptions === 'function' ||
+    (config.outputOptions &&
+      ('dir' in config.outputOptions || 'file' in config.outputOptions))
+  ) {
+    return
+  }
+
+  const splitting = config.css?.splitting ?? !!config.unbundle
+  const entryKey = Object.entries(config.entry)
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${path.resolve(config.cwd, v)}`)
+    .join('\0')
+
+  if (!splitting) {
+    const fileName = config.css?.fileName ?? 'style.css'
+    const outputPath = path.resolve(config.outDir, fileName)
+    return `bundle\0${config.write}\0${outputPath}\0${entryKey}`
+  }
+
+  // In unbundle mode (`preserveModules: true`), ESM and CJS emit CSS files at
+  // identical paths relative to `outDir` without chunk hashes, unless custom
+  // `outExtensions` or `outputOptions` alter chunk filenames.
+  if (
+    config.unbundle &&
+    (config.format === 'es' || config.format === 'cjs') &&
+    !config.outExtensions &&
+    !config.outputOptions
+  ) {
+    return `unbundle\0${config.write}\0${config.outDir}\0${config.root}\0${entryKey}`
   }
 }
