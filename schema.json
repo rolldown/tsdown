@@ -1101,6 +1101,11 @@
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Whether to emit warnings when the import attributes of an external module are dropped because the output format is not ESM.\n\nSee [Import attributes in Non-ESM Output Formats page](https://rolldown.rs/in-depth/non-esm-output-formats#import-attributes) for more details.",
           "default": true
+        },
+        "ineffectiveChunkOptimization": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Whether to emit warnings when `experimental.chunkOptimization.avoidRedundantChunkLoads` cannot fold modules into the chunks that already load them, because the chunk graph it plans on has an import cycle before any fold.\n\nThe cycle is usually closed by a re-export that nothing uses: a module loaded as an entry keeps every re-export, so it still counts as an import of the module it re-exports from. Removing the re-export, or dynamically importing the module that declares the value instead of the re-exporting one, breaks the cycle.",
+          "default": true
         }
       },
       "required": [],
@@ -1136,6 +1141,55 @@
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Avoid emitting redundant chunk loads for dynamic entries.\n\nThis pass can reduce dynamic-entry dependent chunks when the shared modules\nare guaranteed to be loaded by every importer of that dynamic entry.",
           "default": true
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "IsolatedDeclarationsOptions": {
+      "type": "object",
+      "properties": {
+        "stripInternal": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Do not emit declarations for code that has an"
+        },
+        "sourcemap": { "anyOf": [{ "const": false }, { "const": true }] }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Omit": {
+      "type": "object",
+      "properties": {
+        "jsxPragma": { "type": "string" },
+        "jsxPragmaFrag": { "type": "string" },
+        "onlyRemoveTypeImports": {
+          "anyOf": [{ "const": false }, { "const": true }]
+        },
+        "allowNamespaces": { "anyOf": [{ "const": false }, { "const": true }] },
+        "allowDeclareFields": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "When enabled, type-only class fields are only removed if they are prefixed with the declare modifier:\n\nDeprecated: Allowing `declare` fields is built-in support in Oxc without any option. If you want to remove class fields\nwithout initializer, you can use `remove_class_fields_without_initializer: true` instead.",
+          "deprecated": true
+        },
+        "removeClassFieldsWithoutInitializer": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "When enabled, class fields without initializers are removed.\n\nFor example:\n```ts\nclass Foo {\n   x: number;\n   y: number = 0;\n}\n```\n// transform into\n```js\nclass Foo {\n   x: number;\n}\n```\n\nThe option is used to align with the behavior of TypeScript's `useDefineForClassFields: false` option.\nWhen you want to enable this, you also need to set [`crate::CompilerAssumptions::set_public_class_fields`]\nto `true`. The `set_public_class_fields: true` + `remove_class_fields_without_initializer: true` is\nequivalent to `useDefineForClassFields: false` in TypeScript.\n\nWhen `set_public_class_fields` is true and class-properties plugin is enabled, the above example transforms into:\n\n```js\nclass Foo {\n  constructor() {\n    this.y = 0;\n  }\n}\n```\n\nDefaults to `false`."
+        },
+        "declaration": {
+          "$ref": "#/$defs/IsolatedDeclarationsOptions",
+          "description": "Also generate a `.d.ts` declaration file for TypeScript files.\n\nThe source file must be compliant with all\n[`isolatedDeclarations`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html#isolated-declarations)\nrequirements.",
+          "default": false
+        },
+        "rewriteImportExtensions": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "rewrite" },
+            { "const": "remove" }
+          ],
+          "description": "Rewrite or remove TypeScript import/export declaration extensions.\n\n- When set to `rewrite`, it will change `.ts`, `.mts`, `.cts` extensions to `.js`, `.mjs`, `.cjs` respectively.\n- When set to `remove`, it will remove `.ts`/`.mts`/`.cts`/`.tsx` extension entirely.\n- When set to `true`, it's equivalent to `rewrite`.\n- When set to `false` or omitted, no changes will be made to the extensions.",
+          "default": false
         }
       },
       "required": [],
@@ -1244,65 +1298,6 @@
       "required": [],
       "additionalProperties": false
     },
-    "IsolatedDeclarationsOptions": {
-      "type": "object",
-      "properties": {
-        "stripInternal": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Do not emit declarations for code that has an"
-        },
-        "sourcemap": { "anyOf": [{ "const": false }, { "const": true }] }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "TypeScriptOptions": {
-      "type": "object",
-      "properties": {
-        "jsxPragma": { "type": "string" },
-        "jsxPragmaFrag": { "type": "string" },
-        "onlyRemoveTypeImports": {
-          "anyOf": [{ "const": false }, { "const": true }]
-        },
-        "allowNamespaces": { "anyOf": [{ "const": false }, { "const": true }] },
-        "allowDeclareFields": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When enabled, type-only class fields are only removed if they are prefixed with the declare modifier:\n\nDeprecated: Allowing `declare` fields is built-in support in Oxc without any option. If you want to remove class fields\nwithout initializer, you can use `remove_class_fields_without_initializer: true` instead.",
-          "deprecated": true
-        },
-        "removeClassFieldsWithoutInitializer": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When enabled, class fields without initializers are removed.\n\nFor example:\n```ts\nclass Foo {\n   x: number;\n   y: number = 0;\n}\n```\n// transform into\n```js\nclass Foo {\n   x: number;\n}\n```\n\nThe option is used to align with the behavior of TypeScript's `useDefineForClassFields: false` option.\nWhen you want to enable this, you also need to set [`crate::CompilerAssumptions::set_public_class_fields`]\nto `true`. The `set_public_class_fields: true` + `remove_class_fields_without_initializer: true` is\nequivalent to `useDefineForClassFields: false` in TypeScript.\n\nWhen `set_public_class_fields` is true and class-properties plugin is enabled, the above example transforms into:\n\n```js\nclass Foo {\n  constructor() {\n    this.y = 0;\n  }\n}\n```\n\nDefaults to `false`."
-        },
-        "optimizeConstEnums": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When true, optimize const enums by inlining their values at usage sites\nand removing the enum declaration.",
-          "default": false
-        },
-        "optimizeEnums": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When true, optimize regular (non-const) enums by inlining their member\naccesses at usage sites when the member value is statically known.\n\nNon-exported enum declarations are also removed when all members are\nevaluable and no references to the enum as a runtime value exist\n(e.g., `console.log(Foo)`, `typeof Foo`, or passing the enum as an argument).",
-          "default": false
-        },
-        "declaration": {
-          "$ref": "#/$defs/IsolatedDeclarationsOptions",
-          "description": "Also generate a `.d.ts` declaration file for TypeScript files.\n\nThe source file must be compliant with all\n[`isolatedDeclarations`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html#isolated-declarations)\nrequirements.",
-          "default": false
-        },
-        "rewriteImportExtensions": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "const": "rewrite" },
-            { "const": "remove" }
-          ],
-          "description": "Rewrite or remove TypeScript import/export declaration extensions.\n\n- When set to `rewrite`, it will change `.ts`, `.mts`, `.cts` extensions to `.js`, `.mjs`, `.cjs` respectively.\n- When set to `remove`, it will remove `.ts`/`.mts`/`.cts`/`.tsx` extension entirely.\n- When set to `true`, it's equivalent to `rewrite`.\n- When set to `false` or omitted, no changes will be made to the extensions.",
-          "default": false
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
     "DecoratorOptions": {
       "type": "object",
       "properties": {
@@ -1336,6 +1331,10 @@
     "TransformOptions": {
       "type": "object",
       "properties": {
+        "typescript": {
+          "$ref": "#/$defs/Omit",
+          "description": "Configure how TypeScript is transformed.\n\n`typescript.declaration` is evaluated before all transforms."
+        },
         "define": {
           "$ref": "#/$defs/Record_519c04ca",
           "description": "Replace global variables or [property accessors](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Property_accessors) with the provided values.\n\nSee Oxc's [`define` option](https://oxc.rs/docs/guide/usage/transformer/global-variable-replacement.html#define) for more details."
@@ -1352,9 +1351,9 @@
         "jsx": {
           "anyOf": [
             { "const": false },
+            { "const": "preserve" },
             { "const": "react" },
             { "const": "react-jsx" },
-            { "const": "preserve" },
             { "$ref": "#/$defs/JsxOptions" }
           ],
           "description": "Controls how JSX syntax is transformed.\n\n- If set to `false`, an error will be thrown if JSX syntax is encountered.\n- If set to `'react'`, JSX syntax will be transformed to classic runtime React code.\n- If set to `'react-jsx'`, JSX syntax will be transformed to automatic runtime React code.\n- If set to `'preserve'`, JSX syntax will be preserved as-is."
@@ -1362,10 +1361,6 @@
         "assumptions": {
           "$ref": "#/$defs/CompilerAssumptions",
           "description": "Set assumptions in order to produce smaller output."
-        },
-        "typescript": {
-          "$ref": "#/$defs/TypeScriptOptions",
-          "description": "Configure how TypeScript is transformed.\n\n`typescript.declaration` is evaluated before all transforms."
         },
         "decorator": {
           "$ref": "#/$defs/DecoratorOptions",
@@ -1452,7 +1447,7 @@
             { "type": "string" },
             { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
           ],
-          "description": "Filter to prevent files from being watched.\n\nStrings are treated as glob patterns.",
+          "description": "Filter to prevent files from being watched.\n\nStrings are treated as glob patterns, with relative globs resolved against\nthe build's {@linkcode InputOptions.cwdcwd}.\n\n`exclude` is also passed to the underlying file watcher: a matching file,\nor a directory whose contents all match a glob (such as\n`'node_modules/**'`), is never watched or reported.",
           "default": []
         },
         "clearScreen": {
@@ -1625,7 +1620,7 @@
             },
             "resolveNewUrlToAsset": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "When enabled, `new URL()` calls will be transformed to a stable asset URL which includes the updated name and content hash.\nIt is necessary to pass `import.meta.url` as the second argument to the\n`new URL` constructor, otherwise no transform will be applied.\n:::warning\nJavaScript and TypeScript files referenced via `new URL('./file.js', import.meta.url)` or `new URL('./file.ts', import.meta.url)` will **not** be transformed or bundled. The file will be copied as-is, meaning TypeScript files remain untransformed and dependencies are not resolved.\n\nThe expected behavior for JS/TS files is still being discussed and may\nchange in future releases. See [#7258](https://github.com/rolldown/rolldown/issues/7258) for more context.\n:::",
+              "description": "When enabled, `new URL()` calls will be transformed to a stable asset URL which includes the updated name and content hash.\nIt is necessary to pass `import.meta.url` as the second argument to the\n`new URL` constructor, otherwise no transform will be applied.\n:::warning\nJavaScript and TypeScript files referenced via `new URL('./file.js', import.meta.url)` or `new URL('./file.ts', import.meta.url)` will **not** be transformed or bundled. The file will be copied as-is, meaning TypeScript files remain untransformed and dependencies are not resolved.\n\nThe expected behavior for JS/TS files is still being discussed and may\nchange in future releases. See [#7258](https://github.com/rolldown/rolldown/issues/7258) for more context.\n:::\n\n:::warning\nIn watch mode, if a plugin's `resolveId` returns a relative id for a file referenced by `new URL()`, changing that file does not trigger a rebuild unless `watch.watcher.usePolling` is `true`. Return an absolute id to avoid this.\n:::",
               "default": false
             },
             "devMode": {
@@ -1690,12 +1685,12 @@
                   "additionalProperties": false
                 }
               ],
-              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `experimentalInlineCommonChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nSet `include` to map only the chunks whose name matches, which keeps the map small in a\nlarge app. A string has to equal the chunk name. A regular expression is tested against\nit. Chunks outside the map are imported by their content-hashed filename as usual.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
+              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `inlineChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nSet `include` to map only the chunks whose name matches, which keeps the map small in a\nlarge app. A string has to equal the chunk name. A regular expression is tested against\nit. Chunks outside the map are imported by their content-hashed filename as usual.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
               "default": false
             },
             "onDemandWrapping": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "Under `output.strictExecutionOrder`, derive a conservative wrapping plan from predicted\nchunk execution hazards instead of wrapping every eligible module.",
+              "description": "Selects which eligible ESM modules to wrap based on the predicted evaluation order of chunks.\nThis option takes effect only when [`output.strictExecutionOrder`](/reference/OutputOptions.strictExecutionOrder)\nis enabled. Setting `onDemandWrapping: true` with strict execution order disabled emits an\n`INVALID_OPTION` warning.\n\nCombining `onDemandWrapping: true` with a positive\n`output.codeSplitting.experimentalInlineCommonChunks.maxSize`, including `Infinity`, is an\nerror. A `maxSize` of `0` disables inline common chunks.\n\nIf the predicted static chunk graph has a cycle reachable from an entry, Rolldown wraps all\neligible modules in that entry's expected execution order. If generated initializer imports\ncreate a cycle, Rolldown also wraps eligible modules in the cyclic chunks and repeats the\ncheck until the wrap plan stops growing.",
               "default": false
             },
             "incrementalBuild": {
@@ -1724,7 +1719,7 @@
             },
             "importDefer": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates at the first access to its namespace,\nnot when its importer evaluates. When this option is off, Rolldown lowers each deferred\nimport to a normal import and emits a warning.\n\nFor an external module, `esm` format keeps `import defer` and `import.defer()`, so the\ntarget runtime must support them. `cjs` format loads the module with `require()` at the\nfirst access. In `cjs` format, `import.defer()` of an external module keeps `import()`, with\na warning, unless `output.dynamicImportInCjs` is `false`.\n\nFor now, Rolldown does not keep the deferred evaluation with\n`output.codeSplitting.experimentalInlineCommonChunks` or with a code splitting group that\nsets `includeDependenciesRecursively: false`. In `esm` format, a module that a deferred\nimport evaluates must not import an external module eagerly. In `iife` and `umd` format, a\ndeferred import must not evaluate an external module. In `cjs` format, a module that a\ndeferred import evaluates must not re-export an external module with `export *` when the\nmodule can be the entry of an output file: with `preserveModules`, or as an entry or the\ntarget of an `import()` or `import.defer()` call. These rules about external modules do not apply to a builtin\nmodule or to an external module with no side effects. With `preserveModules` and `esm`\nformat, a deferred import must not evaluate a CommonJS module. In `cjs` format, it must not evaluate a CommonJS module that is an entry.\nAn `import.defer()` call must not load a CommonJS module. With `codeSplitting: false`, the\ntarget of an `import.defer()` call is also a CommonJS module when it has no `import` or\n`export` statement, unless its file extension or its `package.json` marks it as ESM.\nWith `preserveModules`, Rolldown also falls back when a static deferred importer is in an\neager import cycle and exposes a potentially hoisted export or a deferred namespace.\nWhen a deferred module, or a module that it imports, has a top-level `await`, each later\nimport in the same importer must import a module that a deferred import evaluates. In a build\nthat makes one chunk, an import of an external module is also allowed. A build makes one\nchunk with `codeSplitting: false`, or with one entry and no `import()`, `preserveModules` or\ncode splitting groups. This rule does not apply to an importer that a deferred import\nevaluates. In any other build, Rolldown lowers each deferred import to a normal import and\nemits a warning with the reason. Rolldown also lowers `import.defer(specifier)` to\n`import(specifier)`, with a warning, when the specifier is not a string literal or a\ntemplate literal with no expressions, or when the call has a `@vite-ignore` comment.\n\nA deferred import starts the top-level `await` dependencies it gathers in request order\nand waits for them together before the importer runs. In builds that can emit multiple\nchunks, Rolldown falls back to eager imports when a wait in the importer could prevent\nan independent sibling dependency from starting. With default execution order, this fallback\ncan split an ESM chunk, including a manual group, to let the loader start both dependencies.\n\nRolldown evaluates a deferred module, and each module that it imports directly or through\nother modules, inside a function. Thus a top-level `arguments` in such a module is the\narguments object of that function, and `typeof arguments` gives `\"object\"`, not\n`\"undefined\"`. Direct `eval` code in such a module also runs in that function. For example,\n`eval(\"new.target\")` gives `undefined` and does not throw a `SyntaxError`.\n\nTree shaking can keep more modules than in a build without `import defer`:\n- A module that only re-exports other modules stays in the output when a deferred module\n  imports a binding through it. Its init calls the init of each re-exported module that\n  stays in the output.\n- With code splitting (the default) or with more than one entry, the target of an\n  `export *` in a deferred module stays in the output also when no code uses it.",
+              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates when a property of its namespace is\nfirst accessed, not when its importer evaluates. When this option is off, Rolldown lowers\neach deferred import to a normal import and emits a warning. Dev mode also lowers them.\n\nSome builds cannot keep the deferred evaluation yet, for example a build with\n`output.codeSplitting.inlineChunks`. Then Rolldown lowers every deferred\nimport in the build to a normal import and emits a warning with the reason. The RFC lists\nthese builds.\n\nIn `esm` output, a deferred import of an external module stays `import defer` or\n`import.defer()`, so the target runtime must support them.",
               "default": false
             },
             "cache": {
@@ -1782,6 +1777,15 @@
               ],
               "description": "Save the scan results of modules on disk, so that a new build can reuse them, for example\nafter a restart.\n\nA module gets a saved result only when every `resolveId`, `resolveDynamicImport`, `load`\nand `transform` hook that ran for it has `cache: true`. When Rolldown reuses the result,\nit does not call these hooks for the module again.\n\n`false` and no value both turn the cache off.",
               "default": false
+            },
+            "wasmSourcePhase": {
+              "anyOf": [
+                { "const": "preserve" },
+                { "const": "default-import" },
+                { "const": "fetch" },
+                { "const": "fs" }
+              ],
+              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`.\n  The runtime must support source phase imports of WebAssembly, as recent Node.js versions and\n  Cloudflare Workers do. Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: `await WebAssembly.compileStreaming(fetch(url))`. The server must send the file\n  with the `application/wasm` MIME type. Uses top-level await, so it needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url))` with `node:fs`. Works in every format. The\n  default file URL needs `import.meta.url`, so outside the `esm` format and the `cjs` format\n  with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
             }
           },
           "required": [],
@@ -2712,7 +2716,7 @@
         },
         "includeDependenciesRecursively": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to include captured modules' dependencies.\n\nEnabling this option reduces the chance of generating circular chunks.\n\nIf you want to disable this behavior, it's recommended to both set\n- {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures}: `false | 'allow-extension'`\n- {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder}: `true`\n\nto avoid generating invalid chunks.",
+          "description": "Whether to include captured modules' dependencies.\n\nEnabling this option reduces the chance of generating circular chunks.\n\nIf you want to disable this behavior, it's recommended to enable\n{@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder} to avoid generating invalid chunks.\n\nWhen a group sets this to `false`, it supports setting\n{@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures} to `false` or `'allow-extension'`.\n`'strict'` requires `strictExecutionOrder`.\nRolldown rejects `'exports-only'` for these groups.\nIf the signature is omitted, Rolldown warns and uses `'allow-extension'`.",
           "default": true
         },
         "tags": {
@@ -2724,7 +2728,7 @@
       "required": ["name"],
       "additionalProperties": false
     },
-    "ExperimentalInlineCommonChunksOptions": {
+    "InlineChunksOptions": {
       "type": "object",
       "properties": {
         "maxSize": {
@@ -2734,7 +2738,8 @@
         },
         "maxDuplicatedSize": {
           "type": "number",
-          "description": "Keep a common chunk as a file when its size times the number of files beyond the first that\nwould print a copy reaches this value. Size is measured as for `maxSize`.\n\nMust be a non-negative safe integer or `Infinity`. `Infinity` removes the limit."
+          "description": "Keep a common chunk as a file when its size times the number of files beyond the first that\nwould print a copy reaches this value. Size is measured as for `maxSize`.\n\nMust be a non-negative safe integer or `Infinity`. `Infinity` removes the limit.",
+          "default": 51200
         },
         "exclude": {
           "anyOf": [
@@ -2779,9 +2784,14 @@
           "items": { "$ref": "#/$defs/CodeSplittingGroup" },
           "description": "Groups to be used for code splitting."
         },
+        "inlineChunks": {
+          "$ref": "#/$defs/InlineChunksOptions",
+          "description": "Inline small automatic common chunks into their consumers.\nThis duplicates code and adds runtime overhead.\n\nSet `maxSize` above `0` to enable it. Requires {@linkcode OutputOptions.formatoutput.format: 'es'}\nand an explicit {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures} of\n`false` to allow removing unused entry exports or `'exports-only'` to preserve them.\nRequires {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder},\nwhich is enabled automatically when omitted.\nIncompatible with {@linkcode OutputOptions.preserveModulesoutput.preserveModules}.\n\nWith `'exports-only'`, a shared chunk stays a file when it declares a binding that an entry exports.\n\nPlugins must support modules appearing in multiple output chunks. See the\n[Inline Chunks guide](https://rolldown.rs/in-depth/inline-chunks)\nfor behavior, tradeoffs and plugin compatibility."
+        },
         "experimentalInlineCommonChunks": {
-          "$ref": "#/$defs/ExperimentalInlineCommonChunksOptions",
-          "description": "Inline small automatic common chunks into their consumers to reduce the chunk count.\nThis duplicates code and adds runtime overhead.\n\nSet `maxSize` above `0` to enable it. Requires {@linkcode OutputOptions.formatoutput.format: 'es'}\nand an explicit {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures: false}.\nRequires {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder},\nwhich is enabled automatically when omitted.\nIncompatible with {@linkcode OutputOptions.preserveModulesoutput.preserveModules}.\n\nPlugins must support modules appearing in multiple output chunks. See the\n[Inline Common Chunks guide](https://rolldown.rs/in-depth/inline-common-chunks)\nfor behavior, tradeoffs and plugin compatibility."
+          "$ref": "#/$defs/InlineChunksOptions",
+          "description": "Deprecated: Use [`inlineChunks`](https://rolldown.rs/reference/OutputOptions.codeSplitting#inlinechunks).",
+          "deprecated": true
         }
       },
       "required": [],
@@ -3079,7 +3089,7 @@
         },
         "strictExecutionOrder": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\nWithout this option, a module in an entry chunk runs after the common chunks that the entry imports, even when the entry imports it first. See [Respecting Execution Order doesn't take precedence](https://rolldown.rs/in-depth/automatic-code-splitting#respecting-execution-order-doesn-t-take-precedence).\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n{@linkcode CodeSplittingOptions.experimentalInlineCommonChunksexperimentalInlineCommonChunks}\nwith a `maxSize` above `0` turns this option on when it is omitted.",
+          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\nWithout this option, a module in an entry chunk runs after the common chunks that the entry imports, even when the entry imports it first. See [Respecting Execution Order doesn't take precedence](https://rolldown.rs/in-depth/automatic-code-splitting#respecting-execution-order-doesn-t-take-precedence).\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n[`inlineChunks`](https://rolldown.rs/reference/OutputOptions.codeSplitting#inlinechunks)\nwith a `maxSize` above `0` turns this option on when it is omitted.",
           "default": false
         },
         "strict": {
@@ -3617,9 +3627,9 @@
         },
         "jsx": {
           "anyOf": [
+            { "const": "preserve" },
             { "const": "react" },
             { "const": "react-jsx" },
-            { "const": "preserve" },
             { "const": "react-jsxdev" },
             { "const": "react-native" }
           ],
@@ -5086,7 +5096,7 @@
         }
       ]
     },
-    "Omit": {
+    "Omit_92bc07af": {
       "type": "object",
       "properties": {
         "css": {
@@ -5434,13 +5444,13 @@
     "Partial": {
       "type": "object",
       "properties": {
-        "es": { "$ref": "#/$defs/Omit" },
-        "cjs": { "$ref": "#/$defs/Omit" },
-        "esm": { "$ref": "#/$defs/Omit" },
-        "module": { "$ref": "#/$defs/Omit" },
-        "commonjs": { "$ref": "#/$defs/Omit" },
-        "iife": { "$ref": "#/$defs/Omit" },
-        "umd": { "$ref": "#/$defs/Omit" }
+        "es": { "$ref": "#/$defs/Omit_92bc07af" },
+        "cjs": { "$ref": "#/$defs/Omit_92bc07af" },
+        "esm": { "$ref": "#/$defs/Omit_92bc07af" },
+        "module": { "$ref": "#/$defs/Omit_92bc07af" },
+        "commonjs": { "$ref": "#/$defs/Omit_92bc07af" },
+        "iife": { "$ref": "#/$defs/Omit_92bc07af" },
+        "umd": { "$ref": "#/$defs/Omit_92bc07af" }
       },
       "required": [],
       "additionalProperties": false

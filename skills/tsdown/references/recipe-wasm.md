@@ -4,7 +4,25 @@ Bundle WebAssembly modules in your TypeScript/JavaScript project.
 
 ## Overview
 
-tsdown supports WASM through [`rolldown-plugin-wasm`](https://github.com/sxzz/rolldown-plugin-wasm), enabling direct `.wasm` imports with synchronous and asynchronous instantiation.
+tsdown supports WASM in two ways:
+
+- **Source phase imports** (built into Rolldown, no plugin): `import source mod from './x.wasm'` gives a compiled `WebAssembly.Module`.
+- [`rolldown-plugin-wasm`](https://github.com/sxzz/rolldown-plugin-wasm): direct `.wasm` imports with synchronous and asynchronous instantiation, and `wasm-bindgen` support.
+
+## Source Phase Imports
+
+```ts
+import source addModule from './add.wasm'
+
+const { exports } = await WebAssembly.instantiate(addModule)
+
+// Dynamic form
+const lazyModule = await import.source('./lazy.wasm')
+```
+
+- The `.wasm` file is emitted as an asset. Loading code depends on `platform`: `node` uses `node:fs` + `new WebAssembly.Module()`, `browser` uses `WebAssembly.compileStreaming(fetch(...))` with top-level `await`, `neutral` keeps `import source`.
+- Type checking `import source` requires TypeScript 7.1+.
+- Can be used together with `rolldown-plugin-wasm`.
 
 ## Setup
 

@@ -32,7 +32,7 @@ catalogs:
     '@sxzz/eslint-config': ^8.9.2
     '@sxzz/prettier-config': ^2.4.0
     '@sxzz/test-utils': ^0.5.20
-    '@types/node': ^26.6.11
+    '@types/node': ^26.6.12
     '@types/picomatch': ^4.0.3
     '@valibot/to-json-schema': ^1.8.1
     '@vitest/coverage-v8': ^5.1.2
@@ -51,10 +51,10 @@ catalogs:
     rolldown-plugin-require-cjs: ^0.4.2
     sass: ^1.109.0
     tsnapi: ^1.6.1
-    tsrs: ^7.1.0-rc.2
+    tsrs: ^7.1.0-rc.3
     tsx: ^4.23.15
     typescript: ~6.0.3
-    typescript-next: npm:typescript@7.1.0-beta
+    typescript-next: npm:typescript@7.1.1-rc
     unplugin-ast: ^0.19.2
     unplugin-raw: ^0.8.0
     unplugin-vue: ^8.0.1
@@ -99,8 +99,8 @@ catalogs:
     package-manager-detector: ^1.10.0
     picomatch: ^4.0.7
     postcss-load-config: ^6.0.1
-    rolldown: ~1.4.0
-    rolldown-plugin-dts: ^0.30.5
+    rolldown: ~1.5.0
+    rolldown-plugin-dts: ^0.31.0
     tinyexec: ^1.5.1
     tinyglobby: ^0.2.17
     tinyps: ^0.5.2
