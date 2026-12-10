@@ -390,8 +390,8 @@ catalogs:
       specifier: ^6.0.1
       version: 6.0.1
     rolldown-plugin-dts:
-      specifier: ^0.30.5
-      version: 0.30.5
+      specifier: ^0.31.0
+      version: 0.31.0
     tinyexec:
       specifier: ^1.5.1
       version: 1.5.1
@@ -444,7 +444,7 @@ importers:
         version: 1.5.0
       rolldown-plugin-dts:
         specifier: catalog:prod
-        version: 0.30.5(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))
+        version: 0.31.0(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3))
       tinyexec:
         specifier: catalog:prod
         version: 1.5.1
@@ -3844,15 +3844,6 @@ packages:
       drizzle-orm: '>=0.36.0'
       zod: ^3.25.0 || ^4.0.0
 
-  dts-resolver@3.0.0:
-    resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
-    engines: {node: ^22.18.0 || >=24.0.0}
-    peerDependencies:
-      oxc-resolver: '>=11.0.0'
-    peerDependenciesMeta:
-      oxc-resolver:
-        optional: true
-
   electron-to-chromium@1.5.505:
     resolution: {integrity: sha512-kxiBs+FZMQyYMRjM1JMxwC374KRfarCiFnNSlCkFPEUqFOn2oDc8l3Nq2fEEkCuZ/L67GLJiPlVJkcGQcmnCEQ==}
 
@@ -5248,15 +5239,15 @@ packages:
     resolution: {integrity: sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==}
     engines: {node: '>= 4'}
 
-  rolldown-plugin-dts@0.30.5:
-    resolution: {integrity: sha512-mG66KL/fHhHhzBjRgz7Qu15KIT+7jUpUAd3Mk0bGFNVAmQGjwXFTGgk1VmHXM/MnOiAkL6PdFuOV8cKj3Qy4zw==}
+  rolldown-plugin-dts@0.31.0:
+    resolution: {integrity: sha512-SPVqnLmdRYVGBoKzMR2wr6sKGW5b5Ykt7tzWCzfypucTu2p8iAK0n3xZnIwdU89tF0qyX0UIUBmqz4cVAjHVOw==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@volar/typescript': ~2.4.0
       '@vue/language-core': ^3.2.0
       rolldown: ~1.5.0
       tsrs: '*'
-      typescript: ^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0
+      typescript: ^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0 || ~7.1.1-0
       vue-tsc: ^3.2.0
     peerDependenciesMeta:
       '@volar/typescript':
@@ -8744,8 +8735,6 @@ snapshots:
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261208.1)(@opentelemetry/api@1.9.1)(better-sqlite3@13.2.0)(kysely@0.29.9)(mysql2@3.26.6(@types/node@26.6.12))(pg@8.23.1)
       zod: 4.6.7
 
-  dts-resolver@3.0.0: {}
-
   electron-to-chromium@1.5.505: {}
 
   email-validator@2.0.4: {}
@@ -10366,9 +10355,8 @@ snapshots:
 
   retry@0.12.0: {}
 
-  rolldown-plugin-dts@0.30.5(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3)):
+  rolldown-plugin-dts@0.31.0(@volar/typescript@2.4.33(typescript@6.0.3))(@vue/language-core@3.4.1)(rolldown@1.5.0)(tsrs@7.1.0-rc.3)(typescript@6.0.3)(vue-tsc@3.4.1(typescript@6.0.3)):
     dependencies:
-      dts-resolver: 3.0.0
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
       rolldown: 1.5.0
@@ -10381,7 +10369,6 @@ snapshots:
       vue-tsc: 3.4.1(typescript@6.0.3)
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
-      - oxc-resolver
 
   rolldown-plugin-require-cjs@0.4.2(rolldown@1.5.0):
     dependencies:
