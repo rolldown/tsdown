@@ -1,8 +1,38 @@
 # WASM Support
 
-`tsdown` supports bundling WebAssembly (WASM) modules through [`rolldown-plugin-wasm`](https://github.com/sxzz/rolldown-plugin-wasm). This plugin allows you to import `.wasm` files directly in your TypeScript or JavaScript code, with support for both synchronous and asynchronous instantiation.
+`tsdown` supports WebAssembly (WASM) in two ways:
 
-## Minimal Example
+- [Source phase imports](#source-phase-imports) are built into Rolldown and need no plugin. They give you a compiled `WebAssembly.Module`.
+- [`rolldown-plugin-wasm`](https://github.com/sxzz/rolldown-plugin-wasm) lets you import the exports of a `.wasm` file directly, with synchronous and asynchronous instantiation and `wasm-bindgen` support.
+
+## Source Phase Imports
+
+[Source phase imports](https://github.com/tc39/proposal-source-phase-imports) give you the compiled `WebAssembly.Module` of a `.wasm` file without instantiating it:
+
+<!-- eslint-skip -->
+
+```ts
+import source addModule from './add.wasm'
+
+const { exports } = await WebAssembly.instantiate(addModule)
+exports.add(1, 2)
+
+// The dynamic form returns a promise
+const lazyModule = await import.source('./lazy.wasm')
+```
+
+The `.wasm` file is emitted as an asset, and the loading code depends on [`platform`](../options/platform.md):
+
+- `node`: reads the file with `node:fs` and compiles it with `new WebAssembly.Module()`.
+- `browser`: compiles it with `WebAssembly.compileStreaming(fetch(...))`, using top-level `await`.
+- `neutral`: keeps `import source` in the output, for runtimes that support it.
+
+> [!NOTE]
+> Type checking `import source` requires TypeScript 7.1 or later. It doesn't work together with `rolldown-plugin-wasm` yet, so don't add the plugin when you use source phase imports.
+
+## `rolldown-plugin-wasm`
+
+### Minimal Example
 
 To configure `tsdown` for WASM support, add the plugin to your `tsdown.config.ts`:
 
@@ -38,7 +68,7 @@ bun add -D rolldown-plugin-wasm
 
 :::
 
-## Importing WASM Modules
+### Importing WASM Modules
 
 You can import WASM modules directly:
 
@@ -48,7 +78,7 @@ import { add } from './add.wasm'
 add(1, 2)
 ```
 
-### Asynchronous Init
+#### Asynchronous Init
 
 Use the `?init` query to get an async initialization function:
 
@@ -62,7 +92,7 @@ const instance = await init(
 instance.exports.add(1, 2)
 ```
 
-### Synchronous Init
+#### Synchronous Init
 
 Use the `?init&sync` query for synchronous initialization:
 
@@ -76,9 +106,9 @@ const instance = initSync(
 instance.exports.add(1, 2)
 ```
 
-## `wasm-bindgen` Support
+### `wasm-bindgen` Support
 
-### Target `bundler` (Default, Recommended)
+#### Target `bundler` (Default, Recommended)
 
 ```ts
 import { add } from 'some-pkg'
@@ -86,9 +116,9 @@ import { add } from 'some-pkg'
 add(1, 2)
 ```
 
-### Target `web`
+#### Target `web`
 
-#### Node.js
+##### Node.js
 
 ```ts
 import { readFile } from 'node:fs/promises'
@@ -102,7 +132,7 @@ await init({
 add(1, 2)
 ```
 
-#### Browser
+##### Browser
 
 ```ts
 import init, { add } from 'some-pkg/add.js'
@@ -118,7 +148,7 @@ add(1, 2)
 > [!NOTE]
 > Other `wasm-bindgen` targets such as `nodejs` and `no-modules` are not supported.
 
-## TypeScript Support
+### TypeScript Support
 
 To get type support for `.wasm` imports, add the type declarations to your `tsconfig.json`:
 
@@ -130,7 +160,7 @@ To get type support for `.wasm` imports, add the type declarations to your `tsco
 }
 ```
 
-## Options
+### Options
 
 The plugin accepts an options object:
 

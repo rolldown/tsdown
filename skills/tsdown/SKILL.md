@@ -126,7 +126,7 @@ export default defineConfig({
 | Vue | SFC support, JSX | [recipe-vue](references/recipe-vue.md) |
 | Solid | SolidJS JSX transform | [recipe-solid](references/recipe-solid.md) |
 | Svelte | Svelte component libraries (source distribution recommended) | [recipe-svelte](references/recipe-svelte.md) |
-| WASM | WebAssembly modules via `rolldown-plugin-wasm` | [recipe-wasm](references/recipe-wasm.md) |
+| WASM | WebAssembly modules via source phase imports or `rolldown-plugin-wasm` | [recipe-wasm](references/recipe-wasm.md) |
 
 ## Common Patterns
 
