@@ -30,7 +30,7 @@ const lazyModule = await import.source('./lazy.wasm')
 > [!NOTE]
 > 对 `import source` 做类型检查需要 TypeScript 7.1 或更高版本。
 
-Source phase imports 可以和 `rolldown-plugin-wasm` 一起使用，同一个 `.wasm` 文件也可以。
+Source phase imports 可以和 `rolldown-plugin-wasm` 一起使用。
 
 ## `rolldown-plugin-wasm`
 
