@@ -28,7 +28,9 @@ The `.wasm` file is emitted as an asset, and the loading code depends on [`platf
 - `neutral`: keeps `import source` in the output, for runtimes that support it.
 
 > [!NOTE]
-> Type checking `import source` requires TypeScript 7.1 or later. It doesn't work together with `rolldown-plugin-wasm` yet, so don't add the plugin when you use source phase imports.
+> Type checking `import source` requires TypeScript 7.1 or later.
+
+Source phase imports and `rolldown-plugin-wasm` can be used together, even for the same `.wasm` file.
 
 ## `rolldown-plugin-wasm`
 

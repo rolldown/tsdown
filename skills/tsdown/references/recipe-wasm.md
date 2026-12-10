@@ -22,7 +22,7 @@ const lazyModule = await import.source('./lazy.wasm')
 
 - The `.wasm` file is emitted as an asset. Loading code depends on `platform`: `node` uses `node:fs` + `new WebAssembly.Module()`, `browser` uses `WebAssembly.compileStreaming(fetch(...))` with top-level `await`, `neutral` keeps `import source`.
 - Type checking `import source` requires TypeScript 7.1+.
-- Doesn't work together with `rolldown-plugin-wasm` yet; don't add the plugin when using source phase imports.
+- Can be used together with `rolldown-plugin-wasm`, even for the same file.
 
 ## Setup
 
