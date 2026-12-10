@@ -90,7 +90,10 @@ export function resolveChunkFilename(
     // TODO: switch to Rolldown's built-in placeholder once it lands.
     // https://github.com/rolldown/rolldown/issues/12122
     chunkBasename = (chunk) =>
-      `[name]${suffix}-${getModuleIdsHash(chunk.moduleIds, cwd, getHashCharacters())}`
+      // Chunks without modules would all get the same hash
+      chunk.moduleIds.length
+        ? `[name]${suffix}-${getModuleIdsHash(chunk.moduleIds, cwd, getHashCharacters())}`
+        : `[name]${suffix}-[hash]`
   } else {
     chunkBasename = `[name]${suffix}${hash === 'content' ? '-[hash]' : ''}`
   }
