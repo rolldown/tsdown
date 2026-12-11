@@ -1645,6 +1645,32 @@ describe('css', () => {
       expect(fileMap['index.mjs']).not.toContain('empty css')
     })
 
+    test.for([false, true])(
+      'keeps dynamically imported CSS chunks with splitting=%s',
+      async (splitting, context) => {
+        const { outputDir } = await testBuild({
+          context,
+          files: {
+            'index.ts': `export const loadStyles = () => import('./style.css')`,
+            'style.css': `body { color: red }`,
+          },
+          options: { css: { inject: true, splitting } },
+          snapshot: false,
+        })
+
+        const entry = await readFile(path.join(outputDir, 'index.mjs'), 'utf8')
+        const chunk = /import\("\.\/([^"]+)"\)/.exec(entry)?.[1]
+        expect(chunk).toBeDefined()
+        const chunkCode = await readFile(path.join(outputDir, chunk!), 'utf8')
+        const stylesheet = splitting
+          ? chunk!.replace(/\.mjs$/, '.css')
+          : 'style.css'
+        expect(chunkCode).toContain(`import "./${stylesheet}"`)
+        const css = await readFile(path.join(outputDir, stylesheet), 'utf8')
+        expect(css).toContain('color: red')
+      },
+    )
+
     test('injects css import into async chunk with splitting=true', async (context) => {
       const { outputFiles, fileMap } = await testBuild({
         context,
