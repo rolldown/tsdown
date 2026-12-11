@@ -65,6 +65,10 @@ export function ShimsPlugin(
         transform.inject = { ...transform.inject, ...shimsInject }
       }
     },
-    banner: () => (banner ? shimsInjectCode : ''),
+    // Keep in sync with `options()` above: only unbundled ESM with shims emits a banner.
+    banner:
+      format === 'es' && config.shims && config.unbundle
+        ? () => (banner ? shimsInjectCode : '')
+        : undefined,
   }
 }

@@ -1,11 +1,12 @@
 import { Buffer } from 'node:buffer'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, gzip } from 'node:zlib'
 import { createDebug } from 'obug'
 import { RE_DTS } from 'rolldown-plugin-dts/internal'
 import { formatBytes } from '../utils/format.ts'
-import { noop } from '../utils/general.ts'
+import { createConcurrencyExecutor, noop } from '../utils/general.ts'
 import { prettyFormat } from '../utils/logger.ts'
 import { styleText } from '../utils/style.ts'
 import type { ResolvedConfig } from '../config/types.ts'
@@ -99,32 +100,53 @@ export async function outputReport(
   outDir = path.relative(config.cwd, outDir)
 
   const options = { ...defaultOptions, ...config.report }
+  const formatLabel =
+    isDualFormat && prettyFormat(cjsDts ? 'cjs' : config.format)
 
-  const sizes: SizeInfo[] = []
-  for (const chunk of chunks) {
-    const size = await calcSize(options, chunk)
-    sizes.push(size)
+  // Summary mode only prints the file count and total raw size, so skip
+  // per-file compression, sorting, and formatting work.
+  if (options.summary) {
+    let totalRaw = 0
+    for (const chunk of chunks) {
+      const content = chunk.type === 'chunk' ? chunk.code : chunk.source
+      totalRaw += Buffer.byteLength(content, 'utf8')
+    }
+    config.logger.info(
+      config.nameLabel,
+      formatLabel,
+      `${chunks.length} files, total: ${formatBytes(totalRaw)}`,
+    )
+    return
   }
 
-  const filenameLength = Math.max(...sizes.map((size) => size.filename.length))
+  // Bound concurrent zlib tasks to avoid queuing thousands of buffers at once
+  // while keeping the libuv threadpool saturated.
+  const run = createConcurrencyExecutor(Math.max(4, availableParallelism()))
+  const sizes = await Promise.all(
+    chunks.map((chunk) => run(() => calcSize(options, chunk))),
+  )
+
+  let filenameLength = 0
+  let rawTextLength = 0
+  let gzipTextLength = 0
+  let brotliTextLength = 0
+  let totalRaw = 0
+  for (const size of sizes) {
+    if (size.filename.length > filenameLength)
+      filenameLength = size.filename.length
+    if (size.rawText.length > rawTextLength) rawTextLength = size.rawText.length
+    if (size.gzipText && size.gzipText.length > gzipTextLength)
+      gzipTextLength = size.gzipText.length
+    if (size.brotliText && size.brotliText.length > brotliTextLength)
+      brotliTextLength = size.brotliText.length
+    totalRaw += size.raw
+  }
 
   // padding rawText, gzipText, brotliText to the same length
-  const rawTextLength = Math.max(...sizes.map((size) => size.rawText.length))
-  const gzipTextLength = Math.max(
-    ...sizes.map((size) => (size.gzipText == null ? 0 : size.gzipText.length)),
-  )
-  const brotliTextLength = Math.max(
-    ...sizes.map((size) =>
-      size.brotliText == null ? 0 : size.brotliText.length,
-    ),
-  )
-
-  let totalRaw = 0
   for (const size of sizes) {
     size.rawText = size.rawText.padStart(rawTextLength)
     size.gzipText = size.gzipText?.padStart(gzipTextLength)
     size.brotliText = size.brotliText?.padStart(brotliTextLength)
-    totalRaw += size.raw
   }
 
   // sort
@@ -137,29 +159,24 @@ export async function outputReport(
     return b.raw - a.raw
   })
 
-  const formatLabel =
-    isDualFormat && prettyFormat(cjsDts ? 'cjs' : config.format)
+  for (const size of sizes) {
+    const filenameColor = size.dts ? styleText.green : noop
+    const filename = path.normalize(size.filename)
 
-  if (!options.summary) {
-    for (const size of sizes) {
-      const filenameColor = size.dts ? styleText.green : noop
-      const filename = path.normalize(size.filename)
-
-      config.logger.info(
-        config.nameLabel,
-        formatLabel,
-        styleText.dim(outDir + path.sep) +
-          filenameColor(size.isEntry ? styleText.bold(filename) : filename),
-        ` `.repeat(filenameLength - size.filename.length),
-        styleText.dim(size.rawText),
-        options.gzip &&
-          size.gzipText &&
-          styleText.dim(`│ gzip: ${size.gzipText}`),
-        options.brotli &&
-          size.brotliText &&
-          styleText.dim(`│ brotli: ${size.brotliText}`),
-      )
-    }
+    config.logger.info(
+      config.nameLabel,
+      formatLabel,
+      styleText.dim(outDir + path.sep) +
+        filenameColor(size.isEntry ? styleText.bold(filename) : filename),
+      ` `.repeat(filenameLength - size.filename.length),
+      styleText.dim(size.rawText),
+      options.gzip &&
+        size.gzipText &&
+        styleText.dim(`│ gzip: ${size.gzipText}`),
+      options.brotli &&
+        size.brotliText &&
+        styleText.dim(`│ brotli: ${size.brotliText}`),
+    )
   }
 
   const totalSizeText = formatBytes(totalRaw)
