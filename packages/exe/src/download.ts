@@ -22,6 +22,8 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 const debug = createDebug('tsdown:exe:download')
 
 const shasumsManifestCache = new Map<string, Promise<Map<string, string>>>()
+// Concurrent builds in one process share a single download per binary
+const pendingBinaries = new Map<string, Promise<string>>()
 
 const RE_NEWLINE = /\r?\n/
 const RE_WHITESPACE = /\s/
@@ -47,6 +49,22 @@ export async function resolveNodeBinary(
   const cachedPath = getCachedBinaryPath(target)
   debug('Cache path: %s', cachedPath)
 
+  let pending = pendingBinaries.get(cachedPath)
+  if (!pending) {
+    pending = cacheNodeBinary(target, options, cachedPath, logger).finally(() =>
+      pendingBinaries.delete(cachedPath),
+    )
+    pendingBinaries.set(cachedPath, pending)
+  }
+  return pending
+}
+
+async function cacheNodeBinary(
+  target: ExeTarget,
+  options: ExeExtensionOptions,
+  cachedPath: string,
+  logger?: Logger,
+): Promise<string> {
   if (await fsExists(cachedPath)) {
     debug('Cache hit: %s', cachedPath)
     logger?.info(
