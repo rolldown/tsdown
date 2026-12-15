@@ -449,15 +449,15 @@ function genSubExport(
 
   let value: any
   const dualFormat = es && cjs
-  if (!dualFormat && !devExports) {
-    value = cjs || es
-  } else {
+  if (dualFormat || devExports) {
     value = {}
     if (typeof devExports === 'string') {
       value[devExports] = src
     }
     if (es) value[dualFormat ? 'import' : 'default'] = es
     if (cjs) value[dualFormat ? 'require' : 'default'] = cjs
+  } else {
+    value = cjs || es
   }
 
   return value

@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/no-top-level-side-effects */
 import process from 'node:process'
 import { cac, type CAC } from 'cac'
 import { VERSION as rolldownVersion } from 'rolldown'

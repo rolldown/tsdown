@@ -420,7 +420,7 @@ class TypeConverter {
 
   private isModuleType(type: ts.Type): boolean {
     const symbol = type.getSymbol()
-    return symbol ? Boolean(symbol.flags & ts.SymbolFlags.ValueModule) : false
+    return Boolean(symbol && symbol.flags & ts.SymbolFlags.ValueModule)
   }
 }
 

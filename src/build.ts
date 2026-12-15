@@ -248,7 +248,6 @@ async function buildSingle(
         globalLogger.info(`Reload config: ${id}, restarting...`)
         restart()
       }
-      // eslint-disable-next-line unicorn/prefer-early-return
       if (
         (event.event === 'create' || event.event === 'delete') &&
         config.rawEntry &&

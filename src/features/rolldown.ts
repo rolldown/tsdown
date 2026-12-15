@@ -358,7 +358,6 @@ async function resolveOutputOptions(
       postFooter: resolveChunkAddon(footer, format),
       // Lowercase only, safe on case-insensitive file systems.
       hashCharacters: 'hex',
-      // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
       codeSplitting: config.exe ? false : undefined,
       minifyInternalExports: false,
     },
