@@ -76,7 +76,13 @@ export async function resolveNodeBinary(
     if (target.platform !== 'win') {
       await chmod(extractedPath, 0o755)
     }
-    await rename(extractedPath, cachedPath)
+    try {
+      await rename(extractedPath, cachedPath)
+    } catch (error) {
+      // On Windows, renaming onto a binary another build has open fails.
+      // That build already cached a complete binary, so use it.
+      if (!(await fsExists(cachedPath))) throw error
+    }
 
     debug('Binary cached at: %s', cachedPath)
     logger?.info(`Cached Node.js binary at: ${cachedPath}`)
