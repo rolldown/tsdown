@@ -360,6 +360,7 @@ async function resolveOutputOptions(
       hashCharacters: 'hex',
       // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
       codeSplitting: config.exe ? false : undefined,
+      minifyInternalExports: false,
     },
     config.outputOptions,
     [format, { cjsDts }],
