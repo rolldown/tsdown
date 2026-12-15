@@ -2,7 +2,7 @@ import { RequireCJS } from 'rolldown-plugin-require-cjs'
 import ApiSnapshot from 'tsnapi/rolldown'
 import AST from 'unplugin-ast/rolldown'
 import { RemoveNode } from 'unplugin-ast/transformers'
-import { ast } from 'unplugin-ast/yuku'
+import { utils } from 'unplugin-ast/yuku'
 import { defineConfig } from './src/config.ts'
 
 export default defineConfig([
@@ -47,7 +47,14 @@ export default defineConfig([
       ApiSnapshot(),
       AST({
         exclude: ['**/*.d.ts'],
-        transformer: [RemoveNode((node) => ast.isCallOf(node, 'typeAssert'))],
+        transformer: [
+          RemoveNode(
+            (node) =>
+              utils.is.CallExpression(node) &&
+              utils.is.Identifier(node.callee) &&
+              node.callee.name === 'typeAssert',
+          ),
+        ],
       }),
     ],
   },
