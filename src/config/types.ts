@@ -168,7 +168,7 @@ export interface UserConfig {
    * }
    * ```
    *
-   * @default { index: 'src/index.ts'}
+   * @default { index: 'src/index.ts' }
    */
   entry?: TsdownInputOption
 
