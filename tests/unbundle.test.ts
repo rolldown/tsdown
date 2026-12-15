@@ -90,7 +90,7 @@ describe('unbundle', () => {
         unbundle: true,
         minify: true,
       },
-      prettier: true,
+      format: true,
     })
 
     expect(snapshot).not.contain('__dirname')

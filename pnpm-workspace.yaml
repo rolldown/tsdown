@@ -29,8 +29,7 @@ catalogs:
     '@clack/prompts': ^1.9.0
     giget: ^3.3.2
   dev:
-    '@sxzz/eslint-config': ^8.9.2
-    '@sxzz/prettier-config': ^2.4.0
+    '@sxzz/eslint-config': ^9.0.0
     '@sxzz/test-utils': ^0.5.20
     '@types/node': ^26.6.12
     '@types/picomatch': ^4.0.3
@@ -43,11 +42,11 @@ catalogs:
     dedent: ^1.7.2
     eslint: ^10.17.0
     memfs: ^4.80.1
+    oxfmt: ^0.83.0
     pkg-types: ^2.4.0
     postcss: ^8.5.35
     postcss-import: ^17.0.1
     postcss-modules: ^9.1.4
-    prettier: ^3.10.3
     rolldown-plugin-require-cjs: ^0.4.2
     sass: ^1.109.0
     tsnapi: ^1.6.1

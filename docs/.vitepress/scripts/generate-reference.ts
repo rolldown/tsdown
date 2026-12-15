@@ -1,5 +1,8 @@
-import { cp, rm } from 'node:fs/promises'
+import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { format } from 'oxfmt'
 import { Application, type TypeDocOptions } from 'typedoc'
+import oxfmtConfig from '../../../oxfmt.config.ts'
 
 const LANGUAGES = ['zh-CN']
 const tsconfig = '../tsconfig.json'
@@ -13,6 +16,7 @@ console.log('📚 Beautifying reference structure...')
 
 await rm('reference/api/index.md', { force: true })
 await rm('reference/api/_media', { recursive: true, force: true })
+await formatMarkdown('reference/api')
 
 for (const language of LANGUAGES) {
   await rm(`${language}/reference/api`, { recursive: true, force: true })
@@ -20,6 +24,24 @@ for (const language of LANGUAGES) {
     recursive: true,
     force: true,
   })
+}
+
+/** Format the generated code blocks, which TypeDoc leaves unformatted. */
+async function formatMarkdown(dir: string): Promise<void> {
+  const { ignorePatterns: _, ...options } = oxfmtConfig
+  for (const file of await readdir(dir)) {
+    if (!file.endsWith('.md')) continue
+    const filePath = path.join(dir, file)
+    const { code, errors } = await format(
+      filePath,
+      await readFile(filePath, 'utf8'),
+      options,
+    )
+    if (errors.length) {
+      throw new Error(`Failed to format ${filePath}: ${errors[0].message}`)
+    }
+    await writeFile(filePath, code)
+  }
 }
 
 /**
@@ -37,7 +59,6 @@ async function runTypedoc(tsconfig: string): Promise<void> {
 
     hideBreadcrumbs: true,
     useCodeBlocks: true,
-    formatWithPrettier: true,
     flattenOutputFiles: true,
 
     // @ts-expect-error VitePress config

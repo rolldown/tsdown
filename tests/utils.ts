@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { expectFilesSnapshot } from '@sxzz/test-utils'
-import { format } from 'prettier'
+import { format as formatCode } from 'oxfmt'
 import { glob } from 'tinyglobby'
 import { mergeUserOptions } from '../src/config/options.ts'
 import { build } from '../src/index.ts'
@@ -112,7 +112,8 @@ export interface TestBuildOptions {
   expectPattern?: string
 
   snapshot?: boolean
-  prettier?: boolean
+  /** Format output chunks with Oxfmt for readable snapshots. */
+  format?: boolean
 }
 
 export async function testBuild({
@@ -125,7 +126,7 @@ export async function testBuild({
   expectPattern,
   beforeBuild,
   snapshot: shouldSnapshot = true,
-  prettier,
+  format,
 }: TestBuildOptions): Promise<{
   testName: string
   testDir: string
@@ -178,18 +179,23 @@ export async function testBuild({
         args,
       )
 
-      if (prettier) {
+      if (format) {
         options.plugins = [
           options.plugins,
           {
-            name: 'test:prettier',
+            name: 'test:format',
             async generateBundle(_, bundle) {
               for (const chunk of Object.values(bundle)) {
                 if (chunk.type !== 'chunk') continue
-                chunk.code = await format(chunk.code, {
-                  filepath: chunk.fileName,
+                const result = await formatCode(chunk.fileName, chunk.code, {
                   singleQuote: true,
                 })
+                if (result.errors.length) {
+                  throw new Error(
+                    `Failed to format ${chunk.fileName}: ${result.errors[0].message}`,
+                  )
+                }
+                chunk.code = result.code
               }
             },
           },

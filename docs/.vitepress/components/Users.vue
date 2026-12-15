@@ -205,8 +205,8 @@ const users = computed(() => {
     45deg,
     transparent,
     transparent 10px,
-    rgb(0 0 0/ 0.05) 10px,
-    rgb(0 0 0/ 0.05) 20px
+    rgb(0 0 0 / 0.05) 10px,
+    rgb(0 0 0 / 0.05) 20px
   );
 }
 </style>
