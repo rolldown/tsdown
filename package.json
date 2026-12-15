@@ -83,7 +83,7 @@
     "dev": "pnpm run build",
     "test": "vitest",
     "typecheck": "tsrs --fast",
-    "format": "prettier --cache --write .",
+    "format": "oxfmt",
     "schema:generate": "node ./scripts/generate-schema.ts",
     "schema:check": "node ./scripts/generate-schema.ts -c",
     "release": "node ./scripts/release.ts",
@@ -157,7 +157,6 @@
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:peer",
     "@sxzz/eslint-config": "catalog:dev",
-    "@sxzz/prettier-config": "catalog:dev",
     "@sxzz/test-utils": "catalog:dev",
     "@tsdown/css": "workspace:*",
     "@tsdown/exe": "workspace:*",
@@ -175,12 +174,12 @@
     "dedent": "catalog:dev",
     "eslint": "catalog:dev",
     "memfs": "catalog:dev",
+    "oxfmt": "catalog:dev",
     "package-manager-detector": "catalog:prod",
     "pkg-types": "catalog:dev",
     "postcss": "catalog:dev",
     "postcss-import": "catalog:dev",
     "postcss-modules": "catalog:dev",
-    "prettier": "catalog:dev",
     "publint": "catalog:peer",
     "rolldown-plugin-require-cjs": "catalog:dev",
     "sass": "catalog:dev",
@@ -198,6 +197,5 @@
     "vite": "catalog:docs",
     "vitest": "catalog:dev",
     "vue": "catalog:docs"
-  },
-  "prettier": "@sxzz/prettier-config"
+  }
 }

@@ -37,7 +37,6 @@ async function runTypedoc(tsconfig: string): Promise<void> {
 
     hideBreadcrumbs: true,
     useCodeBlocks: true,
-    formatWithPrettier: true,
     flattenOutputFiles: true,
 
     // @ts-expect-error VitePress config

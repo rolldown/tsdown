@@ -59,7 +59,7 @@ pnpm lint:fix
 # Type check
 pnpm typecheck
 
-# Format code (Prettier)
+# Format code (Oxfmt)
 pnpm format
 ```
 
