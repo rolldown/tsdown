@@ -199,6 +199,7 @@ async function resolveInputOptions(
     plugins.push(...cssPostPlugins)
   }
 
+  // Watch plugin must run last so it only tracks chunks that are actually written.
   if (watch) {
     plugins.push(WatchPlugin(configDeps, bundle))
   }
