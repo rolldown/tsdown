@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import {
+  RUNTIME_MODULE_ID,
+  type AddonFunction,
+  type InputOptions,
+  type OutputOptions,
+  type PreRenderedChunk,
+  type RenderedChunk,
+} from 'rolldown'
 import { RE_CSS, RE_DTS, RE_JS } from 'rolldown-plugin-dts/internal'
 import { slash } from '../utils/general.ts'
 import { getPackageType, type PackageType } from '../utils/package.ts'
@@ -8,13 +17,7 @@ import type {
   NormalizedFormat,
   ResolvedConfig,
 } from '../config/index.ts'
-import type {
-  AddonFunction,
-  InputOptions,
-  OutputOptions,
-  PreRenderedChunk,
-  RenderedChunk,
-} from 'rolldown'
+import type { TsdownBundle } from '../utils/chunks.ts'
 
 export interface OutExtensionContext {
   options: InputOptions
@@ -90,8 +93,9 @@ export function resolveChunkFilename(
     // TODO: switch to Rolldown's built-in placeholder once it lands.
     // https://github.com/rolldown/rolldown/issues/12122
     chunkBasename = (chunk) =>
-      // Chunks without modules would all get the same hash
-      chunk.moduleIds.length
+      // Chunks without modules would all get the same hash. The runtime's
+      // code depends on the platform and format, not on its module id.
+      chunk.moduleIds.length && !chunk.moduleIds.includes(RUNTIME_MODULE_ID)
         ? `[name]${suffix}-${getModuleIdsHash(chunk.moduleIds, cwd, getHashCharacters())}`
         : `[name]${suffix}-[hash]`
   } else {
@@ -202,5 +206,49 @@ export function resolveChunkAddon(
       default:
         return ''
     }
+  }
+}
+
+/**
+ * Warn when configs write different content to the same file, e.g. two
+ * configs sharing an `outDir` whose chunks get the same module-id hash.
+ */
+export function warnOutputConflicts(bundles: TsdownBundle[]): void {
+  const written = new Map<
+    string,
+    { bundle: TsdownBundle; content: string | Uint8Array }
+  >()
+  // file -> whether it's an entry, which has no hash in its name
+  const conflicts = new Map<TsdownBundle, Map<string, boolean>>()
+
+  for (const bundle of bundles) {
+    if (!bundle.config.write) continue
+    for (const chunk of bundle.chunks) {
+      const file = path.resolve(chunk.outDir, chunk.fileName)
+      const content = chunk.type === 'chunk' ? chunk.code : chunk.source
+      const prev = written.get(file)
+      if (!prev) {
+        written.set(file, { bundle, content })
+      } else if (
+        prev.bundle !== bundle &&
+        !isDeepStrictEqual(prev.content, content)
+      ) {
+        let files = conflicts.get(bundle)
+        if (!files) conflicts.set(bundle, (files = new Map()))
+        files.set(file, chunk.type === 'chunk' && chunk.isEntry)
+      }
+    }
+  }
+
+  for (const [bundle, files] of conflicts) {
+    const { logger, nameLabel, cwd } = bundle.config
+    const list = [...files.keys()].map(
+      (file) => `  - ${slash(path.relative(cwd, file))}`,
+    )
+    logger.warn(
+      nameLabel,
+      `Multiple configs write different content to the same file:\n${list.join('\n')}\n` +
+        `Use a separate \`outDir\` for each config${[...files.values()].includes(false) ? ", or set `hash: 'content'`" : ''}.`,
+    )
   }
 }
