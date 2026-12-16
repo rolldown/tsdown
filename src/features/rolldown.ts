@@ -189,10 +189,6 @@ async function resolveInputOptions(
     plugins.push(ReportPlugin(config, cjsDts, isDualFormat))
   }
 
-  if (watch) {
-    plugins.push(WatchPlugin(configDeps, bundle))
-  }
-
   if (!cjsDts) {
     plugins.push(userPlugins)
   }
@@ -201,6 +197,10 @@ async function resolveInputOptions(
   // (e.g. Vue scoped CSS) are applied before CSS is collected and emitted.
   if (cssPostPlugins) {
     plugins.push(...cssPostPlugins)
+  }
+
+  if (watch) {
+    plugins.push(WatchPlugin(configDeps, bundle))
   }
 
   const define: TransformOptions['define'] = {
