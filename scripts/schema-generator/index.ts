@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import oxfmtConfig from '@sxzz/eslint-config/oxfmt'
 import { toJsonSchema, type JsonSchema } from '@valibot/to-json-schema'
 import { format } from 'oxfmt'
 import ts from 'typescript'
 import * as v from 'valibot'
-import oxfmtConfig from '../../oxfmt.config.ts'
 
 export interface SchemaOptions {
   cwd?: string

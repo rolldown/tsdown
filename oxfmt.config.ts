@@ -1,9 +1,5 @@
-import { oxfmtConfig } from '@sxzz/eslint-config/oxfmt'
-import type { OxfmtConfig } from 'oxfmt'
+import { sxzz } from '@sxzz/eslint-config/oxfmt'
 
-const config: OxfmtConfig = {
-  ...oxfmtConfig,
-  ignorePatterns: [...oxfmtConfig.ignorePatterns, 'skills/**/*.md'],
-}
-
-export default config
+export default sxzz({
+  ignorePatterns: ['skills/**/*.md'],
+})

@@ -31,10 +31,7 @@ export default defineConfig([
       moduleSideEffects: false,
     },
     publint: 'ci-only',
-    attw: {
-      enabled: 'ci-only',
-      profile: 'esm-only',
-    },
+    attw: 'ci-only',
     exports: {
       devExports: 'dev',
       customExports: {
@@ -65,10 +62,7 @@ export default defineConfig([
     deps: { onlyBundle: [] },
     failOnWarn: 'ci-only',
     publint: 'ci-only',
-    attw: {
-      enabled: 'ci-only',
-      profile: 'esm-only',
-    },
+    attw: 'ci-only',
     treeshake: {
       moduleSideEffects: false,
     },

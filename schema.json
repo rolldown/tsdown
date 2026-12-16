@@ -4649,7 +4649,7 @@
         },
         "logger": {
           "$ref": "#/$defs/Logger",
-          "description": "Logger used for plugin messages."
+          "description": "Logger used for plugin messages. Without one, messages of the build are\nreported as Rolldown logs, and messages of resolving options are printed to\nthe console."
         },
         "emitJs": {
           "anyOf": [{ "const": false }, { "const": true }],

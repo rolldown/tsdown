@@ -1,8 +1,8 @@
 import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import oxfmtConfig from '@sxzz/eslint-config/oxfmt'
 import { format } from 'oxfmt'
 import { Application, type TypeDocOptions } from 'typedoc'
-import oxfmtConfig from '../../../oxfmt.config.ts'
 
 const LANGUAGES = ['zh-CN']
 const tsconfig = '../tsconfig.json'
