@@ -25,7 +25,7 @@ tsdown -d ./build
 
 Entry files are named after their entry, e.g. `dist/index.mjs`. Shared chunks created by code splitting (and their `.d.mts` declarations) get a hash in their file names, e.g. `dist/utils-3f9a1c0e.mjs`. The `hash` option controls this hash:
 
-- `true` (default): The hash is based on the paths of the modules in the chunk, relative to the project's `cwd`. Editing the code of those modules keeps the file name, so imports between output files stay the same and diffs of your published `dist` stay small. The file name changes when a module is added to or removed from the chunk.
+- `true` (default): The hash is based on the paths of the modules in the chunk, relative to the project's `cwd`. Editing the code of those modules keeps the file name, so imports between output files stay the same and diffs of your published `dist` stay small. The file name changes when a module is added to or removed from the chunk. A chunk with Rolldown's runtime uses the content hash, since the runtime's code depends on the platform and format.
 - `'content'`: The hash is based on the content of the chunk. Any code change renames the chunk and changes the import paths in the files that import it.
 - `false`: No hash. Chunks with conflicting names get a number suffix, such as `utils2.mjs`.
 

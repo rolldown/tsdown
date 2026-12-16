@@ -17,6 +17,7 @@ import { startDevtoolsUI } from './features/devtools.ts'
 import { isGlobEntry, toObjectEntry } from './features/entry.ts'
 import { buildExe } from './features/exe.ts'
 import { createHooks, executeOnSuccess } from './features/hooks.ts'
+import { warnOutputConflicts } from './features/output.ts'
 import { bundleDone, initBundleByPkg } from './features/pkg/index.ts'
 import {
   debugBuildOptions,
@@ -141,6 +142,8 @@ export async function buildWithConfigs(
       )
     }),
   )
+
+  warnOutputConflicts(bundles)
 
   const firstDevtoolsConfig = configs.find(
     (config) => config.devtools && config.devtools.ui,

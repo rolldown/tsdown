@@ -192,6 +192,8 @@ Shared chunks from code splitting get a hash in their names (e.g. `utils-3f9a1c0
 | `'content'` | Chunk content | Any code in the chunk changes |
 | `false` | No hash (`utils2.mjs` on conflict) | — |
 
+A chunk with Rolldown's runtime always uses the content hash: the runtime's code depends on the platform and format.
+
 ```ts
 export default defineConfig({
   hash: 'content',
