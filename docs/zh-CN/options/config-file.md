@@ -12,7 +12,6 @@
 
 此外，您还可以直接在 `package.json` 文件的 `tsdown` 字段中定义配置。
 
-## 编写配置文件
 ## JSON Schema
 
 使用 `tsdown.config.json` 时，添加 schema 引用即可启用编辑器的自动补全和校验：
@@ -29,15 +28,7 @@
 该 schema 描述的是可以用 JSON 表示的配置选项。函数、插件和回调等仅限 TypeScript 的值，请在 `tsdown.config.ts` 中使用。
 
 
-
-
-
-
-
-
-
-
-
+## 编写配置文件
 
 
 配置文件允许您以集中且可复用的方式定义和自定义构建设置。以下是一个简单的 `tsdown` 配置文件示例：
