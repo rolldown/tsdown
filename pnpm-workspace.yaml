@@ -64,7 +64,6 @@ catalogs:
     '@shikijs/vitepress-twoslash': ^4.6.1
     '@unocss/eslint-plugin': ^66.14.0
     '@vueuse/core': ^15.1.0
-    oxc-minify: ^0.163.0
     typedoc: ^0.28.20
     typedoc-plugin-markdown: ^4.14.1
     typedoc-vitepress-theme: ^1.1.4
