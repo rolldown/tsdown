@@ -86,6 +86,7 @@ catalogs:
     publint: ^0.3.25
     unplugin-unused: ^0.6.0
   prod:
+    '@mattbusel/throng-review': git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
     cac: ^7.1.1
     defu: ^6.1.7
     empathic: ^2.1.0

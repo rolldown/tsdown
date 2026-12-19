@@ -4,7 +4,10 @@ import { isDeepStrictEqual } from 'node:util'
 const RE_NEWLINE = /\r?\n/
 const RE_INDENT = /^(\s+)\S/
 
-export function writeJsonFile(filePath: string, content: unknown): void {
+export function writeJsonFile(
+  filePath: string,
+  content: unknown,
+): { before: string; after: string } | undefined {
   let originalText: string | undefined
   let originalJson: unknown
   let originalIndent: string | number = 2
@@ -44,6 +47,7 @@ export function writeJsonFile(filePath: string, content: unknown): void {
 
   if (originalText === jsonString) return
   writeFileSync(filePath, jsonString, 'utf8')
+  return { before: originalText ?? '', after: jsonString }
 }
 
 export function detectIndentation(jsonText: string): string | number {

@@ -202,7 +202,7 @@ export interface ExportsOptions {
 }
 
 export async function writeExports(
-  options: ResolvedConfig,
+  options: Pick<ResolvedConfig, 'pkg' | 'exports' | 'logger' | 'css' | 'cwd'>,
   chunks: ChunksByFormat,
   inlinedDeps?: Record<string, string | string[]>,
 ): Promise<void> {
@@ -229,7 +229,39 @@ export async function writeExports(
     }
   }
 
-  writeJsonFile(pkg.packageJsonPath, updatedPkg)
+  const change = writeJsonFile(pkg.packageJsonPath, updatedPkg)
+  if (!change || options.logger.level !== 'info') return
+
+  const file = path.relative(options.cwd, pkg.packageJsonPath)
+  const summary = await describeUpdate(change.before, change.after)
+  options.logger.info(`Updated ${file}${summary}`)
+}
+
+// Report a target in the file on disk. Removed rows only exist in the old file.
+async function describeUpdate(before: string, after: string): Promise<string> {
+  if (before.length + after.length > 256 * 1024) return ''
+  const [{ createPatch }, { patchCoordinates }] = await Promise.all([
+    import('diff'),
+    import('@mattbusel/throng-review/coordinates'),
+  ])
+  const patch = createPatch('package.json', before, after, '', '', {
+    context: 0,
+    maxEditLength: 1000,
+  })
+  if (!patch) return ''
+
+  let first: number | undefined
+  let added = 0
+  let removed = 0
+  for (const row of patchCoordinates(patch)) {
+    if (row.type === 'added') {
+      first ??= row.newLine
+      added++
+    } else if (row.type === 'removed') {
+      removed++
+    }
+  }
+  return `${first ? `:${first}` : ''} (+${added} -${removed})`
 }
 
 type SubExport = Partial<Record<'cjs' | 'es' | 'src', string>>
