@@ -548,6 +548,54 @@ describe('deps', () => {
       ).rejects.toThrow('but is not included in')
     })
 
+    test('should allow dts imports whose @types package is whitelisted', async (context) => {
+      const files = {
+        'index.ts': `import type { Root } from 'mdast'
+          export type Document = Root
+          export type { Lib } from '@scope/lib'
+          export const foo: number = 1`,
+        'node_modules/@types/mdast/package.json': JSON.stringify({
+          name: '@types/mdast',
+          types: 'index.d.ts',
+        }),
+        'node_modules/@types/mdast/index.d.ts': `export interface Root {}`,
+        'node_modules/@types/scope__lib/package.json': JSON.stringify({
+          name: '@types/scope__lib',
+          types: 'index.d.ts',
+        }),
+        'node_modules/@types/scope__lib/index.d.ts': `export interface Lib {}`,
+      }
+      await expect(
+        testBuild({
+          context,
+          files,
+          options: {
+            dts: true,
+            deps: {
+              neverBundle: ['mdast', '@scope/lib'],
+              onlyImport: ['@types/mdast', '@types/scope__lib'],
+            },
+          },
+        }),
+      ).resolves.not.toThrow()
+    })
+
+    test('should not allow js imports of a package only whitelisted by its @types package', async (context) => {
+      const files = {
+        'index.ts': `export * from 'cac'`,
+      }
+      await expect(() =>
+        testBuild({
+          context,
+          files,
+          options: {
+            deps: { onlyImport: ['@types/cac'] },
+            plugins: [pluginMockDepCode],
+          },
+        }),
+      ).rejects.toThrow('but is not included in')
+    })
+
     test('should not check CJS output', async (context) => {
       const files = {
         'index.ts': `export * from 'cac'`,
