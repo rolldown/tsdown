@@ -11,13 +11,17 @@ export function findPureCssChunks(
   bundle: Record<string, OutputChunk | OutputAsset>,
   styles: CssStyles,
 ): Set<string> {
-  const chunks = Object.values(bundle).filter(
-    (chunk) => chunk.type === 'chunk' && !chunk.exports.length,
-  ) as OutputChunk[]
+  const chunks = Object.values(bundle).filter((chunk) => chunk.type === 'chunk')
+  const dynamicImports = new Set(
+    chunks.flatMap((chunk) => chunk.dynamicImports),
+  )
+  const candidates = chunks.filter(
+    (chunk) => !chunk.exports.length && !dynamicImports.has(chunk.fileName),
+  )
   const pureCssChunks = new Set<string>()
 
   // Strict: all modules in the chunk are CSS
-  for (const chunk of chunks) {
+  for (const chunk of candidates) {
     if (
       chunk.moduleIds.length &&
       chunk.moduleIds.every((id) => styles.has(id))
@@ -33,7 +37,7 @@ export function findPureCssChunks(
   let changed = true
   while (changed) {
     changed = false
-    for (const chunk of chunks) {
+    for (const chunk of candidates) {
       if (
         pureCssChunks.has(chunk.fileName) ||
         chunk.isEntry ||
