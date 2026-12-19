@@ -47,6 +47,7 @@ export async function getBuildOptions(
   bundle: TsdownBundle,
   cjsDts: boolean = false,
   isDualFormat?: boolean,
+  emitCss: boolean = true,
 ): Promise<BuildOptions> {
   const inputOptions = await resolveInputOptions(
     config,
@@ -55,6 +56,7 @@ export async function getBuildOptions(
     bundle,
     cjsDts,
     isDualFormat,
+    emitCss,
   )
   if (!cjsDts) warnCjsPlatform(config, inputOptions)
 
@@ -86,6 +88,7 @@ async function resolveInputOptions(
   bundle: TsdownBundle,
   cjsDts: boolean,
   isDualFormat?: boolean,
+  emitCss: boolean = true,
 ): Promise<InputOptions> {
   /// keep-sorted
   const {
@@ -171,7 +174,7 @@ async function resolveInputOptions(
     if (config.css !== false) {
       if (pkgExists('@tsdown/css')) {
         const { CssPlugin } = await import('@tsdown/css')
-        const cssPlugins = CssPlugin(config, { logger, format })
+        const cssPlugins = CssPlugin(config, { logger, format, emit: emitCss })
         plugins.push(...cssPlugins.pre)
         cssPostPlugins = cssPlugins.post
       } else {

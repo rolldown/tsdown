@@ -12,6 +12,7 @@ export function CssPostPlugin(
     'splitting' | 'fileName' | 'minify' | 'target' | 'lightningcss'
   >,
   styles: CssStyles,
+  emit: boolean = true,
 ): Plugin {
   const collectedCSS: string[] = []
 
@@ -33,7 +34,7 @@ export function CssPostPlugin(
     name: 'tsdown:css-post',
 
     renderChunk(_code, chunk) {
-      if (styles.size === 0) return
+      if (!emit || styles.size === 0) return
       if (config.splitting) return
 
       let chunkCSS = ''
@@ -53,45 +54,47 @@ export function CssPostPlugin(
     },
 
     async generateBundle(outputOptions, bundle) {
-      if (config.splitting) {
-        // Emit CSS assets in generateBundle where chunk fileNames are resolved
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type !== 'chunk') continue
+      if (emit) {
+        if (config.splitting) {
+          // Emit CSS assets in generateBundle where chunk fileNames are resolved
+          for (const chunk of Object.values(bundle)) {
+            if (chunk.type !== 'chunk') continue
 
-          let chunkCSS = ''
-          for (const id of chunk.moduleIds) {
-            const code = styles.get(id)
-            if (code) {
-              chunkCSS += code
+            let chunkCSS = ''
+            for (const id of chunk.moduleIds) {
+              const code = styles.get(id)
+              if (code) {
+                chunkCSS += code
+              }
             }
+            if (!chunkCSS) continue
+
+            if (!chunkCSS.endsWith('\n')) {
+              chunkCSS += '\n'
+            }
+
+            chunkCSS = await finalizeCss(chunkCSS)
+
+            const cssAssetFileName = toCssFileName(chunk.fileName)
+            this.emitFile({
+              type: 'asset',
+              fileName: cssAssetFileName,
+              source: chunkCSS,
+            })
           }
-          if (!chunkCSS) continue
-
-          if (!chunkCSS.endsWith('\n')) {
-            chunkCSS += '\n'
+        } else if (collectedCSS.length > 0) {
+          let allCSS = collectedCSS.join('')
+          if (allCSS) {
+            allCSS = await finalizeCss(allCSS)
+            this.emitFile({
+              type: 'asset',
+              fileName: config.fileName,
+              source: allCSS,
+              originalFileName: defaultCssBundleName,
+            })
           }
-
-          chunkCSS = await finalizeCss(chunkCSS)
-
-          const cssAssetFileName = toCssFileName(chunk.fileName)
-          this.emitFile({
-            type: 'asset',
-            fileName: cssAssetFileName,
-            source: chunkCSS,
-          })
+          collectedCSS.length = 0
         }
-      } else if (collectedCSS.length > 0) {
-        let allCSS = collectedCSS.join('')
-        if (allCSS) {
-          allCSS = await finalizeCss(allCSS)
-          this.emitFile({
-            type: 'asset',
-            fileName: config.fileName,
-            source: allCSS,
-            originalFileName: defaultCssBundleName,
-          })
-        }
-        collectedCSS.length = 0
       }
 
       removePureCssChunks(bundle, styles, outputOptions.format)

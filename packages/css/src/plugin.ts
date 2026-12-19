@@ -57,7 +57,11 @@ function shouldSkipTransform(id: string, cleanId: string): boolean {
 
 export function CssPlugin(
   config: ResolvedConfig,
-  { logger, format }: { logger: Logger; format?: InternalModuleFormat },
+  {
+    logger,
+    format,
+    emit = true,
+  }: { logger: Logger; format?: InternalModuleFormat; emit?: boolean },
 ): CssPluginResult {
   const cssConfig: CssPluginConfig = {
     css: resolveCssOptions(
@@ -326,7 +330,7 @@ export function CssPlugin(
     postPlugins.push(injectPlugin)
   }
 
-  postPlugins.push(CssPostPlugin(cssConfig.css, styles))
+  postPlugins.push(CssPostPlugin(cssConfig.css, styles, emit))
 
   return {
     pre: [cssCompilePlugin],
