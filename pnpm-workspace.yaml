@@ -89,7 +89,6 @@ catalogs:
     '@mattbusel/throng-review': git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
     cac: ^7.1.1
     defu: ^6.1.7
-    diff: ^9.0.0
     empathic: ^2.1.0
     hookable: ^6.1.2
     import-without-cache: ^0.4.1

@@ -359,9 +359,6 @@ catalogs:
     defu:
       specifier: ^6.1.7
       version: 6.1.7
-    diff:
-      specifier: ^9.0.0
-      version: 9.0.0
     empathic:
       specifier: ^2.1.0
       version: 2.1.0
@@ -425,7 +422,7 @@ importers:
         specifier: catalog:prod
         version: 6.1.7
       diff:
-        specifier: catalog:prod
+        specifier: catalog:migrate
         version: 9.0.0
       empathic:
         specifier: catalog:prod
