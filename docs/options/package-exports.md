@@ -2,6 +2,8 @@
 
 `tsdown` can automatically infer and generate the `exports` field in your `package.json`. This helps ensure your package exports are always up-to-date and correctly reflect your build outputs.
 
+When tsdown rewrites your manifest, a message such as `Updated package.json:4 (+1 -1)` points to the first added line in the updated file and counts added and removed lines. Deletions alone have no new line to link to. Large updates show just the file name. Unchanged manifests produce no message.
+
 Top-level `main`, `module`, and `types` fields are controlled by the `exports.legacy` option, which defaults to `false` for ESM-only builds and `true` otherwise.
 
 ## Enabling Auto Exports

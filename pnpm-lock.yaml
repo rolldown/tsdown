@@ -350,12 +350,18 @@ catalogs:
       specifier: ^0.6.0
       version: 0.6.0
   prod:
+    '@mattbusel/throng-review':
+      specifier: git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
+      version: https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
     cac:
       specifier: ^7.1.1
       version: 7.1.1
     defu:
       specifier: ^6.1.7
       version: 6.1.7
+    diff:
+      specifier: ^9.0.0
+      version: 9.0.0
     empathic:
       specifier: ^2.1.0
       version: 2.1.0
@@ -409,12 +415,18 @@ importers:
 
   .:
     dependencies:
+      '@mattbusel/throng-review':
+        specifier: catalog:prod
+        version: https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314
       cac:
         specifier: catalog:prod
         version: 7.1.1
       defu:
         specifier: catalog:prod
         version: 6.1.7
+      diff:
+        specifier: catalog:prod
+        version: 9.0.0
       empathic:
         specifier: catalog:prod
         version: 2.1.0
@@ -1769,6 +1781,12 @@ packages:
 
   '@loaderkit/resolve@1.0.7':
     resolution: {integrity: sha512-+aKYfir2rtx8dJgKEDJvaMKFcLvPhV5Ph0LdRg0GntUvHpa28syhpEKQ4b3ds9JnuuhsiICDnpFfz7uLMrhaiw==}
+
+  '@mattbusel/throng-review@https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314':
+    resolution: {gitHosted: true, integrity: sha512-Kf3T/js5rueLVwK8UoZ9RgPJNRARn7NUNgAeiBvgbiCUmKpzXdN9GvCC/FjCYrv74I96r1bO4qiHOfP7JLxpEA==, tarball: https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314}
+    version: 0.2.0
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@modelcontextprotocol/client@2.6.0':
     resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
@@ -6867,6 +6885,8 @@ snapshots:
   '@keyv/serialize@1.1.1': {}
 
   '@loaderkit/resolve@1.0.7': {}
+
+  '@mattbusel/throng-review@https://codeload.github.com/Mattbusel/throng/tar.gz/fd6da3d9f99a845a6fd16a3b29255f2c13b6d314': {}
 
   '@modelcontextprotocol/client@2.6.0':
     dependencies:

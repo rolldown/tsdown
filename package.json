@@ -135,8 +135,10 @@
     }
   },
   "dependencies": {
+    "@mattbusel/throng-review": "catalog:prod",
     "cac": "catalog:prod",
     "defu": "catalog:prod",
+    "diff": "catalog:prod",
     "empathic": "catalog:prod",
     "hookable": "catalog:prod",
     "import-without-cache": "catalog:prod",

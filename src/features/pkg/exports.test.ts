@@ -1,10 +1,13 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import { writeFixtures } from '../../../tests/utils.ts'
 import { globalLogger } from '../../utils/logger.ts'
 import {
   generateExports as _generateExports,
   hasExportsTypes,
+  writeExports,
 } from './exports.ts'
 import type { ResolvedConfig } from '../../config/types.ts'
 import type { ChunksByFormat, RolldownChunk } from '../../utils/chunks.ts'
@@ -34,6 +37,34 @@ function generateExports(
     ...options,
   })
 }
+
+test('reports the first generated line only when the manifest changes', async (context) => {
+  const pkg = {
+    name: 'example',
+    exports: { '.': './old.js', './package.json': './package.json' },
+  }
+  const { testDir } = await writeFixtures(context, {
+    'package.json': JSON.stringify(pkg, null, 2).replaceAll('\n', '\r\n'),
+  })
+  const packageJsonPath = path.join(testDir, 'package.json')
+  const info = vi.fn()
+  const options = {
+    pkg: { ...pkg, packageJsonPath },
+    exports: {},
+    logger: { ...globalLogger, level: 'info' as const, info },
+    css: DEFAULT_CSS_OPTIONS,
+    cwd: testDir,
+  }
+  const chunks = { es: [{ ...genChunk('main.js'), outDir: testDir }] }
+  await writeExports(options, chunks)
+  expect(info).toHaveBeenCalledWith('Updated package.json:4 (+1 -1)')
+  expect(await readFile(packageJsonPath, 'utf8')).toContain('./main.js')
+  await writeExports(options, chunks)
+  expect(info).toHaveBeenCalledTimes(1)
+  options.pkg.exports['.'] = './main.js'
+  await writeExports(options, { es: [] })
+  expect(info).toHaveBeenLastCalledWith('Updated package.json (+0 -1)')
+})
 
 describe('generateExports', () => {
   test('no entries', async ({ expect }) => {
