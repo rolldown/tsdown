@@ -1719,7 +1719,7 @@
             },
             "importDefer": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates when a property of its namespace is\nfirst accessed, not when its importer evaluates. When this option is off, Rolldown lowers\neach deferred import to a normal import and emits a warning. Dev mode also lowers them.\n\nSome builds cannot keep the deferred evaluation yet, for example a build with\n`output.codeSplitting.inlineChunks`. Then Rolldown lowers every deferred\nimport in the build to a normal import and emits a warning with the reason. The RFC lists\nthese builds.\n\nIn `esm` output, a deferred import of an external module stays `import defer` or\n`import.defer()`, so the target runtime must support them.",
+              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates when a property of its namespace is\nfirst accessed, not when its importer evaluates. When this option is off, Rolldown lowers\neach deferred import to a normal import and emits a warning. Dev mode also lowers them.\n\nWith `output.codeSplitting.inlineChunks`, an eager import and a deferred read of an\ninlined module share one evaluation. Chunks that export a deferred namespace for\n`import.defer()` stay separate.\n\nSome builds cannot keep deferred evaluation yet. In those builds Rolldown lowers every\ndeferred import to a normal import and emits a warning with the reason.\n\nIn `esm` output, a deferred import of an external module stays `import defer` or\n`import.defer()`, so the target runtime must support them.",
               "default": false
             },
             "cache": {
@@ -1785,7 +1785,7 @@
                 { "const": "fetch" },
                 { "const": "fs" }
               ],
-              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`.\n  The runtime must support source phase imports of WebAssembly, as recent Node.js versions and\n  Cloudflare Workers do. Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: `await WebAssembly.compileStreaming(fetch(url))`. The server must send the file\n  with the `application/wasm` MIME type. Uses top-level await, so it needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url))` with `node:fs`. Works in every format. The\n  default file URL needs `import.meta.url`, so outside the `esm` format and the `cjs` format\n  with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
+              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`.\n  The runtime must support source phase imports of WebAssembly, as recent Node.js versions and\n  Cloudflare Workers do. Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: Fetches the asset and compiles it with `WebAssembly.compileStreaming` when\n  supported and the response has the `application/wasm` MIME type, falling back to\n  `response.arrayBuffer()` and `WebAssembly.compile` otherwise. Uses top-level await, so it\n  needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url), compileOptions)` with `node:fs`. Works in\n  every format. The default file URL needs `import.meta.url`, so outside the `esm` format and\n  the `cjs` format with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nBoth `fetch` and `fs` pass `{ builtins: ['js-string'], importedStringConstants: 'wasm:js/string-constants' }`\nas compile options to match native `import source`.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
             }
           },
           "required": [],
@@ -2722,7 +2722,7 @@
         "tags": {
           "type": "array",
           "items": { "const": "$initial" },
-          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nBuilt-in tags: `'$initial'` (module is statically imported by a user-defined entry or part of its dependency chain)."
+          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nBuilt-in tags: `'$initial'` (the module is loaded when a user-defined entry starts)."
         }
       },
       "required": ["name"],
@@ -4505,11 +4505,11 @@
         },
         "moduleUrl": {
           "type": "string",
-          "description": "A `file://` URL of the TypeScript module that provides the TypeScript Go API.\n\nUse `import.meta.resolve()` to select an npm alias or another compatible\nTypeScript module."
+          "description": "A `file://` URL of the TypeScript module that provides the TypeScript 7 API.\n\nUse `import.meta.resolve()` to select an npm alias or another compatible\nTypeScript module."
         },
         "path": {
           "type": "string",
-          "description": "Path passed to the TypeScript Go API as `tsserverPath`.\nWith the deprecated TypeScript 7.0 backend, the `tsgo` executable to run."
+          "description": "Path passed to the TypeScript 7 API as `tsserverPath`.\nWith the deprecated TypeScript 7.0 backend, the `tsgo` executable to run."
         },
         "vfs": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -4594,7 +4594,7 @@
             { "const": "tsrs" },
             { "$ref": "#/$defs/Generator" }
           ],
-          "description": "The generator used to produce declaration files.\n\n- `'tsc'` supports the full TypeScript type system.\n- `'oxc'` is faster but requires code compatible with\n  [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).\n- `'tsgo'` uses the experimental TypeScript Go API.\n- `'tsrs'` uses the highly experimental [tsrs](https://github.com/oxc-project/tsrs)\n  API, a Rust port of TypeScript Go. Only the latest `tsrs` release is\n  supported. It is never selected automatically.\n- A custom {@link Generator} implementation can be provided directly.\n\nWhen omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,\n`'tsgo'` when TypeScript exposes the declaration emit API or is 7.0\n(deprecated CLI backend), and `'tsc'` otherwise. Volar-based custom languages require `'tsc'`."
+          "description": "The generator used to produce declaration files.\n\n- `'tsc'` supports the full TypeScript type system.\n- `'oxc'` is faster but requires code compatible with\n  [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).\n- `'tsgo'` uses the declaration emit API of TypeScript 7.1.\n- `'tsrs'` uses the experimental [tsrs](https://github.com/oxc-project/tsrs)\n  API, a Rust port of TypeScript 7. Requires tsrs 7.1. It is never\n  selected automatically.\n- A custom {@link Generator} implementation can be provided directly.\n\nWhen omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,\n`'tsgo'` when TypeScript exposes the declaration emit API or is 7.0\n(deprecated CLI backend), and `'tsc'` otherwise. Volar-based custom languages require `'tsc'`."
         },
         "entry": {
           "anyOf": [
@@ -4670,11 +4670,11 @@
         },
         "tsgo": {
           "$ref": "#/$defs/TsgoOptions",
-          "description": "**[Experimental]** Options for the TypeScript Go generator."
+          "description": "Options for the TypeScript 7 generator."
         },
         "tsrs": {
           "$ref": "#/$defs/TsrsOptions",
-          "description": "**[Highly experimental]** Options for the tsrs generator.\nOnly the latest `tsrs` release is supported."
+          "description": "**[Experimental]** Options for the tsrs generator. Requires tsrs 7.1."
         },
         "customLanguages": {
           "type": "array",

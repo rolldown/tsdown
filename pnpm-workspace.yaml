@@ -37,7 +37,7 @@ catalogs:
     '@vitest/coverage-v8': ^5.1.2
     '@vitest/ui': ^5.1.2
     actionspack: ^0.1.7
-    baseline-browser-mapping: ^2.11.44
+    baseline-browser-mapping: ^2.11.45
     bumpp: ^12.3.0
     dedent: ^1.7.2
     eslint: ^10.17.0
@@ -48,9 +48,9 @@ catalogs:
     postcss-import: ^17.0.1
     postcss-modules: ^9.1.4
     rolldown-plugin-require-cjs: ^0.4.2
-    sass: ^1.109.0
+    sass: ^2.1.0
     tsnapi: ^1.6.1
-    tsrs: ^7.1.0-rc.5
+    tsrs: ^7.1.0
     tsx: ^4.23.16
     typescript: ~6.0.3
     unplugin-ast: ^0.20.0
@@ -72,9 +72,9 @@ catalogs:
     vitepress: ^2.0.0-alpha.21
     vitepress-plugin-group-icons: ^1.8.2
     vitepress-plugin-llms: ^1.15.0
-    void: ^1.16.0
-    vue: ^3.5.47
-    vue-tsc: ^3.4.2
+    void: ^1.18.1
+    vue: ^3.5.48
+    vue-tsc: ^3.4.3
   migrate:
     '@antfu/ni': ^30.6.0
     '@ast-grep/napi': ^0.51.4
@@ -96,8 +96,8 @@ catalogs:
     package-manager-detector: ^1.10.0
     picomatch: ^4.0.7
     postcss-load-config: ^6.0.1
-    rolldown: ~1.5.0
-    rolldown-plugin-dts: ^0.31.2
+    rolldown: ~1.5.1
+    rolldown-plugin-dts: ^0.31.3
     tinyexec: ^1.5.1
     tinyglobby: ^0.2.17
     tinyps: ^0.5.2
