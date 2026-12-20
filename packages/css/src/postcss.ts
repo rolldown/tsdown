@@ -113,14 +113,27 @@ export async function processWithPostCSS(
   }
 
   const postcss = await importWithError<typeof import('postcss')>('postcss')
-  const result = await postcss.default(plugins).process(code, {
-    ...config?.options,
-    from: filename,
-    to: filename,
-    map: sourceMap
-      ? { inline: false, annotation: false, prev: false }
-      : undefined,
-  })
+  const result = await postcss
+    .default(plugins)
+    .process(code, {
+      ...config?.options,
+      from: filename,
+      to: filename,
+      map: sourceMap
+        ? { inline: false, annotation: false, prev: false }
+        : undefined,
+    })
+    .catch((error) => {
+      if (typeof error === 'object' && error !== null && 'file' in error) {
+        Object.defineProperty(error, 'id', {
+          value: error.file,
+          writable: false,
+          enumerable: true,
+          configurable: true,
+        })
+      }
+      throw error
+    })
 
   const deps: string[] = []
   for (const message of result.messages) {

@@ -136,6 +136,16 @@ export async function bundleWithLightningCSS(
         return resolved
       },
     },
+  }).catch((err) => {
+    if (err instanceof SyntaxError && 'fileName' in err) {
+      Object.defineProperty(err, 'id', {
+        value: err.fileName,
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      })
+    }
+    throw err
   })
 
   return {
