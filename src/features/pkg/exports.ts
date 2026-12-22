@@ -3,12 +3,8 @@ import { RE_CSS, RE_DTS, RE_NODE_MODULES } from 'rolldown-plugin-dts/internal'
 import { stripExtname } from '../../utils/fs.ts'
 import { matchPattern, slash, typeAssert } from '../../utils/general.ts'
 import { writeJsonFile } from '../../utils/json.ts'
-import type { NormalizedFormat, ResolvedConfig } from '../../config/types.ts'
-import type {
-  ChunksByFormat,
-  RolldownChunk,
-  RolldownCodeChunk,
-} from '../../utils/chunks.ts'
+import type { ResolvedConfig } from '../../config/types.ts'
+import type { ChunksByFormat, RolldownCodeChunk } from '../../utils/chunks.ts'
 import type { Logger } from '../../utils/logger.ts'
 import type { Awaitable } from '../../utils/types.ts'
 import type { PackageJson } from 'pkg-types'
@@ -291,14 +287,9 @@ export async function generateExports(
   const isPureESM = formats.length === 1 && formats[0] === 'es'
   legacy ??= !isPureESM
 
-  for (const [format, chunksByFormat] of Object.entries(chunks) as [
-    NormalizedFormat,
-    RolldownChunk[],
-  ][]) {
-    if (format !== 'es' && format !== 'cjs') continue
-
+  const entries = (['es', 'cjs'] as const).map((format) => {
     // Filter out non-entry chunks and excluded files
-    const filteredChunks = chunksByFormat.filter(
+    const filteredChunks = (chunks[format] || []).filter(
       (chunk): chunk is RolldownCodeChunk => {
         if (chunk.type !== 'chunk') {
           return false
@@ -320,9 +311,15 @@ export async function generateExports(
       },
     )
 
-    const onlyOneEntry =
-      filteredChunks.filter((chunk) => !RE_DTS.test(chunk.fileName)).length ===
-      1
+    const count = filteredChunks.filter(
+      (chunk) => !RE_DTS.test(chunk.fileName),
+    ).length
+    return { format, filteredChunks, count }
+  })
+  const hasMultipleEntries = entries.some(({ count }) => count > 1)
+
+  for (const { format, filteredChunks, count } of entries) {
+    const onlyOneEntry = count === 1 && !hasMultipleEntries
 
     for (const chunk of filteredChunks) {
       let [name, normalizedName, isDts] = getExportName(chunk)
