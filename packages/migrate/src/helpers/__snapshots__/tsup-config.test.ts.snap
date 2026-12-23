@@ -241,9 +241,8 @@ export default {
 }"
 `;
 
-exports[`warning options > cjsInterop should emit warning > code 1`] = `
+exports[`warning options > cjsInterop should be removed > code 1`] = `
 "export default {
-  cjsDefault: true,
   format: 'cjs',
   clean: false,
   dts: false,

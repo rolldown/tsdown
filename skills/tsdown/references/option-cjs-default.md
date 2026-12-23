@@ -1,46 +1,13 @@
 # CJS Default Export
 
-Control how default exports are handled in CommonJS output.
+How default exports are handled in CommonJS output.
 
 ## Overview
 
-The `cjsDefault` option improves compatibility when generating CommonJS **entry** modules. When enabled (default), entry modules with only a single default export use `module.exports = ...` instead of `exports.default = ...`.
+When an explicit CJS entry has **only a single default export**, tsdown exports it as `module.exports`, and as `export =` in the `.d.cts` file. Consumers can use `const greet = require('your-module')` directly.
 
-## Type
+**The `cjsDefault` option is deprecated.** Do not add it to new configs.
 
-```ts
-cjsDefault?: boolean  // default: true
-```
-
-## Basic Usage
-
-### Enabled (Default)
-
-```ts
-export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['cjs'],
-  cjsDefault: true,  // default behavior
-})
-```
-
-### Disabled
-
-```ts
-export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['cjs'],
-  cjsDefault: false,
-})
-```
-
-## How It Works
-
-### With `cjsDefault: true` (Default)
-
-When your module has **only a single default export**, tsdown transforms:
-
-**Source:**
 ```ts
 // src/index.ts
 export default function greet() {
@@ -48,7 +15,6 @@ export default function greet() {
 }
 ```
 
-**Generated CJS:**
 ```js
 // dist/index.cjs
 function greet() {
@@ -57,34 +23,42 @@ function greet() {
 module.exports = greet
 ```
 
-**Generated Declaration:**
 ```ts
 // dist/index.d.cts
 declare function greet(): void
 export = greet
 ```
 
-This allows consumers to use `const greet = require('your-module')` directly.
+An entry with a default export and named exports keeps `exports.default`.
 
-### With `cjsDefault: false`
+## Migrate from `cjsDefault`
 
-The default export stays as `exports.default`:
+- `cjsDefault: true`: remove it, this is the default behavior.
+- `cjsDefault: false`: use the config below. Consumers then need `require('your-module').default`.
 
-```js
-// dist/index.cjs
-function greet() {
-  console.log('Hello, world!')
-}
-exports.default = greet
+```ts
+export default defineConfig({
+  entry: ['src/index.ts'],
+  format: ['cjs'],
+  outputOptions: { exports: 'named' },
+  dts: { cjsDefault: false },
+})
 ```
 
-Consumers need `require('your-module').default`.
+## ESM-Only Packages
+
+Export the name `module.exports` to choose what `require()` returns (Node.js 20.19+, 22.12+):
+
+```ts
+export default function greet() {}
+export { greet as 'module.exports' }
+```
+
+Do not use it together with the `cjs` format. In CJS output it is a normal property, so `require()` returns an object.
 
 ## Entry Modules Only
 
-`cjsDefault` only applies to **explicit entry modules**. In [unbundle mode](option-unbundle.md), imported modules that are emitted as non-entry chunks keep named CJS exports such as `exports.default`. CJS is considered legacy and is supported in maintenance-only mode, so this behavior will not be extended to non-entry chunks.
-
-If every source module is intended to be consumed independently, include all of them as entries:
+In [unbundle mode](option-unbundle.md), imported modules that are emitted as non-entry chunks keep named CJS exports such as `exports.default`. If every source module is intended to be consumed independently, include all of them as entries:
 
 ```ts
 export default defineConfig({
@@ -94,18 +68,6 @@ export default defineConfig({
   unbundle: true,
 })
 ```
-
-## When to Disable
-
-- When your module has both default and named exports
-- When you need consistent `exports.default` behavior
-- When consumers always use ESM imports
-
-## Tips
-
-1. **Leave enabled** for most libraries (default `true`)
-2. **Disable** if you have both default and named exports and need consistent behavior
-3. **Test CJS consumers** to verify compatibility
 
 ## Related Options
 
