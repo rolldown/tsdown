@@ -47,14 +47,18 @@ export default defineConfig({
 
 ## ESM-Only Packages
 
-Export the name `module.exports` to choose what `require()` returns (Node.js 20.19+, 22.12+):
+For new libraries, recommend ESM only with **named exports**. Node.js 20.19+ and 22.12+ can `require()` ES modules, and named exports work the same way in both.
+
+Only if `require('your-module')` must return the default export directly (e.g. moving an existing CJS package to ESM only), also export it as `module.exports`:
 
 ```ts
 export default function greet() {}
 export { greet as 'module.exports' }
 ```
 
-Do not use it together with the `cjs` format. In CJS output it is a normal property, so `require()` returns an object.
+- `require()` no longer returns the other named exports.
+- TypeScript users who `require()` the package need TypeScript 5.9+ with `module: node20` or `nodenext`. TypeScript 5.5 and older cannot parse the declaration file.
+- Do not use it together with the `cjs` format. In CJS output it is a normal property, so `require()` returns an object.
 
 ## Entry Modules Only
 

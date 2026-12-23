@@ -83,7 +83,14 @@ export default defineConfig({
 
 ## 仅发布 ESM 的包
 
-如果仅发布 ESM，可以使用 `module.exports` 作为导出名，指定 `require()` 的返回值。Node.js 20.19+ 和 22.12+ 支持此写法：
+对于新库，建议仅发布 ESM，并使用具名导出。Node.js 20.19+ 和 22.12+ 可以通过 `require()` 加载 ES 模块，具名导出在两种方式下的用法一致：
+
+```ts
+import { greet } from 'your-module'
+const { greet } = require('your-module')
+```
+
+如果 `require('your-module')` 必须直接返回默认导出（例如将现有的 CJS 包改为仅发布 ESM），请同时将其导出为 `module.exports`：
 
 ```ts
 export default function greet() {
@@ -92,4 +99,6 @@ export default function greet() {
 export { greet as 'module.exports' }
 ```
 
-请勿与 `cjs` 格式一起使用。在 CJS 产物中它只是普通属性，`require()` 会返回一个对象。
+- `require()` 不再返回其他具名导出。
+- 通过 `require()` 使用该包的 TypeScript 用户需要 TypeScript 5.9+，并将 `module` 设置为 `node20` 或 `nodenext`。TypeScript 5.5 及更早版本无法解析该声明文件。
+- 请勿与 `cjs` 格式一起使用。在 CJS 产物中它只是普通属性，`require()` 会返回一个对象。
