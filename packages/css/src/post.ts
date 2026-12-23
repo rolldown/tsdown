@@ -32,25 +32,26 @@ export function CssPostPlugin(
   return {
     name: 'tsdown:css-post',
 
-    renderChunk(_code, chunk) {
-      if (styles.size === 0) return
-      if (config.splitting) return
+    ...(!config.splitting && {
+      renderChunk(_code, chunk) {
+        if (styles.size === 0) return
 
-      let chunkCSS = ''
-      for (const id of Object.keys(chunk.modules)) {
-        const code = styles.get(id)
-        if (code) {
-          chunkCSS += code
+        let chunkCSS = ''
+        for (const id of Object.keys(chunk.modules)) {
+          const code = styles.get(id)
+          if (code) {
+            chunkCSS += code
+          }
         }
-      }
-      if (!chunkCSS) return
+        if (!chunkCSS) return
 
-      if (chunkCSS.length > 0 && !chunkCSS.endsWith('\n')) {
-        chunkCSS += '\n'
-      }
+        if (chunkCSS.length > 0 && !chunkCSS.endsWith('\n')) {
+          chunkCSS += '\n'
+        }
 
-      collectedCSS.push(chunkCSS)
-    },
+        collectedCSS.push(chunkCSS)
+      },
+    }),
 
     async generateBundle(outputOptions, bundle) {
       if (config.splitting) {
