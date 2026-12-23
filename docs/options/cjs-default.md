@@ -2,9 +2,6 @@
 
 When a CommonJS (CJS) entry module has only a default export, `tsdown` exports it as `module.exports`, so `require('your-module')` returns it directly.
 
-> [!WARNING]
-> The `cjsDefault` option is deprecated. See [Migrate from `cjsDefault`](#migrate-from-cjsdefault).
-
 ## How It Works
 
 When an explicit entry module has **only a single default export** and the output format is set to CJS, `tsdown` will automatically transform:
@@ -66,10 +63,9 @@ declare function greet(): void
 export = greet
 ```
 
-## Migrate from `cjsDefault`
+## Keep `exports.default`
 
-- `cjsDefault: true`: remove it, this is the default behavior.
-- `cjsDefault: false`: use Rolldown's `exports` option, and turn off `export =` in the declaration files:
+To always use named exports, set Rolldown's `exports` option and turn off `export =` in the declaration files:
 
 ```ts
 import { defineConfig } from 'tsdown'

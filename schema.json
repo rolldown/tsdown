@@ -344,12 +344,6 @@
           ],
           "description": "**[experimental]** Enable workspace mode.\nThis allows you to build multiple packages in a monorepo."
         },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
-          "deprecated": true,
-          "default": true
-        },
         "$schema": { "type": "string" }
       },
       "required": [],
@@ -703,12 +697,6 @@
               { "$ref": "#/$defs/Workspace" }
             ],
             "description": "**[experimental]** Enable workspace mode.\nThis allows you to build multiple packages in a monorepo."
-          },
-          "cjsDefault": {
-            "anyOf": [{ "const": false }, { "const": true }],
-            "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
-            "deprecated": true,
-            "default": true
           },
           "$schema": { "type": "string" }
         },
@@ -5350,12 +5338,6 @@
           "$ref": "#/$defs/WithEnabled_e5683b6a",
           "description": "**[experimental]** Bundle as executable using Node.js SEA (Single Executable Applications).\n\nThis will bundle the output into a single executable file using Node.js SEA.\nNote that this is only supported on Node.js 25.7.0 and later, and is not supported in Bun or Deno.",
           "default": false
-        },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
-          "deprecated": true,
-          "default": true
         }
       },
       "required": [],

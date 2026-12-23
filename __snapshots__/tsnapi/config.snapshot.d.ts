@@ -66,7 +66,6 @@ export interface UserConfig {
   hooks?: Partial<TsdownHooks> | ((_: Hookable<TsdownHooks>) => Awaitable<void>);
   exe?: WithEnabled<ExeOptions>;
   workspace?: Workspace | Arrayable<string> | true;
-  cjsDefault?: boolean;
 }
 export interface UserConfigFnContext {
   ci: boolean;

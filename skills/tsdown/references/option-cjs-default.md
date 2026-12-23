@@ -6,8 +6,6 @@ How default exports are handled in CommonJS output.
 
 When an explicit CJS entry has **only a single default export**, tsdown exports it as `module.exports`, and as `export =` in the `.d.cts` file. Consumers can use `const greet = require('your-module')` directly.
 
-**The `cjsDefault` option is deprecated.** Do not add it to new configs.
-
 ```ts
 // src/index.ts
 export default function greet() {
@@ -31,10 +29,9 @@ export = greet
 
 An entry with a default export and named exports keeps `exports.default`.
 
-## Migrate from `cjsDefault`
+## Keep `exports.default`
 
-- `cjsDefault: true`: remove it, this is the default behavior.
-- `cjsDefault: false`: use the config below. Consumers then need `require('your-module').default`.
+The top-level `cjsDefault` option was removed in v1.0. To always use named exports, use the config below. Consumers then need `require('your-module').default`.
 
 ```ts
 export default defineConfig({

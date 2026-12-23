@@ -104,7 +104,7 @@ export default defineConfig({
 | Feature | Usage | Reference |
 |---------|-------|-----------|
 | Shims | `shims: true` - Add ESM/CJS compatibility | [option-shims](references/option-shims.md) |
-| CJS default | `cjsDefault` (deprecated) | [option-cjs-default](references/option-cjs-default.md) |
+| CJS default | `outputOptions.exports`, `dts.cjsDefault` | [option-cjs-default](references/option-cjs-default.md) |
 | Package exports | `exports: true` - Generate exports field | [option-package-exports](references/option-package-exports.md) |
 | CSS handling | **[experimental]** `css: { ... }` — full pipeline with preprocessors, Lightning CSS, PostCSS, CSS modules, code splitting; requires `@tsdown/css` | [option-css](references/option-css.md) |
 | CSS modules | `css: { modules: { localsConvention: 'camelCase' } }` — scoped class names for `.module.css` files | [option-css](references/option-css.md) |

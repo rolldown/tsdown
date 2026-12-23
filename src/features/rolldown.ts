@@ -91,7 +91,6 @@ async function resolveInputOptions(
   const {
     alias,
     checks: { legacyCjs, ...checks } = {},
-    cjsDefault,
     cwd,
     deps,
     devtools,
@@ -148,7 +147,8 @@ async function resolveInputOptions(
         dtsPlugin({
           ...rest,
           dtsOnly: true,
-          cjsDefault: rest.cjsDefault ?? cjsDefault,
+          // match `output.exports: 'auto'`
+          cjsDefault: rest.cjsDefault ?? true,
         }),
       )
     }
@@ -273,8 +273,8 @@ async function resolveInputOptions(
       },
       logLevel,
       onLog(level, log, defaultHandler) {
-        // suppress mixed export warnings if cjsDefault is enabled
-        if (cjsDefault && log.code === 'MIXED_EXPORTS') return
+        // `output.exports` is `'auto'` by default, so mixed exports are expected
+        if (log.code === 'MIXED_EXPORTS') return
         // suppress warnings matching the user's `suppressWarnings` patterns,
         // before `failOnWarn` can escalate them to build errors
         if (level === 'warn' && isSuppressed(log.message)) return
@@ -332,8 +332,7 @@ async function resolveOutputOptions(
   cjsDts: boolean,
 ): Promise<OutputOptions> {
   /// keep-sorted
-  const { banner, cjsDefault, footer, minify, outDir, sourcemap, unbundle } =
-    config
+  const { banner, footer, minify, outDir, sourcemap, unbundle } = config
 
   let outputOptions: OutputOptions | undefined
   const [entryFileNames, chunkFileNames] = resolveChunkFilename(
@@ -349,7 +348,7 @@ async function resolveOutputOptions(
       name: config.globalName,
       sourcemap,
       dir: outDir,
-      exports: cjsDefault ? 'auto' : 'named',
+      exports: 'auto',
       minify: !cjsDts && minify,
       entryFileNames,
       chunkFileNames,

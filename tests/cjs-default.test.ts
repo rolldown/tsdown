@@ -22,16 +22,6 @@ describe('CJS default export', () => {
       namedExports,
     )
   })
-
-  test('deprecated `cjsDefault: true`', async (context) => {
-    await expectOutput(context, { cjsDefault: true }, moduleExports)
-    expect('`cjsDefault` is deprecated. Remove it').toHaveBeenWarned()
-  })
-
-  test('deprecated `cjsDefault: false`', async (context) => {
-    await expectOutput(context, { cjsDefault: false }, namedExports)
-    expect('`cjsDefault` is deprecated. Use').toHaveBeenWarned()
-  })
 })
 
 async function expectOutput(

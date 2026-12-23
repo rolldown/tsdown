@@ -2,9 +2,6 @@
 
 当 CommonJS (CJS) 入口模块仅有一个默认导出时，`tsdown` 会将其导出为 `module.exports`，因此 `require('your-module')` 会直接返回该默认导出。
 
-> [!WARNING]
-> `cjsDefault` 选项已弃用，请参阅[从 `cjsDefault` 迁移](#从-cjsdefault-迁移)。
-
 ## 工作原理
 
 当显式入口模块**仅有一个默认导出**且输出格式为 CJS 时，`tsdown` 会自动将：
@@ -66,10 +63,9 @@ declare function greet(): void
 export = greet
 ```
 
-## 从 `cjsDefault` 迁移
+## 保留 `exports.default`
 
-- `cjsDefault: true`：直接移除，这是默认行为。
-- `cjsDefault: false`：使用 Rolldown 的 `exports` 选项，并关闭声明文件中的 `export =`：
+如需始终使用具名导出，请设置 Rolldown 的 `exports` 选项，并关闭声明文件中的 `export =`：
 
 ```ts
 import { defineConfig } from 'tsdown'
