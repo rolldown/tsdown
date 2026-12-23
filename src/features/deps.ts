@@ -250,14 +250,15 @@ export function DepsPlugin(
         const deps = new Set<string>()
         const importers = new Map<string, Set<string>>()
         const errors: string[] = []
+        const chunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk',
+        )
         const importableIds: string[] = []
         if (onlyImport) {
           const bundledFiles = new Set(
-            Object.values(bundle).flatMap((chunk) =>
-              chunk.type === 'chunk'
-                ? chunk.moduleIds.filter((id) => path.isAbsolute(id))
-                : [],
-            ),
+            chunks
+              .flatMap((chunk) => chunk.moduleIds)
+              .filter((id) => path.isAbsolute(id)),
           )
           for (const id of this.getModuleIds()) {
             // bundled files are never imported by their absolute path
@@ -266,9 +267,7 @@ export function DepsPlugin(
           }
         }
 
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type === 'asset') continue
-
+        for (const chunk of chunks) {
           // externalized deps
           if (
             onlyImport &&
