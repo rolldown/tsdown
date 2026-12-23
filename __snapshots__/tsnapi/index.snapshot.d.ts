@@ -174,7 +174,6 @@ export interface UserConfig {
   fixedExtension?: boolean;
   outExtensions?: OutExtensionFactory;
   hash?: boolean | "content";
-  cjsDefault?: boolean;
   outputOptions?: OutputOptions | ((_: OutputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
     config: ResolvedConfig;
@@ -204,6 +203,7 @@ export interface UserConfig {
   workspace?: Workspace | Arrayable<string> | true;
   external?: ExternalOption;
   noExternal?: Arrayable<string | RegExp> | NoExternalFn;
+  cjsDefault?: boolean;
 }
 export interface UserConfigFnContext {
   ci: boolean;

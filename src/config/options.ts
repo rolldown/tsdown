@@ -304,6 +304,14 @@ async function resolveFormatConfig(
 
   const depsConfig = resolveDepsConfig(userConfig, logger)
 
+  if (userConfig.cjsDefault != null) {
+    logger.warn(
+      userConfig.cjsDefault
+        ? '`cjsDefault` is deprecated. Remove it, `true` is the default behavior.'
+        : "`cjsDefault` is deprecated. Use `outputOptions: { exports: 'named' }` and `dts: { cjsDefault: false }` instead.",
+    )
+  }
+
   devtools = resolveFeatureOption(devtools, {})
   if (devtools) {
     if (watch) {

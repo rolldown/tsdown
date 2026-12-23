@@ -148,7 +148,7 @@ async function resolveInputOptions(
         dtsPlugin({
           ...rest,
           dtsOnly: true,
-          cjsDefault,
+          cjsDefault: rest.cjsDefault ?? cjsDefault,
         }),
       )
     }

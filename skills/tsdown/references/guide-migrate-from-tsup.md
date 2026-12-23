@@ -60,7 +60,7 @@ pass `--package-manager <name>` or `--no-install`.
 | tsup | tsdown |
 |------|--------|
 | `entryPoints` | `entry` |
-| `cjsInterop` | `cjsDefault` |
+| `cjsInterop` | _(remove)_ |
 | `esbuildPlugins` | `plugins` |
 | `outExtension` | `outExtensions` |
 | `skipNodeModulesBundle` | `deps: { neverBundle: true }` |
