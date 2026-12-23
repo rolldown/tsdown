@@ -250,9 +250,21 @@ export function DepsPlugin(
         const deps = new Set<string>()
         const importers = new Map<string, Set<string>>()
         const errors: string[] = []
-        const moduleIds = [...this.getModuleIds()].filter(
-          (id) => platform !== 'node' || !isBuiltin(id),
-        )
+        const importableIds: string[] = []
+        if (onlyImport) {
+          const bundledFiles = new Set(
+            Object.values(bundle).flatMap((chunk) =>
+              chunk.type === 'chunk'
+                ? chunk.moduleIds.filter((id) => path.isAbsolute(id))
+                : [],
+            ),
+          )
+          for (const id of this.getModuleIds()) {
+            // bundled files are never imported by their absolute path
+            if (bundledFiles.has(id)) continue
+            if (platform !== 'node' || !isBuiltin(id)) importableIds.push(id)
+          }
+        }
 
         for (const chunk of Object.values(bundle)) {
           if (chunk.type === 'asset') continue
@@ -262,7 +274,7 @@ export function DepsPlugin(
             onlyImport &&
             chunk.code &&
             // fast check to avoid parsing all chunks
-            moduleIds.some((id) => chunk.code.includes(id))
+            importableIds.some((id) => chunk.code.includes(id))
           ) {
             const { program } = await parse(chunk.fileName, chunk.code)
             for (const source of collectImportSources(program)) {
