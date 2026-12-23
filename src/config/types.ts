@@ -356,7 +356,7 @@ export interface UserConfig {
     | ((
         options: InputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<InputOptions | void | null>)
 
   //#endregion
@@ -483,7 +483,7 @@ export interface UserConfig {
     | ((
         options: OutputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<OutputOptions | void | null>)
 
   //#endregion
