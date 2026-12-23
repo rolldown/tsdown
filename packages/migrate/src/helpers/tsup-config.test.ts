@@ -12,6 +12,36 @@ function transform(code: string, filename: string, warningCount = 0) {
   return result
 }
 
+describe('config imports', () => {
+  test('migrates Options as a type without renaming local references', () => {
+    const input = `
+      import { defineConfig, Options } from 'tsup'
+
+      export default defineConfig(options => {
+        const common: Partial<Options> = { entry: ['index.ts'], ...options }
+        return common
+      })
+    `
+    const { code } = transform(input, 'tsup.config.ts')
+    expect(code).toContain(
+      "import { defineConfig, type UserConfig as Options } from 'tsdown'",
+    )
+    expect(code).toContain('Partial<Options>')
+  })
+
+  test('preserves aliases and existing type modifiers', () => {
+    const input = `
+      import type { Options as Config } from 'tsup'
+      import { type Options as Inline } from 'tsup'
+      import { Options as Other } from 'other'
+    `
+    const { code } = transform(input, 'tsup.config.mts')
+    expect(code).toContain("import type { UserConfig as Config } from 'tsdown'")
+    expect(code).toContain("import { type UserConfig as Inline } from 'tsdown'")
+    expect(code).toContain("import { Options as Other } from 'other'")
+  })
+})
+
 describe('plugin migrations', () => {
   test('unplugin-*/esbuild should transform to unplugin-*/rolldown', () => {
     const input = `

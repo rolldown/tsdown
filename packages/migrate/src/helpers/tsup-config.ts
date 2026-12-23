@@ -328,6 +328,20 @@ export function transformTsupConfig(
   for (const node of tsupImportStrings) {
     const text = node.text()
     edits.push(node.replace(text.replace('tsup', 'tsdown')))
+
+    if (lang === Lang.JavaScript || text.slice(1, -1) !== 'tsup') continue
+
+    const statement = node.parent()!
+    const typeOnly = statement.children().some((child) => child.is('type'))
+    const specifiers = statement.findAll({ rule: { kind: 'import_specifier' } })
+    for (const specifier of specifiers) {
+      const name = specifier.field('name')
+      if (name?.text() !== 'Options') continue
+
+      const prefix = typeOnly || specifier.child(0)?.is('type') ? '' : 'type '
+      const alias = specifier.field('alias') ? '' : ' as Options'
+      edits.push(name.replace(`${prefix}UserConfig${alias}`))
+    }
   }
 
   // Apply all AST-based edits

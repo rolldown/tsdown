@@ -25,6 +25,21 @@ exports[`comprehensive transformation > should transform complex tsup config > w
 ]
 `;
 
+exports[`config imports > migrates Options as a type without renaming local references > code 1`] = `
+"import { defineConfig, type UserConfig as Options } from 'tsdown'
+
+export default defineConfig(options => {
+  const common: Partial<Options> = { entry: ['index.ts'], ...options }
+  return common
+})"
+`;
+
+exports[`config imports > preserves aliases and existing type modifiers > code 1`] = `
+"import type { UserConfig as Config } from 'tsdown'
+import { type UserConfig as Inline } from 'tsdown'
+import { Options as Other } from 'other'"
+`;
+
 exports[`default values > should add format, clean, dts and target defaults when not present > code 1`] = `
 "export default {
   entry: ['src/index.ts'],
