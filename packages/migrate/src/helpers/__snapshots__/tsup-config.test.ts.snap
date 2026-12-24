@@ -60,6 +60,45 @@ exports[`deps namespace migrations > external should move to deps.neverBundle > 
 }"
 `;
 
+exports[`deps namespace migrations > moves dependency options in literal array items and warns about a variable > code 1`] = `
+"import { defineConfig } from 'tsdown'
+
+const noExternal = ['second']
+const settings = { external: ['unrelated'], clean: true }
+
+export default defineConfig([
+  { entry: 'first.ts',
+    deps: {
+      neverBundle: ['first'],
+    },
+    format: 'cjs',
+    clean: false,
+    dts: false,
+    target: false,
+    fixedExtension: false,
+  },
+  {
+    entry: 'second.ts',
+    format: ['esm', 'cjs'],
+    fixedExtension: true,
+    deps: {
+      alwaysBundle: noExternal,
+      neverBundle: true,
+    },
+    clean: false,
+    dts: false,
+    target: false,
+  },
+  settings,
+])"
+`;
+
+exports[`deps namespace migrations > moves dependency options in literal array items and warns about a variable > warnings 1`] = `
+[
+  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, and that \`external\` and \`noExternal\` are moved into \`deps\`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+]
+`;
+
 exports[`deps namespace migrations > multiple deps options should merge into single deps object > code 1`] = `
 "export default {
   deps: {
