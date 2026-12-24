@@ -153,7 +153,7 @@ tsdown changes several defaults from tsup. When migrating, explicitly set these 
 | `clean` | `false` | `true` | Set `clean: false` to preserve |
 | `dts` | `false` | Auto-enabled if `types`/`typings` in package.json | Set `dts: false` to preserve |
 | `target` | _(none)_ | Auto-reads from `engines.node` in package.json | Set `target: false` to preserve |
-| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` on Node.js, using `.mjs` and `.cjs` | Set `fixedExtension: false` to keep tsup's file names |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs` | Set `fixedExtension: false` to preserve |
 
 After migration, suggest the user review these — tsdown's defaults are generally better:
 - ESM is the modern standard

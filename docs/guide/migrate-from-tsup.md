@@ -60,13 +60,13 @@ While `tsdown` aims to be highly compatible with `tsup`, there are some differen
 
 ### Default Values
 
-| Option           | tsup                                                    | tsdown                                                                                                                         |
-| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `format`         | `'cjs'`                                                 | `'esm'`                                                                                                                        |
-| `clean`          | `false`                                                 | `true` (cleans `outDir` before each build)                                                                                     |
-| `dts`            | `false`                                                 | Auto-enabled if `package.json` contains `types` or `typings` field                                                             |
-| `target`         | _(none)_                                                | Auto-reads from `engines.node` in `package.json`                                                                               |
-| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): files always end in `.mjs` or `.cjs`. Set `false` to keep tsup's file names. |
+| Option           | tsup                                                    | tsdown                                                                                                                                      |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`         | `'cjs'`                                                 | `'esm'`                                                                                                                                     |
+| `clean`          | `false`                                                 | `true` (cleans `outDir` before each build)                                                                                                  |
+| `dts`            | `false`                                                 | Auto-enabled if `package.json` contains `types` or `typings` field                                                                          |
+| `target`         | _(none)_                                                | Auto-reads from `engines.node` in `package.json`                                                                                            |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs`. Set `false` to keep tsup's extensions. |
 
 ### Option Renames
 

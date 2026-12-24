@@ -60,13 +60,13 @@ npx tsdown-migrate --yes --no-install
 
 ### 默认值
 
-| 选项             | tsup                                            | tsdown                                                                                                             |
-| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `format`         | `'cjs'`                                         | `'esm'`                                                                                                            |
-| `clean`          | `false`                                         | `true`（每次构建前清理 `outDir`）                                                                                  |
-| `dts`            | `false`                                         | 如果 `package.json` 中包含 `types` 或 `typings` 字段则自动启用                                                     |
-| `target`         | _（无）_                                        | 自动读取 `package.json` 中的 `engines.node` 字段                                                                   |
-| `fixedExtension` | _（无）_，扩展名取决于 `package.json` 的 `type` | `platform` 为 `'node'`（默认值）时为 `true`：文件一律以 `.mjs` 或 `.cjs` 结尾。设为 `false` 可保留 tsup 的文件名。 |
+| 选项             | tsup                                                   | tsdown                                                                                                                        |
+| ---------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`         | `'cjs'`                                                | `'esm'`                                                                                                                       |
+| `clean`          | `false`                                                | `true`（每次构建前清理 `outDir`）                                                                                             |
+| `dts`            | `false`                                                | 如果 `package.json` 中包含 `types` 或 `typings` 字段则自动启用                                                                |
+| `target`         | _（无）_                                               | 自动读取 `package.json` 中的 `engines.node` 字段                                                                              |
+| `fixedExtension` | _（无）_，扩展名取决于 `package.json` 中的 `type` 字段 | `platform` 为 `'node'`（默认值）时为 `true`：ESM 和 CJS 文件一律以 `.mjs` 和 `.cjs` 结尾。设为 `false` 可保留 tsup 的扩展名。 |
 
 ### 选项重命名
 
