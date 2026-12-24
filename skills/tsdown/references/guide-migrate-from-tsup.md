@@ -54,6 +54,7 @@ pass `--package-manager <name>` or `--no-install`.
 | `clean` | `false` | `true` |
 | `dts` | `false` | Auto-enabled if `types`/`typings` in package.json |
 | `target` | Manual | Auto-read from `engines.node` in package.json |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` on Node.js, using `.mjs` and `.cjs`. Set `false` to keep tsup's file names. |
 
 ### Option Renames
 

@@ -298,7 +298,7 @@ describe('warning options', () => {
 })
 
 describe('default values', () => {
-  test('should add format, clean, dts and target defaults when not present', () => {
+  test('should add missing tsup defaults', () => {
     const input = `
       export default {
         entry: ['src/index.ts'],
@@ -309,17 +309,21 @@ describe('default values', () => {
     expect(code).toContain('clean: false')
     expect(code).toContain('dts: false')
     expect(code).toContain('target: false')
+    expect(code).toContain('fixedExtension: false')
   })
 
-  test('should not add format when present', () => {
+  test('should keep explicit format and fixedExtension', () => {
     const input = `
       export default {
         format: ['esm', 'cjs'],
+        fixedExtension: true,
       }
     `
     const { code } = transform(input, 'tsup.config.ts')
     expect(code).contains("format: ['esm', 'cjs']")
     expect(code).not.toContain("format: 'cjs'")
+    expect(code).toContain('fixedExtension: true')
+    expect(code).not.toContain('fixedExtension: false')
   })
 })
 

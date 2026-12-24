@@ -400,6 +400,8 @@ export function transformTsupConfig(
     if (!hasOption('clean')) missingDefaults.push('clean: false')
     if (!hasOption('dts')) missingDefaults.push('dts: false')
     if (!hasOption('target')) missingDefaults.push('target: false')
+    if (!hasOption('fixedExtension'))
+      missingDefaults.push('fixedExtension: false')
   }
 
   // Add default values using AST edit

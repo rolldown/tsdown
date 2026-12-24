@@ -21,6 +21,7 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 | `clean` | `false` | `true` | Output dir cleaned before build — may surprise users |
 | `dts` | `false` | Auto if `types`/`typings` in package.json | Types generated automatically — usually desired |
 | `target` | _(none)_ | Reads `engines.node` from package.json | Compilation target auto-detected — usually desired |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` on Node.js, using `.mjs` and `.cjs` | Set `fixedExtension: false` to keep tsup's file names |
 
 ### Dependency Handling Defaults (tsdown v0.23+)
 
