@@ -96,4 +96,25 @@ describe('unbundle', () => {
     expect(snapshot).not.contain('__dirname')
     expect(snapshot).not.contain('__filename')
   })
+
+  test('with shims and dts', async (context) => {
+    const files = {
+      'src/index.ts': `export * from './dir.ts'`,
+      'src/dir.ts': `export const dir: string = __dirname`,
+    }
+    const { fileMap } = await testBuild({
+      context,
+      files,
+      options: {
+        entry: ['src/index.ts'],
+        shims: true,
+        unbundle: true,
+        dts: true,
+      },
+    })
+
+    expect(fileMap['dir.mjs']).contain('node:path')
+    expect(fileMap['dir.d.mts']).not.contain('node:')
+    expect(fileMap['index.d.mts']).not.contain('node:')
+  })
 })

@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { RE_DTS } from 'rolldown-plugin-dts/internal'
 import type { ResolvedConfig } from '../config/index.ts'
 import type { NormalizedFormat } from '../config/types.ts'
 import type { Plugin } from 'rolldown'
@@ -65,6 +66,7 @@ export function ShimsPlugin(
         transform.inject = { ...transform.inject, ...shimsInject }
       }
     },
-    banner: () => (banner ? shimsInjectCode : ''),
+    banner: (chunk) =>
+      banner && !RE_DTS.test(chunk.fileName) ? shimsInjectCode : '',
   }
 }
