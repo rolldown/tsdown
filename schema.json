@@ -198,12 +198,7 @@
             { "const": true },
             { "const": "content" }
           ],
-          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
-          "default": true
-        },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
+          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
           "default": true
         },
         "outputOptions": {
@@ -364,6 +359,12 @@
           ],
           "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
           "deprecated": true
+        },
+        "cjsDefault": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+          "deprecated": true,
+          "default": true
         },
         "$schema": { "type": "string" }
       },
@@ -570,12 +571,7 @@
               { "const": true },
               { "const": "content" }
             ],
-            "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
-            "default": true
-          },
-          "cjsDefault": {
-            "anyOf": [{ "const": false }, { "const": true }],
-            "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
+            "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
             "default": true
           },
           "outputOptions": {
@@ -740,6 +736,12 @@
             "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
             "deprecated": true
           },
+          "cjsDefault": {
+            "anyOf": [{ "const": false }, { "const": true }],
+            "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+            "deprecated": true,
+            "default": true
+          },
           "$schema": { "type": "string" }
         },
         "required": [],
@@ -884,7 +886,7 @@
             },
             { "const": "no-external" }
           ],
-          "description": "**Values:**\n\n- **`true`**: Uses package `sideEffects` metadata for bundled modules when available and static analysis otherwise. Rolldown generally treats external modules as having side effects.\n- **`false`**: Marks all modules as [side-effect-free](https://rolldown.rs/in-depth/dead-code-elimination#marking-entire-modules-as-side-effect-free).\n- **`string[]`**: Array of module IDs to treat as having side effects. All other modules are marked as side-effect-free.\n- **`'no-external'`**: Marks external modules as side-effect-free and bundled modules as having side effects, overriding package `sideEffects` metadata and static analysis. To mark only external modules as side-effect-free and preserve the default behavior for bundled modules, use `[{ external: true, sideEffects: false }]`.\n- **`ModuleSideEffectsRule[]`**: Uses the `sideEffects` value of the first matching rule. Each rule must set `test` or `external`. Unmatched modules use the same behavior as `true`.\n- **`function`**: Receives `(id, external)` and returns whether the module has side effects. Returning `undefined` uses the same behavior as `true`.\n\n**Important:** Mark a module as side-effect-free only if your application can skip evaluating it and any dependencies reached only through it.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
+          "description": "**Values:**\n\n- **`true`**: Uses package `sideEffects` metadata for bundled modules when available and static analysis otherwise. Rolldown generally treats external modules as having side effects.\n- **`false`**: Marks all modules as [side-effect-free](https://rolldown.rs/in-depth/dead-code-elimination#marking-entire-modules-as-side-effect-free).\n- **`string[]`**: Array of module IDs to treat as having side effects. All other modules are marked as side-effect-free. The ID of a bundled module is its resolved absolute path, so a package name only matches an external module.\n- **`'no-external'`**: Marks external modules as side-effect-free and bundled modules as having side effects, overriding package `sideEffects` metadata and static analysis. To mark only external modules as side-effect-free and preserve the default behavior for bundled modules, use `[{ external: true, sideEffects: false }]`.\n- **`ModuleSideEffectsRule[]`**: Uses the `sideEffects` value of the first matching rule. Each rule must set `test` or `external`. Unmatched modules use the same behavior as `true`.\n- **`function`**: Receives `(id, external)` and returns whether the module has side effects. Returning `undefined` uses the same behavior as `true`.\n\n**Important:** Mark a module as side-effect-free only if your application can skip evaluating it and any dependencies reached only through it.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
           "default": true
         },
         "annotations": {
@@ -1101,6 +1103,11 @@
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Whether to emit warnings when the import attributes of an external module are dropped because the output format is not ESM.\n\nSee [Import attributes in Non-ESM Output Formats page](https://rolldown.rs/in-depth/non-esm-output-formats#import-attributes) for more details.",
           "default": true
+        },
+        "ineffectiveChunkOptimization": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Whether to emit warnings when `experimental.chunkOptimization.avoidRedundantChunkLoads` cannot fold modules into the chunks that already load them, because the chunk graph it plans on has an import cycle before any fold.\n\nThe cycle is usually closed by a re-export that nothing uses: a module loaded as an entry keeps every re-export, so it still counts as an import of the module it re-exports from. Removing the re-export, or dynamically importing the module that declares the value instead of the re-exporting one, breaks the cycle.",
+          "default": true
         }
       },
       "required": [],
@@ -1136,6 +1143,55 @@
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Avoid emitting redundant chunk loads for dynamic entries.\n\nThis pass can reduce dynamic-entry dependent chunks when the shared modules\nare guaranteed to be loaded by every importer of that dynamic entry.",
           "default": true
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "IsolatedDeclarationsOptions": {
+      "type": "object",
+      "properties": {
+        "stripInternal": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Do not emit declarations for code that has an"
+        },
+        "sourcemap": { "anyOf": [{ "const": false }, { "const": true }] }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Omit": {
+      "type": "object",
+      "properties": {
+        "jsxPragma": { "type": "string" },
+        "jsxPragmaFrag": { "type": "string" },
+        "onlyRemoveTypeImports": {
+          "anyOf": [{ "const": false }, { "const": true }]
+        },
+        "allowNamespaces": { "anyOf": [{ "const": false }, { "const": true }] },
+        "allowDeclareFields": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "When enabled, type-only class fields are only removed if they are prefixed with the declare modifier:\n\nDeprecated: Allowing `declare` fields is built-in support in Oxc without any option. If you want to remove class fields\nwithout initializer, you can use `remove_class_fields_without_initializer: true` instead.",
+          "deprecated": true
+        },
+        "removeClassFieldsWithoutInitializer": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "When enabled, class fields without initializers are removed.\n\nFor example:\n```ts\nclass Foo {\n   x: number;\n   y: number = 0;\n}\n```\n// transform into\n```js\nclass Foo {\n   x: number;\n}\n```\n\nThe option is used to align with the behavior of TypeScript's `useDefineForClassFields: false` option.\nWhen you want to enable this, you also need to set [`crate::CompilerAssumptions::set_public_class_fields`]\nto `true`. The `set_public_class_fields: true` + `remove_class_fields_without_initializer: true` is\nequivalent to `useDefineForClassFields: false` in TypeScript.\n\nWhen `set_public_class_fields` is true and class-properties plugin is enabled, the above example transforms into:\n\n```js\nclass Foo {\n  constructor() {\n    this.y = 0;\n  }\n}\n```\n\nDefaults to `false`."
+        },
+        "declaration": {
+          "$ref": "#/$defs/IsolatedDeclarationsOptions",
+          "description": "Also generate a `.d.ts` declaration file for TypeScript files.\n\nThe source file must be compliant with all\n[`isolatedDeclarations`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html#isolated-declarations)\nrequirements.",
+          "default": false
+        },
+        "rewriteImportExtensions": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "const": "rewrite" },
+            { "const": "remove" }
+          ],
+          "description": "Rewrite or remove TypeScript import/export declaration extensions.\n\n- When set to `rewrite`, it will change `.ts`, `.mts`, `.cts` extensions to `.js`, `.mjs`, `.cjs` respectively.\n- When set to `remove`, it will remove `.ts`/`.mts`/`.cts`/`.tsx` extension entirely.\n- When set to `true`, it's equivalent to `rewrite`.\n- When set to `false` or omitted, no changes will be made to the extensions.",
+          "default": false
         }
       },
       "required": [],
@@ -1244,65 +1300,6 @@
       "required": [],
       "additionalProperties": false
     },
-    "IsolatedDeclarationsOptions": {
-      "type": "object",
-      "properties": {
-        "stripInternal": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Do not emit declarations for code that has an"
-        },
-        "sourcemap": { "anyOf": [{ "const": false }, { "const": true }] }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
-    "TypeScriptOptions": {
-      "type": "object",
-      "properties": {
-        "jsxPragma": { "type": "string" },
-        "jsxPragmaFrag": { "type": "string" },
-        "onlyRemoveTypeImports": {
-          "anyOf": [{ "const": false }, { "const": true }]
-        },
-        "allowNamespaces": { "anyOf": [{ "const": false }, { "const": true }] },
-        "allowDeclareFields": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When enabled, type-only class fields are only removed if they are prefixed with the declare modifier:\n\nDeprecated: Allowing `declare` fields is built-in support in Oxc without any option. If you want to remove class fields\nwithout initializer, you can use `remove_class_fields_without_initializer: true` instead.",
-          "deprecated": true
-        },
-        "removeClassFieldsWithoutInitializer": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When enabled, class fields without initializers are removed.\n\nFor example:\n```ts\nclass Foo {\n   x: number;\n   y: number = 0;\n}\n```\n// transform into\n```js\nclass Foo {\n   x: number;\n}\n```\n\nThe option is used to align with the behavior of TypeScript's `useDefineForClassFields: false` option.\nWhen you want to enable this, you also need to set [`crate::CompilerAssumptions::set_public_class_fields`]\nto `true`. The `set_public_class_fields: true` + `remove_class_fields_without_initializer: true` is\nequivalent to `useDefineForClassFields: false` in TypeScript.\n\nWhen `set_public_class_fields` is true and class-properties plugin is enabled, the above example transforms into:\n\n```js\nclass Foo {\n  constructor() {\n    this.y = 0;\n  }\n}\n```\n\nDefaults to `false`."
-        },
-        "optimizeConstEnums": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When true, optimize const enums by inlining their values at usage sites\nand removing the enum declaration.",
-          "default": false
-        },
-        "optimizeEnums": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When true, optimize regular (non-const) enums by inlining their member\naccesses at usage sites when the member value is statically known.\n\nNon-exported enum declarations are also removed when all members are\nevaluable and no references to the enum as a runtime value exist\n(e.g., `console.log(Foo)`, `typeof Foo`, or passing the enum as an argument).",
-          "default": false
-        },
-        "declaration": {
-          "$ref": "#/$defs/IsolatedDeclarationsOptions",
-          "description": "Also generate a `.d.ts` declaration file for TypeScript files.\n\nThe source file must be compliant with all\n[`isolatedDeclarations`](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-5.html#isolated-declarations)\nrequirements.",
-          "default": false
-        },
-        "rewriteImportExtensions": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "const": "rewrite" },
-            { "const": "remove" }
-          ],
-          "description": "Rewrite or remove TypeScript import/export declaration extensions.\n\n- When set to `rewrite`, it will change `.ts`, `.mts`, `.cts` extensions to `.js`, `.mjs`, `.cjs` respectively.\n- When set to `remove`, it will remove `.ts`/`.mts`/`.cts`/`.tsx` extension entirely.\n- When set to `true`, it's equivalent to `rewrite`.\n- When set to `false` or omitted, no changes will be made to the extensions.",
-          "default": false
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
     "DecoratorOptions": {
       "type": "object",
       "properties": {
@@ -1310,6 +1307,10 @@
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Enables experimental support for decorators, which is a version of decorators that predates the TC39 standardization process.\n\nDecorators are a language feature which hasn’t yet been fully ratified into the JavaScript specification.\nThis means that the implementation version in TypeScript may differ from the implementation in JavaScript when it it decided by TC39.",
           "default": false
+        },
+        "lower": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Lower standard decorators and auto-accessors.\n\nWhen omitted, lowering follows the target: a concrete target lowers them, and `esnext`\nor no target preserves them. Set to `false` to preserve this syntax for a later transform\nat any target while stripping TypeScript types. Set to `true` to lower it regardless of\ntarget. Other target-selected transforms still run on unrelated syntax.\n`legacy: true` takes precedence over this option."
         },
         "emitDecoratorMetadata": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -1328,7 +1329,10 @@
     "Helpers": {
       "type": "object",
       "properties": {
-        "mode": { "anyOf": [{ "const": "Runtime" }, { "const": "External" }] }
+        "mode": {
+          "anyOf": [{ "const": "Runtime" }, { "const": "External" }],
+          "description": "How helper functions are loaded. Defaults to `Runtime`.\n\nLowered decorators, legacy or standard, call helpers that only `@oxc-project/runtime`\nprovides and Babel's helpers lack, so use the `Runtime` mode when decorators are lowered."
+        }
       },
       "required": [],
       "additionalProperties": false
@@ -1336,6 +1340,10 @@
     "TransformOptions": {
       "type": "object",
       "properties": {
+        "typescript": {
+          "$ref": "#/$defs/Omit",
+          "description": "Configure how TypeScript is transformed.\n\n`typescript.declaration` is evaluated before all transforms."
+        },
         "define": {
           "$ref": "#/$defs/Record_519c04ca",
           "description": "Replace global variables or [property accessors](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Property_accessors) with the provided values.\n\nSee Oxc's [`define` option](https://oxc.rs/docs/guide/usage/transformer/global-variable-replacement.html#define) for more details."
@@ -1352,9 +1360,9 @@
         "jsx": {
           "anyOf": [
             { "const": false },
+            { "const": "preserve" },
             { "const": "react" },
             { "const": "react-jsx" },
-            { "const": "preserve" },
             { "$ref": "#/$defs/JsxOptions" }
           ],
           "description": "Controls how JSX syntax is transformed.\n\n- If set to `false`, an error will be thrown if JSX syntax is encountered.\n- If set to `'react'`, JSX syntax will be transformed to classic runtime React code.\n- If set to `'react-jsx'`, JSX syntax will be transformed to automatic runtime React code.\n- If set to `'preserve'`, JSX syntax will be preserved as-is."
@@ -1362,10 +1370,6 @@
         "assumptions": {
           "$ref": "#/$defs/CompilerAssumptions",
           "description": "Set assumptions in order to produce smaller output."
-        },
-        "typescript": {
-          "$ref": "#/$defs/TypeScriptOptions",
-          "description": "Configure how TypeScript is transformed.\n\n`typescript.declaration` is evaluated before all transforms."
         },
         "decorator": {
           "$ref": "#/$defs/DecoratorOptions",
@@ -1452,7 +1456,7 @@
             { "type": "string" },
             { "type": "array", "items": { "$ref": "#/$defs/StringOrRegExp" } }
           ],
-          "description": "Filter to prevent files from being watched.\n\nStrings are treated as glob patterns.",
+          "description": "Filter to prevent files from being watched.\n\nStrings are treated as glob patterns, with relative globs resolved against\nthe build's {@linkcode InputOptions.cwdcwd}.\n\n`exclude` is also passed to the underlying file watcher: a matching file,\nor a directory whose contents all match a glob (such as\n`'node_modules/**'`), is never watched or reported.",
           "default": []
         },
         "clearScreen": {
@@ -1481,7 +1485,7 @@
               "additionalProperties": false
             }
           ],
-          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants. `0` disables constant inlining.",
+          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines short constants (such as `true`, `null`, small integers, and strings of up to 3 bytes) wherever they are used, and other constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants. `0` disables constant inlining.",
           "default": { "mode": "smart", "pass": 1 }
         },
         "pifeForModuleWrappers": {
@@ -1515,7 +1519,7 @@
           "properties": {
             "alias": {
               "$ref": "#/$defs/Record_7e6470da",
-              "description": "Substitute one package for another.\n\nOne use case for this feature is replacing a node-only package with a browser-friendly package in third-party code that you don't control."
+              "description": "Substitute one package for another.\n\nOne use case for this feature is replacing a node-only package with a browser-friendly package in third-party code that you don't control.\n\nA replacement can also be an array of paths, where the first one that resolves is used, or `false`, which ignores the module: the values imported from it are `undefined`."
             },
             "aliasFields": {
               "type": "array",
@@ -1625,7 +1629,7 @@
             },
             "resolveNewUrlToAsset": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "When enabled, `new URL()` calls will be transformed to a stable asset URL which includes the updated name and content hash.\nIt is necessary to pass `import.meta.url` as the second argument to the\n`new URL` constructor, otherwise no transform will be applied.\n:::warning\nJavaScript and TypeScript files referenced via `new URL('./file.js', import.meta.url)` or `new URL('./file.ts', import.meta.url)` will **not** be transformed or bundled. The file will be copied as-is, meaning TypeScript files remain untransformed and dependencies are not resolved.\n\nThe expected behavior for JS/TS files is still being discussed and may\nchange in future releases. See [#7258](https://github.com/rolldown/rolldown/issues/7258) for more context.\n:::",
+              "description": "When enabled, `new URL()` calls will be transformed to a stable asset URL which includes the updated name and content hash.\nIt is necessary to pass `import.meta.url` as the second argument to the\n`new URL` constructor, otherwise no transform will be applied.\n:::warning\nJavaScript and TypeScript files referenced via `new URL('./file.js', import.meta.url)` or `new URL('./file.ts', import.meta.url)` will **not** be transformed or bundled. The file will be copied as-is, meaning TypeScript files remain untransformed and dependencies are not resolved.\n\nThe expected behavior for JS/TS files is still being discussed and may\nchange in future releases. See [#7258](https://github.com/rolldown/rolldown/issues/7258) for more context.\n:::\n\n:::warning\nIn watch mode, if a plugin's `resolveId` returns a relative id for a file referenced by `new URL()`, changing that file does not trigger a rebuild unless `watch.watcher.usePolling` is `true`. Return an absolute id to avoid this.\n:::",
               "default": false
             },
             "devMode": {
@@ -1664,7 +1668,7 @@
                 { "const": "simple" },
                 { "const": "full" }
               ],
-              "description": "Attach debug information to the output bundle.\n\nAvailable modes:\n- `none`: No debug information is attached.\n- `simple`: Attach a `// <module id>` comment where the code of each module starts, like esbuild and Bun. These comments could be removed by the minifier.\n- `full`: Same as `simple`, and also attach comments that tell why each chunk exists. These chunk comments use legal comment syntax, so they won't be removed by the minifier.",
+              "description": "Attach debug information to the output bundle.\n\nAvailable modes:\n- `none`: No debug information is attached.\n- `simple`: Attach a `// <module id>` comment where the code of each module starts, like esbuild and Bun. The id is relative to `cwd`. A file in a `node_modules` outside `cwd`, except one in a parent directory of `cwd`, shows its path from the last `node_modules`, so the comment stays the same across machines. These comments could be removed by the minifier.\n- `full`: Same as `simple`, and also attach comments that tell why each chunk exists. These chunk comments use legal comment syntax, so they won't be removed by the minifier.",
               "default": "simple"
             },
             "chunkImportMap": {
@@ -1690,12 +1694,12 @@
                   "additionalProperties": false
                 }
               ],
-              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `experimentalInlineCommonChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nSet `include` to map only the chunks whose name matches, which keeps the map small in a\nlarge app. A string has to equal the chunk name. A regular expression is tested against\nit. Chunks outside the map are imported by their content-hashed filename as usual.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
+              "description": "Enables automatic generation of a chunk import map asset during build.\n\nThis map includes chunks with hashed filenames. Entry keys use their facade module ID. Common chunks\nuse their name; later chunks with the same name use the smallest module key among their original members.\nModule keys distinguish cwd-relative filesystem paths from verbatim non-path IDs.\nModules copied into a file by `inlineChunks` remain in `moduleIds` but do not\naffect that file's key.\nKeeping these keys independent of content hashes reduces cascading cache invalidation when\na dependency changes.\n\nSet `include` to map only the chunks whose name matches, which keeps the map small in a\nlarge app. A string has to equal the chunk name. A regular expression is tested against\nit. Chunks outside the map are imported by their content-hashed filename as usual.\n\nThe output defaults to `importmap.json` unless overridden via `fileName`. A base URL prefix\n(default `\"/\"`) can be applied to all paths. The resulting JSON is a valid import map and can be\ndirectly injected into HTML via `<script type=\"importmap\">`.",
               "default": false
             },
             "onDemandWrapping": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "Under `output.strictExecutionOrder`, derive a conservative wrapping plan from predicted\nchunk execution hazards instead of wrapping every eligible module.",
+              "description": "Selects which eligible ESM modules to wrap based on the predicted evaluation order of chunks.\nThis option takes effect only when [`output.strictExecutionOrder`](/reference/OutputOptions.strictExecutionOrder)\nis enabled. Setting `onDemandWrapping: true` with strict execution order disabled emits an\n`INVALID_OPTION` warning.\n\nCombining `onDemandWrapping: true` with a positive\n`output.codeSplitting.experimentalInlineCommonChunks.maxSize`, including `Infinity`, is an\nerror. A `maxSize` of `0` disables inline common chunks.\n\nIf the predicted static chunk graph has a cycle reachable from an entry, Rolldown wraps all\neligible modules in that entry's expected execution order. If generated initializer imports\ncreate a cycle, Rolldown also wraps eligible modules in the cyclic chunks and repeats the\ncheck until the wrap plan stops growing.",
               "default": false
             },
             "incrementalBuild": {
@@ -1724,7 +1728,7 @@
             },
             "importDefer": {
               "anyOf": [{ "const": false }, { "const": true }],
-              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates at the first access to its namespace,\nnot when its importer evaluates. When this option is off, Rolldown lowers each deferred\nimport to a normal import and emits a warning.\n\nFor an external module, `esm` format keeps `import defer` and `import.defer()`, so the\ntarget runtime must support them. `cjs` format loads the module with `require()` at the\nfirst access. In `cjs` format, `import.defer()` of an external module keeps `import()`, with\na warning, unless `output.dynamicImportInCjs` is `false`.\n\nFor now, Rolldown does not keep the deferred evaluation with\n`output.codeSplitting.experimentalInlineCommonChunks` or with a code splitting group that\nsets `includeDependenciesRecursively: false`. In `esm` format, a module that a deferred\nimport evaluates must not import an external module eagerly. In `iife` and `umd` format, a\ndeferred import must not evaluate an external module. In `cjs` format, a module that a\ndeferred import evaluates must not re-export an external module with `export *` when the\nmodule can be the entry of an output file: with `preserveModules`, or as an entry or the\ntarget of an `import()` or `import.defer()` call. These rules about external modules do not apply to a builtin\nmodule or to an external module with no side effects. With `preserveModules` and `esm`\nformat, a deferred import must not evaluate a CommonJS module. In `cjs` format, it must not evaluate a CommonJS module that is an entry.\nAn `import.defer()` call must not load a CommonJS module. With `codeSplitting: false`, the\ntarget of an `import.defer()` call is also a CommonJS module when it has no `import` or\n`export` statement, unless its file extension or its `package.json` marks it as ESM.\nWith `preserveModules`, Rolldown also falls back when a static deferred importer is in an\neager import cycle and exposes a potentially hoisted export or a deferred namespace.\nWhen a deferred module, or a module that it imports, has a top-level `await`, each later\nimport in the same importer must import a module that a deferred import evaluates. In a build\nthat makes one chunk, an import of an external module is also allowed. A build makes one\nchunk with `codeSplitting: false`, or with one entry and no `import()`, `preserveModules` or\ncode splitting groups. This rule does not apply to an importer that a deferred import\nevaluates. In any other build, Rolldown lowers each deferred import to a normal import and\nemits a warning with the reason. Rolldown also lowers `import.defer(specifier)` to\n`import(specifier)`, with a warning, when the specifier is not a string literal or a\ntemplate literal with no expressions, or when the call has a `@vite-ignore` comment.\n\nA deferred import starts the top-level `await` dependencies it gathers in request order\nand waits for them together before the importer runs. In builds that can emit multiple\nchunks, Rolldown falls back to eager imports when a wait in the importer could prevent\nan independent sibling dependency from starting. With default execution order, this fallback\ncan split an ESM chunk, including a manual group, to let the loader start both dependencies.\n\nRolldown evaluates a deferred module, and each module that it imports directly or through\nother modules, inside a function. Thus a top-level `arguments` in such a module is the\narguments object of that function, and `typeof arguments` gives `\"object\"`, not\n`\"undefined\"`. Direct `eval` code in such a module also runs in that function. For example,\n`eval(\"new.target\")` gives `undefined` and does not throw a `SyntaxError`.\n\nTree shaking can keep more modules than in a build without `import defer`:\n- A module that only re-exports other modules stays in the output when a deferred module\n  imports a binding through it. Its init calls the init of each re-exported module that\n  stays in the output.\n- With code splitting (the default) or with more than one entry, the target of an\n  `export *` in a deferred module stays in the output also when no code uses it.",
+              "description": "Keep the deferred evaluation of `import defer * as ns from './x'` and `import.defer('./x')`.\n\nWhen this option is on, a deferred module evaluates when a property of its namespace is\nfirst accessed, not when its importer evaluates. When this option is off, Rolldown lowers\neach deferred import to a normal import and emits a warning. Dev mode also lowers them.\n\nWith `output.codeSplitting.inlineChunks`, an eager import and a deferred read of an\ninlined module share one evaluation. Chunks that export a deferred namespace for\n`import.defer()` stay separate.\n\nSome builds cannot keep deferred evaluation yet. In those builds Rolldown lowers every\ndeferred import to a normal import and emits a warning with the reason.\n\nIn `esm` output, a deferred import of an external module stays `import defer` or\n`import.defer()`, so the target runtime must support them.",
               "default": false
             },
             "cache": {
@@ -1782,6 +1786,15 @@
               ],
               "description": "Save the scan results of modules on disk, so that a new build can reuse them, for example\nafter a restart.\n\nA module gets a saved result only when every `resolveId`, `resolveDynamicImport`, `load`\nand `transform` hook that ran for it has `cache: true`. When Rolldown reuses the result,\nit does not call these hooks for the module again.\n\n`false` and no value both turn the cache off.",
               "default": false
+            },
+            "wasmSourcePhase": {
+              "anyOf": [
+                { "const": "preserve" },
+                { "const": "default-import" },
+                { "const": "fetch" },
+                { "const": "fs" }
+              ],
+              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`\n  (and `import.source('./assets/mod-[hash].wasm')` for the dynamic form). The runtime must\n  support source phase imports of WebAssembly, as recent Node.js versions and Cloudflare\n  Workers do (on Cloudflare Workers, `import.source()` requires a compatibility date of\n  `2026-11-17` or later). Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: Fetches the asset and compiles it with `WebAssembly.compileStreaming` when\n  supported and the response has the `application/wasm` MIME type, falling back to\n  `response.arrayBuffer()` and `WebAssembly.compile` otherwise. Uses top-level await, so it\n  needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url), compileOptions)` with `node:fs`. Works in\n  every format. The default file URL needs `import.meta.url`, so outside the `esm` format and\n  the `cjs` format with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nBoth `fetch` and `fs` pass `{ builtins: ['js-string'], importedStringConstants: 'wasm:js/string-constants' }`\nas compile options to match native `import source`.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
             }
           },
           "required": [],
@@ -2541,7 +2554,28 @@
       "required": [],
       "additionalProperties": false
     },
-    "CodegenOptions": {
+    "Omit_eca43bb4": {
+      "type": "object",
+      "properties": {
+        "compress": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "$ref": "#/$defs/CompressOptions" }
+          ]
+        },
+        "mangle": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "$ref": "#/$defs/MangleOptions" }
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "MinifyCodegenOptions": {
       "type": "object",
       "properties": {
         "removeWhitespace": {
@@ -2573,34 +2607,6 @@
       "required": [],
       "additionalProperties": false
     },
-    "Omit_fe655e15": {
-      "type": "object",
-      "properties": {
-        "compress": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/CompressOptions" }
-          ]
-        },
-        "mangle": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/MangleOptions" }
-          ]
-        },
-        "codegen": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/CodegenOptions" }
-          ]
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
     "Record_2f375fb3": {
       "type": "object",
       "properties": {},
@@ -2612,10 +2618,17 @@
     "ManglePropertiesOptions": {},
     "MinifyOptions": {
       "allOf": [
-        { "$ref": "#/$defs/Omit_fe655e15" },
+        { "$ref": "#/$defs/Omit_eca43bb4" },
         {
           "type": "object",
           "properties": {
+            "codegen": {
+              "anyOf": [
+                { "const": false },
+                { "const": true },
+                { "$ref": "#/$defs/MinifyCodegenOptions" }
+              ]
+            },
             "mangleProps": {
               "$ref": "#/$defs/ManglePropertiesOptions",
               "description": "Mangle matching property names. This currently requires a single JavaScript output chunk.\nRolldown throws an error when this option is used with multiple JavaScript chunks.\n\nReserve names accessed indirectly, through module namespace objects, or by code outside\nRolldown's minification.\nNumeric spellings, `__proto__`, `constructor`, and `prototype` are never mangled."
@@ -2702,7 +2715,7 @@
         },
         "entriesAware": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When `false` (default), all matching modules are merged into a single chunk.\nEvery entry that uses any of these modules must load the entire chunk — even\nmodules it doesn't need.\n\nWhen `true`, matching modules are grouped by which entries actually import them.\nModules shared by the same set of entries go into the same chunk, while modules\nshared by a different set go into a separate chunk. This way, each entry only\nloads the code it actually uses.\n\nExample: entries A, B, C all match a `\"vendor\"` group.\n- `moduleX` is used by A, B, C\n- `moduleY` is used by A, B only\n\nWith `entriesAware: false` → one `vendor.js` chunk with both modules; C loads `moduleY` unnecessarily.\nWith `entriesAware: true`  → `vendor.js` (moduleX, loaded by all) + `vendor2.js` (moduleY, loaded by A and B only).",
+          "description": "When `false` (default), all matching modules are merged into a single chunk.\nEvery entry that uses any of these modules must load the entire chunk — even\nmodules it doesn't need.\n\nWhen `true`, matching modules are grouped by which entries actually import them.\nModules shared by the same set of entries go into the same chunk, while modules\nshared by a different set go into a separate chunk. This way, each entry only\nloads the code it actually uses.\n\nExample: entries A, B, C all match a `\"vendor\"` group.\n- `moduleX` is used by A, B, C\n- `moduleY` is used by A, B only\n\nWith `entriesAware: false` → one `vendor` chunk with both modules; C loads `moduleY` unnecessarily.\nWith `entriesAware: true`  → `vendor~A~B~C` (moduleX, loaded by all) + `vendor~A~B` (moduleY, loaded by A and B only).",
           "default": false
         },
         "entriesAwareMergeThreshold": {
@@ -2712,19 +2725,19 @@
         },
         "includeDependenciesRecursively": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to include captured modules' dependencies.\n\nEnabling this option reduces the chance of generating circular chunks.\n\nIf you want to disable this behavior, it's recommended to both set\n- {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures}: `false | 'allow-extension'`\n- {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder}: `true`\n\nto avoid generating invalid chunks.",
+          "description": "Whether to include captured modules' dependencies.\n\nEnabling this option reduces the chance of generating circular chunks.\n\nIf you want to disable this behavior, it's recommended to enable\n{@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder} to avoid generating invalid chunks.\n\nWhen a group sets this to `false`, it supports setting\n{@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures} to `false` or `'allow-extension'`.\n`'strict'` requires `strictExecutionOrder`.\nRolldown rejects `'exports-only'` for these groups.\nIf the signature is omitted, Rolldown warns and uses `'allow-extension'`.",
           "default": true
         },
         "tags": {
           "type": "array",
           "items": { "const": "$initial" },
-          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nBuilt-in tags: `'$initial'` (module is statically imported by a user-defined entry or part of its dependency chain)."
+          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nTags only select the modules the group captures: with\n{@linkcode CodeSplittingGroup.includeDependenciesRecursivelyincludeDependenciesRecursively}\nenabled (the default), their dependencies join the group whatever their tags.\nSet it to `false` to keep only the tagged modules.\n\nBuilt-in tags: `'$initial'` (the module is loaded when a user-defined entry starts)."
         }
       },
       "required": ["name"],
       "additionalProperties": false
     },
-    "ExperimentalInlineCommonChunksOptions": {
+    "InlineChunksOptions": {
       "type": "object",
       "properties": {
         "maxSize": {
@@ -2734,7 +2747,8 @@
         },
         "maxDuplicatedSize": {
           "type": "number",
-          "description": "Keep a common chunk as a file when its size times the number of files beyond the first that\nwould print a copy reaches this value. Size is measured as for `maxSize`.\n\nMust be a non-negative safe integer or `Infinity`. `Infinity` removes the limit."
+          "description": "Keep a common chunk as a file when its size times the number of files beyond the first that\nwould print a copy reaches this value. Size is measured as for `maxSize`.\n\nMust be a non-negative safe integer or `Infinity`. `Infinity` removes the limit.",
+          "default": 51200
         },
         "exclude": {
           "anyOf": [
@@ -2779,9 +2793,14 @@
           "items": { "$ref": "#/$defs/CodeSplittingGroup" },
           "description": "Groups to be used for code splitting."
         },
+        "inlineChunks": {
+          "$ref": "#/$defs/InlineChunksOptions",
+          "description": "Inline small automatic common chunks into their consumers.\nThis duplicates code and adds runtime overhead.\n\nSet `maxSize` above `0` to enable it. Requires {@linkcode OutputOptions.formatoutput.format: 'es'}\nand an explicit {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures} of\n`false` to allow removing unused entry exports or `'exports-only'` to preserve them.\nRequires {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder},\nwhich is enabled automatically when omitted.\nIncompatible with {@linkcode OutputOptions.preserveModulesoutput.preserveModules}.\n\nWith `'exports-only'`, a shared chunk stays a file when it declares a binding that an entry exports.\n\nPlugins must support modules appearing in multiple output chunks. See the\n[Inline Chunks guide](https://rolldown.rs/in-depth/inline-chunks)\nfor behavior, tradeoffs and plugin compatibility."
+        },
         "experimentalInlineCommonChunks": {
-          "$ref": "#/$defs/ExperimentalInlineCommonChunksOptions",
-          "description": "Inline small automatic common chunks into their consumers to reduce the chunk count.\nThis duplicates code and adds runtime overhead.\n\nSet `maxSize` above `0` to enable it. Requires {@linkcode OutputOptions.formatoutput.format: 'es'}\nand an explicit {@linkcode InputOptions.preserveEntrySignaturespreserveEntrySignatures: false}.\nRequires {@linkcode OutputOptions.strictExecutionOrderstrictExecutionOrder},\nwhich is enabled automatically when omitted.\nIncompatible with {@linkcode OutputOptions.preserveModulesoutput.preserveModules}.\n\nPlugins must support modules appearing in multiple output chunks. See the\n[Inline Common Chunks guide](https://rolldown.rs/in-depth/inline-common-chunks)\nfor behavior, tradeoffs and plugin compatibility."
+          "$ref": "#/$defs/InlineChunksOptions",
+          "description": "Deprecated: Use [`inlineChunks`](https://rolldown.rs/reference/OutputOptions.codeSplitting#inlinechunks).",
+          "deprecated": true
         }
       },
       "required": [],
@@ -2790,10 +2809,7 @@
     "CommentsOptions": {
       "type": "object",
       "properties": {
-        "legal": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Comments that contain `@license`, `@preserve` or start with `//!` or `/*!`"
-        },
+        "legal": { "anyOf": [{ "const": false }, { "const": true }] },
         "annotation": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Comments that contain `@__PURE__`, `@__NO_SIDE_EFFECTS__` or `@vite-ignore`"
@@ -2946,7 +2962,7 @@
         },
         "sanitizeFileName": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to enable chunk name sanitization (removal of non-URL-safe characters like `\\0`, `?` and `*`).\n\nSet `false` to disable the sanitization. You can also provide a custom sanitization function.",
+          "description": "Whether to enable chunk name sanitization (replacement of non-URL-safe characters like `\\0`, `?` and `*` with `_`).\n\nSet `false` to disable the sanitization. You can also provide a custom sanitization function.",
           "default": true
         },
         "minify": {
@@ -3022,9 +3038,7 @@
           "deprecated": true
         },
         "legalComments": {
-          "anyOf": [{ "const": "none" }, { "const": "inline" }],
-          "description": "Controls how legal comments are preserved in the output.\n\n- `none`: no legal comments\n- `inline`: preserve legal comments that contain `@license`, `@preserve` or starts with `//!` `/*!`\n\nDeprecated: Use `comments.legal` instead. When both `legalComments` and `comments.legal` are set, `comments.legal` takes priority.",
-          "deprecated": true
+          "anyOf": [{ "const": "none" }, { "const": "inline" }]
         },
         "comments": {
           "anyOf": [
@@ -3079,7 +3093,7 @@
         },
         "strictExecutionOrder": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\nWithout this option, a module in an entry chunk runs after the common chunks that the entry imports, even when the entry imports it first. See [Respecting Execution Order doesn't take precedence](https://rolldown.rs/in-depth/automatic-code-splitting#respecting-execution-order-doesn-t-take-precedence).\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n{@linkcode CodeSplittingOptions.experimentalInlineCommonChunksexperimentalInlineCommonChunks}\nwith a `maxSize` above `0` turns this option on when it is omitted.",
+          "description": "Preserve source module execution order across generated chunks.\n\nWhen enabled, Rolldown wraps ESM modules so their bodies run in source order regardless of chunk placement. Interop wrappers for CommonJS and require-of-ESM modules are unchanged, and external modules are not affected. `experimental.onDemandWrapping` replaces wrap-all with a conservative plan derived from predicted chunk execution hazards.\n\nWithout this option, a module in an entry chunk runs after the common chunks that the entry imports, even when the entry imports it first. See [Respecting Execution Order doesn't take precedence](https://rolldown.rs/in-depth/automatic-code-splitting#respecting-execution-order-doesn-t-take-precedence).\n\n> [!WARNING]\n> Enabling this option increases bundle size because wrapped modules need runtime init helpers.\n\n[`inlineChunks`](https://rolldown.rs/reference/OutputOptions.codeSplitting#inlinechunks)\nwith a `maxSize` above `0` turns this option on when it is omitted.",
           "default": false
         },
         "strict": {
@@ -3617,9 +3631,9 @@
         },
         "jsx": {
           "anyOf": [
+            { "const": "preserve" },
             { "const": "react" },
             { "const": "react-jsx" },
-            { "const": "preserve" },
             { "const": "react-jsxdev" },
             { "const": "react-native" }
           ],
@@ -4269,6 +4283,22 @@
       "required": [],
       "additionalProperties": { "$ref": "#/$defs/Record_39f29bb5" }
     },
+    "VModelPropRules": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {},
+          "description": "Tried in order; the first that matches decides."
+        },
+        "nativeRules": {
+          "anyOf": [{}, {}],
+          "description": "Whether elements no rule matches follow `@vue/compiler-dom`'s `transformModel`; off when\n`experimentalModelPropName` is set, which replaces them."
+        }
+      },
+      "required": ["rules", "nativeRules"],
+      "additionalProperties": false
+    },
     "Partial_9f48503b": {
       "type": "object",
       "properties": {
@@ -4393,7 +4423,19 @@
           ],
           "additionalProperties": false
         },
-        "experimentalModelPropName": { "$ref": "#/$defs/Record_ab245659" }
+        "vModelPropName": {
+          "$ref": "#/$defs/Record_2f375fb3",
+          "description": "Prop that an argument-less `v-model` binds, keyed by tag, or `false` to bind none. Entries override\nthe built-in rules of native elements, which follow `@vue/compiler-dom`; other tags bind `modelValue`."
+        },
+        "experimentalModelPropName": {
+          "$ref": "#/$defs/Record_ab245659",
+          "description": "Deprecated: Use `vModelPropName`; removed in v4. Prop that an argument-less `v-model` binds, keyed by prop\nname, then by tag; a tag maps to `true` or to the attribute values it must carry. The `''` prop name binds\nno prop. Setting it replaces the built-in rules of native elements; unset, it resolves to its old default.",
+          "deprecated": true
+        },
+        "vModelPropRules": {
+          "$ref": "#/$defs/VModelPropRules",
+          "description": "What an argument-less `v-model` binds, resolved from `vModelPropName` and `experimentalModelPropName`;\ncodegen reads only this."
+        }
       },
       "required": [],
       "additionalProperties": false
@@ -4467,11 +4509,11 @@
         },
         "moduleUrl": {
           "type": "string",
-          "description": "A `file://` URL of the TypeScript module that provides the TypeScript Go API.\n\nUse `import.meta.resolve()` to select an npm alias or another compatible\nTypeScript module."
+          "description": "A `file://` URL of the TypeScript module that provides the TypeScript 7 API.\n\nUse `import.meta.resolve()` to select an npm alias or another compatible\nTypeScript module."
         },
         "path": {
           "type": "string",
-          "description": "Path passed to the TypeScript Go API as `tsserverPath`.\nWith the deprecated TypeScript 7.0 backend, the `tsgo` executable to run."
+          "description": "Path passed to the TypeScript 7 API as `tsserverPath`.\nWith the deprecated TypeScript 7.0 backend, the `tsgo` executable to run."
         },
         "vfs": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -4556,7 +4598,7 @@
             { "const": "tsrs" },
             { "$ref": "#/$defs/Generator" }
           ],
-          "description": "The generator used to produce declaration files.\n\n- `'tsc'` supports the full TypeScript type system.\n- `'oxc'` is faster but requires code compatible with\n  [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).\n- `'tsgo'` uses the experimental TypeScript Go API.\n- `'tsrs'` uses the highly experimental [tsrs](https://github.com/oxc-project/tsrs)\n  API, a Rust port of TypeScript Go. Only the latest `tsrs` release is\n  supported. It is never selected automatically.\n- A custom {@link Generator} implementation can be provided directly.\n\nWhen omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,\n`'tsgo'` when TypeScript exposes the declaration emit API or is 7.0\n(deprecated CLI backend), and `'tsc'` otherwise. Volar-based custom languages require `'tsc'`."
+          "description": "The generator used to produce declaration files.\n\n- `'tsc'` supports the full TypeScript type system.\n- `'oxc'` is faster but requires code compatible with\n  [`isolatedDeclarations`](https://www.typescriptlang.org/tsconfig/#isolatedDeclarations).\n- `'tsgo'` uses the declaration emit API of TypeScript 7.1.\n- `'tsrs'` uses the experimental [tsrs](https://github.com/oxc-project/tsrs)\n  API, a Rust port of TypeScript 7. Requires tsrs 7.1. It is never\n  selected automatically.\n- A custom {@link Generator} implementation can be provided directly.\n\nWhen omitted, the plugin selects `'oxc'` for `isolatedDeclarations`,\n`'tsgo'` when TypeScript exposes the declaration emit API or is 7.0\n(deprecated CLI backend), and `'tsc'` otherwise. Volar-based custom languages require `'tsc'`."
         },
         "entry": {
           "anyOf": [
@@ -4611,7 +4653,7 @@
         },
         "logger": {
           "$ref": "#/$defs/Logger",
-          "description": "Logger used for plugin messages."
+          "description": "Logger used for plugin messages. Without one, messages of the build are\nreported as Rolldown logs, and messages of resolving options are printed to\nthe console."
         },
         "emitJs": {
           "anyOf": [{ "const": false }, { "const": true }],
@@ -4632,11 +4674,11 @@
         },
         "tsgo": {
           "$ref": "#/$defs/TsgoOptions",
-          "description": "**[Experimental]** Options for the TypeScript Go generator."
+          "description": "Options for the TypeScript 7 generator."
         },
         "tsrs": {
           "$ref": "#/$defs/TsrsOptions",
-          "description": "**[Highly experimental]** Options for the tsrs generator.\nOnly the latest `tsrs` release is supported."
+          "description": "**[Experimental]** Options for the tsrs generator. Requires tsrs 7.1."
         },
         "customLanguages": {
           "type": "array",
@@ -5058,7 +5100,7 @@
         }
       ]
     },
-    "Omit": {
+    "Omit_92bc07af": {
       "type": "object",
       "properties": {
         "css": {
@@ -5267,12 +5309,7 @@
             { "const": true },
             { "const": "content" }
           ],
-          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
-          "default": true
-        },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
+          "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
           "default": true
         },
         "outputOptions": {
@@ -5398,6 +5435,12 @@
           ],
           "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
           "deprecated": true
+        },
+        "cjsDefault": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+          "deprecated": true,
+          "default": true
         }
       },
       "required": [],
@@ -5406,13 +5449,13 @@
     "Partial": {
       "type": "object",
       "properties": {
-        "es": { "$ref": "#/$defs/Omit" },
-        "cjs": { "$ref": "#/$defs/Omit" },
-        "esm": { "$ref": "#/$defs/Omit" },
-        "module": { "$ref": "#/$defs/Omit" },
-        "commonjs": { "$ref": "#/$defs/Omit" },
-        "iife": { "$ref": "#/$defs/Omit" },
-        "umd": { "$ref": "#/$defs/Omit" }
+        "es": { "$ref": "#/$defs/Omit_92bc07af" },
+        "cjs": { "$ref": "#/$defs/Omit_92bc07af" },
+        "esm": { "$ref": "#/$defs/Omit_92bc07af" },
+        "module": { "$ref": "#/$defs/Omit_92bc07af" },
+        "commonjs": { "$ref": "#/$defs/Omit_92bc07af" },
+        "iife": { "$ref": "#/$defs/Omit_92bc07af" },
+        "umd": { "$ref": "#/$defs/Omit_92bc07af" }
       },
       "required": [],
       "additionalProperties": false

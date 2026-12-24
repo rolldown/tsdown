@@ -1,6 +1,8 @@
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { getModuleIdsHash } from './output.ts'
+import { getModuleIdsHash, resolveChunkFilename } from './output.ts'
+import type { ResolvedConfig } from '../config/types.ts'
+import type { PreRenderedChunk } from 'rolldown'
 
 describe('getModuleIdsHash', () => {
   const posixHash = getModuleIdsHash(
@@ -62,4 +64,23 @@ describe('getModuleIdsHash', () => {
     expect(getModuleIdsHash(ids, '/project', 'base36')).toMatch(/^[\da-z]{8}$/)
     expect(getModuleIdsHash(ids, '/project', 'base64')).toMatch(/^[\w-]{8}$/)
   })
+})
+
+test('chunks without modules fall back to the content hash', () => {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  const config = {
+    hash: true,
+    cwd: '/project',
+    fixedExtension: true,
+  } as ResolvedConfig
+  const [, chunkFileNames] = resolveChunkFilename(config, {}, 'es', false)
+  const name = (moduleIds: string[]) =>
+    typeof chunkFileNames === 'function'
+      ? chunkFileNames({
+          name: 'add',
+          moduleIds,
+        } as unknown as PreRenderedChunk)
+      : chunkFileNames
+  expect(name([])).toBe('[name]-[hash].mjs')
+  expect(name(['/project/src/add.ts'])).toMatch(/^\[name\]-[0-9a-f]{8}\.mjs$/)
 })

@@ -4,7 +4,11 @@ import {
   resolveConfig as _resolveConfig,
   type InlineConfig,
 } from '../config/index.ts'
-import { flattenPlugins, type TsdownPlugin } from './plugin.ts'
+import {
+  flattenPlugins,
+  type TsdownPlugin,
+  type TsdownPluginOption,
+} from './plugin.ts'
 import type { Plugin } from 'rolldown'
 
 const watch = {
@@ -189,6 +193,40 @@ describe('tsdownConfig hook', () => {
         tsconfig: false,
       })
       expect(configs).toHaveLength(1)
+    } finally {
+      restoreCwd()
+    }
+  })
+
+  test('a plugin pushed for one format does not reach the other formats', async (context) => {
+    const plugin: TsdownPlugin = {
+      name: 'push',
+      tsdownConfig(config) {
+        ;(config.plugins as TsdownPluginOption[]).push({
+          name: `pushed-${config.format}`,
+        })
+      },
+    }
+    const { testDir } = await writeFixtures(context, { 'index.ts': '' })
+    const restoreCwd = chdir(testDir)
+    try {
+      const { configs } = await resolveConfig({
+        entry: 'index.ts',
+        format: { esm: {}, cjs: {} },
+        plugins: [plugin],
+        config: false,
+        logLevel: 'silent',
+        tsconfig: false,
+      })
+      const names = await Promise.all(
+        configs.map(async (config) =>
+          (await flattenPlugins(config.plugins)).map(({ name }) => name),
+        ),
+      )
+      expect(names).toEqual([
+        ['push', 'pushed-esm'],
+        ['push', 'pushed-cjs'],
+      ])
     } finally {
       restoreCwd()
     }

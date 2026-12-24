@@ -222,7 +222,6 @@ export function DepsPlugin(
           shouldExternal = shouldExternal[0]
         }
         const nodeBuiltinModule = isBuiltin(id)
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
         const moduleSideEffects = nodeBuiltinModule ? false : undefined
 
         debug('shouldExternal: %o = %o', id, shouldExternal)
@@ -251,19 +250,30 @@ export function DepsPlugin(
         const deps = new Set<string>()
         const importers = new Map<string, Set<string>>()
         const errors: string[] = []
-        const moduleIds = [...this.getModuleIds()].filter(
-          (id) => platform !== 'node' || !isBuiltin(id),
+        const chunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk',
         )
+        const importableIds: string[] = []
+        if (onlyImport) {
+          const bundledFiles = new Set(
+            chunks
+              .flatMap((chunk) => chunk.moduleIds)
+              .filter((id) => path.isAbsolute(id)),
+          )
+          for (const id of this.getModuleIds()) {
+            // bundled files are never imported by their absolute path
+            if (bundledFiles.has(id)) continue
+            if (platform !== 'node' || !isBuiltin(id)) importableIds.push(id)
+          }
+        }
 
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type === 'asset') continue
-
+        for (const chunk of chunks) {
           // externalized deps
           if (
             onlyImport &&
             chunk.code &&
             // fast check to avoid parsing all chunks
-            moduleIds.some((id) => chunk.code.includes(id))
+            importableIds.some((id) => chunk.code.includes(id))
           ) {
             const { program } = await parse(chunk.fileName, chunk.code)
             for (const source of collectImportSources(program)) {
@@ -407,7 +417,6 @@ export function DepsPlugin(
         const resolvedDep =
           shouldResolveDepSubpath &&
           (await resolveDepSubpath(id, resolve, pkgJsonCache))
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
         return resolvedDep ? [true, resolvedDep] : true
       }
       const resolved = await resolve()
@@ -421,7 +430,6 @@ export function DepsPlugin(
         const resolvedDep =
           shouldResolveDepSubpath &&
           (await resolveDepSubpath(id, resolve, pkgJsonCache))
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
         return resolvedDep ? [true, resolvedDep] : true
       }
 

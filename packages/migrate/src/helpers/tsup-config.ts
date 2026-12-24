@@ -32,7 +32,6 @@ const PROPERTY_RENAMES: Record<string, string> = {
   esbuildPlugins: 'plugins',
   outExtension: 'outExtensions',
   publicDir: 'copy',
-  cjsInterop: 'cjsDefault',
 }
 
 // Properties to move under `deps` namespace: oldName -> newNameUnderDeps
@@ -157,6 +156,12 @@ export function transformTsupConfig(
   })
   for (const node of bundleTruePairs) {
     edits.push(node.replace(''))
+  }
+
+  // cjsInterop is the default behavior in tsdown
+  const cjsInteropPair = findPropertyPair('cjsInterop')
+  if (cjsInteropPair) {
+    edits.push(cjsInteropPair.replace(''))
   }
 
   // 5. Transform bundle: false -> unbundle: true

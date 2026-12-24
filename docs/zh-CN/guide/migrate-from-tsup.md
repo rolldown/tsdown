@@ -74,7 +74,7 @@ npx tsdown-migrate --yes --no-install
 | tsup                       | tsdown                        | 说明                          |
 | -------------------------- | ----------------------------- | ----------------------------- |
 | `entryPoints`              | `entry`                       | 在 tsup 中也已弃用            |
-| `cjsInterop`               | `cjsDefault`                  | CJS 默认导出处理              |
+| `cjsInterop`               | _（移除）_                    | tsdown 的默认行为             |
 | `esbuildPlugins`           | `plugins`                     | 现使用 Rolldown/Unplugin 插件 |
 | `outExtension`             | `outExtensions`               | 自定义输出扩展名              |
 | `skipNodeModulesBundle`    | `deps: { neverBundle: true }` | 外部化所有依赖                |

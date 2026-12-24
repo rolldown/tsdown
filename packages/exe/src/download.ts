@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { chmod, mkdir, rename } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rename } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { Readable } from 'node:stream'
@@ -22,6 +22,8 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 const debug = createDebug('tsdown:exe:download')
 
 const shasumsManifestCache = new Map<string, Promise<Map<string, string>>>()
+// Concurrent builds in one process share a single download per binary
+const pendingBinaries = new Map<string, Promise<string>>()
 
 const RE_NEWLINE = /\r?\n/
 const RE_WHITESPACE = /\s/
@@ -47,6 +49,22 @@ export async function resolveNodeBinary(
   const cachedPath = getCachedBinaryPath(target)
   debug('Cache path: %s', cachedPath)
 
+  let pending = pendingBinaries.get(cachedPath)
+  if (!pending) {
+    pending = cacheNodeBinary(target, options, cachedPath, logger).finally(() =>
+      pendingBinaries.delete(cachedPath),
+    )
+    pendingBinaries.set(cachedPath, pending)
+  }
+  return pending
+}
+
+async function cacheNodeBinary(
+  target: ExeTarget,
+  options: ExeExtensionOptions,
+  cachedPath: string,
+  logger?: Logger,
+): Promise<string> {
   if (await fsExists(cachedPath)) {
     debug('Cache hit: %s', cachedPath)
     logger?.info(
@@ -65,21 +83,30 @@ export async function resolveNodeBinary(
   await mkdir(path.dirname(cachedPath), { recursive: true })
 
   const ext = getArchiveExtension(target.platform)
-  const archivePath = `${cachedPath}.download.${ext}`
+  const archivePath = `${cachedPath}.${randomUUID()}.download.${ext}`
 
   await downloadArchive(url, archivePath, target.nodeVersion)
 
+  const extractDir = await mkdtemp(`${cachedPath}.tmp-`)
   try {
-    await extractBinary(archivePath, cachedPath, target)
+    const extractedPath = await extractBinary(archivePath, extractDir, target)
 
     if (target.platform !== 'win') {
-      await chmod(cachedPath, 0o755)
+      await chmod(extractedPath, 0o755)
+    }
+    try {
+      await rename(extractedPath, cachedPath)
+    } catch (error) {
+      // On Windows, renaming onto a binary another build has open fails.
+      // That build already cached a complete binary, so use it.
+      if (!(await fsExists(cachedPath))) throw error
     }
 
     debug('Binary cached at: %s', cachedPath)
     logger?.info(`Cached Node.js binary at: ${cachedPath}`)
   } finally {
     await fsRemove(archivePath)
+    await fsRemove(extractDir)
   }
 
   return cachedPath
@@ -205,11 +232,10 @@ async function verifyArchiveChecksum(
 
 async function extractBinary(
   archivePath: string,
-  targetBinaryPath: string,
+  outDir: string,
   target: ExeTarget,
-): Promise<void> {
+): Promise<string> {
   const binaryInArchive = getBinaryPathInArchive(target)
-  const outDir = path.dirname(targetBinaryPath)
   debug('Extracting %s from archive to %s', binaryInArchive, outDir)
 
   const { command, args } = getExtractCommand(
@@ -233,12 +259,7 @@ async function extractBinary(
   }
 
   // tar --strip-components and unzip -j extract to outDir/node[.exe]
-  // Rename if the final filename doesn't match.
-  const extractedName = target.platform === 'win' ? 'node.exe' : 'node'
-  const extractedPath = path.join(outDir, extractedName)
-  if (extractedPath !== targetBinaryPath) {
-    await rename(extractedPath, targetBinaryPath)
-  }
+  return path.join(outDir, target.platform === 'win' ? 'node.exe' : 'node')
 }
 
 export function getExtractCommand(

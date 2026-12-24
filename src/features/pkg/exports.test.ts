@@ -169,6 +169,23 @@ describe('generateExports', () => {
     `)
   })
 
+  test('single entry in one format, multiple entries in the other', async ({
+    expect,
+  }) => {
+    const { exports, main, module } = await generateExports({
+      es: [genChunk('index.js'), genChunk('utils.js')],
+      cjs: [genChunk('plugin.cjs')],
+    })
+    expect(exports).toEqual({
+      '.': './index.js',
+      './plugin': './plugin.cjs',
+      './utils': './utils.js',
+      './package.json': './package.json',
+    })
+    expect(main).toBe('./index.js')
+    expect(module).toBe('./index.js')
+  })
+
   test('dts', async ({ expect }) => {
     const results = generateExports({
       es: [genChunk('foo.js'), genChunk('foo.d.ts')],

@@ -1331,24 +1331,21 @@ describe('css', () => {
     })
 
     // Fails: Lightning CSS treats URL fragments as part of the file path.
-    test.fails(
-      'duplicate imports with different fragments',
-      async (context) => {
-        // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
-        // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
-        const { fileMap } = await testBuild({
-          context,
-          files: {
-            'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
-            'a.css': `.box { background-color: green; }`,
-            'b.css': `.box { background-color: red; }`,
-          },
-          options: { entry: ['style.css'] },
-        })
-        expect(fileMap['style.css']).toContain('green')
-        expect(fileMap['style.css']).toContain('red')
-      },
-    )
+    test.fails('duplicate imports with different fragments', async (context) => {
+      // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
+      // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
+          'a.css': `.box { background-color: green; }`,
+          'b.css': `.box { background-color: red; }`,
+        },
+        options: { entry: ['style.css'] },
+      })
+      expect(fileMap['style.css']).toContain('green')
+      expect(fileMap['style.css']).toContain('red')
+    })
   })
 
   describe('case insensitivity', () => {

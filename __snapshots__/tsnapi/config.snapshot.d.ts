@@ -23,6 +23,7 @@ export interface UserConfig {
   plugins?: TsdownPluginOption;
   inputOptions?: InputOptions | ((_: InputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
+    config: ResolvedConfig;
   }) => Awaitable<InputOptions | void | null>);
   format?: Format | Format[] | Partial<Record<Format, Omit<UserConfig, "format" | "workspace">>>;
   globalName?: string;
@@ -38,9 +39,9 @@ export interface UserConfig {
   fixedExtension?: boolean;
   outExtensions?: OutExtensionFactory;
   hash?: boolean | "content";
-  cjsDefault?: boolean;
   outputOptions?: OutputOptions | ((_: OutputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
+    config: ResolvedConfig;
   }) => Awaitable<OutputOptions | void | null>);
   cwd?: string;
   name?: string;
@@ -67,6 +68,7 @@ export interface UserConfig {
   workspace?: Workspace | Arrayable<string> | true;
   external?: ExternalOption;
   noExternal?: Arrayable<string | RegExp> | NoExternalFn;
+  cjsDefault?: boolean;
 }
 export interface UserConfigFnContext {
   ci: boolean;

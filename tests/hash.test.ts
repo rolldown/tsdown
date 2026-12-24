@@ -176,3 +176,102 @@ test("hash: 'content' renames chunks when content changes", async (context) => {
   expect(sharedChunks(after)).toHaveLength(1)
   expect(sharedChunks(after)).not.toEqual(sharedChunks(before))
 })
+
+describe('configs sharing an outDir', () => {
+  // #1178: the runtime's code depends on the platform
+  test('the runtime chunk uses a content hash', async (context) => {
+    const { outputDir } = await testBuild({
+      context,
+      files: {
+        'node_modules/legacy/package.json': JSON.stringify({
+          name: 'legacy',
+          main: 'index.js',
+        }),
+        'node_modules/legacy/index.js': `
+          var dep = typeof require === 'function' ? require('optional-dep') : null
+          module.exports = function legacy() { return !!dep }
+        `,
+        ...Object.fromEntries(
+          ['browser', 'browser2', 'node', 'node2'].map((name) => [
+            `${name}.ts`,
+            `import legacy from 'legacy'\nexport const ${name} = legacy()`,
+          ]),
+        ),
+        'tsdown.config.ts': `
+          const deps = { alwaysBundle: ['legacy'] }
+          const fixedExtension = true
+          export default [
+            { entry: ['browser.ts', 'browser2.ts'], platform: 'browser', deps, fixedExtension },
+            { entry: ['node.ts', 'node2.ts'], platform: 'node', deps, fixedExtension },
+          ]
+        `,
+      },
+      options: {
+        entry: undefined,
+        config: 'tsdown.config.ts',
+        logLevel: 'warn',
+      },
+      snapshot: false,
+    })
+    const outputFiles = await readdir(outputDir)
+    const runtimeChunks = outputFiles.filter((file) =>
+      file.startsWith('legacy-'),
+    )
+    expect(runtimeChunks).toHaveLength(2)
+  })
+
+  test('warns when configs write different content to the same file', async (context) => {
+    const entries = Object.fromEntries(
+      ['a', 'b', 'c', 'd'].map((name) => [
+        `${name}.ts`,
+        `import { shared } from './shared.ts'\nexport const ${name} = shared`,
+      ]),
+    )
+    await testBuild({
+      context,
+      files: {
+        ...entries,
+        'shared.ts': `export function shared(): string {\n  return __VALUE__\n}`,
+        'tsdown.config.ts': `
+          export default [
+            { entry: ['a.ts', 'b.ts'], define: { __VALUE__: '"one"' } },
+            { entry: ['c.ts', 'd.ts'], define: { __VALUE__: '"two"' } },
+          ]
+        `,
+      },
+      options: {
+        entry: undefined,
+        config: 'tsdown.config.ts',
+        logLevel: 'warn',
+      },
+      snapshot: false,
+    })
+    expect(
+      "Use a separate `outDir` for each config, or set `hash: 'content'`.",
+    ).toHaveBeenWarned()
+  })
+
+  test('warns when configs write different entries to the same file', async (context) => {
+    await testBuild({
+      context,
+      files: {
+        'index.ts': `export const value: string = __VALUE__`,
+        'tsdown.config.ts': `
+          export default [
+            { entry: 'index.ts', define: { __VALUE__: '"one"' } },
+            { entry: 'index.ts', define: { __VALUE__: '"two"' } },
+          ]
+        `,
+      },
+      options: {
+        entry: undefined,
+        config: 'tsdown.config.ts',
+        logLevel: 'warn',
+      },
+      snapshot: false,
+    })
+    expect(
+      'write different content to the same file:\n  - dist/index.mjs\nUse a separate `outDir` for each config.',
+    ).toHaveBeenWarned()
+  })
+})

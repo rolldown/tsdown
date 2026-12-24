@@ -234,7 +234,7 @@ export default defineConfig({
 | `oxc` | `boolean` | Use oxc-transform for fast generation |
 | `tsconfig` | `string` | Path to tsconfig file |
 | `resolver` | `'oxc' \| 'tsc'` | Module resolver: `'oxc'` (default, fast) or `'tsc'` (more compatible) |
-| `cjsDefault` | `boolean` | CJS default export handling |
+| `cjsDefault` | `boolean` | Use `export =` for a single default export in `.d.cts` (default: `true`) |
 | `sideEffects` | `boolean` | Preserve side effects in declarations |
 
 ## Tips

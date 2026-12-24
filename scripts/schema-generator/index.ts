@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import oxfmtConfig from '@sxzz/eslint-config/oxfmt'
 import { toJsonSchema, type JsonSchema } from '@valibot/to-json-schema'
-import prettier from 'prettier'
+import { format } from 'oxfmt'
 import ts from 'typescript'
 import * as v from 'valibot'
 
@@ -130,10 +131,16 @@ export async function generateSchema(
       throw new Error(`Schema is stale: ${resolvedOutputPath}`)
     }
   } else {
-    const formatted = await prettier.format(JSON.stringify(expected), {
-      filepath: resolvedOutputPath,
-    })
-    writeFileSync(resolvedOutputPath, formatted)
+    const { ignorePatterns: _, ...formatOptions } = oxfmtConfig
+    const { code, errors } = await format(
+      resolvedOutputPath,
+      JSON.stringify(expected),
+      formatOptions,
+    )
+    if (errors.length) {
+      throw new Error(`Failed to format schema: ${errors[0].message}`)
+    }
+    writeFileSync(resolvedOutputPath, code)
   }
 }
 
@@ -413,7 +420,7 @@ class TypeConverter {
 
   private isModuleType(type: ts.Type): boolean {
     const symbol = type.getSymbol()
-    return symbol ? Boolean(symbol.flags & ts.SymbolFlags.ValueModule) : false
+    return Boolean(symbol && symbol.flags & ts.SymbolFlags.ValueModule)
   }
 }
 
