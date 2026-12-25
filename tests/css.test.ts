@@ -1311,6 +1311,22 @@ describe('css', () => {
       )
       expect(fileMap['style.css']).toContain('.local')
     })
+
+    test.for([true, false])(
+      'preserved imports are hoisted above other stylesheets with minify=%s',
+      async (minify, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'; import './b.css'`,
+            'a.css': `.a { color: red }`,
+            'b.css': `@import "https://www.example.com/style.css";\n.b { color: blue }`,
+          },
+          options: { css: { transformer: 'postcss', minify } },
+        })
+        expect(fileMap['style.css']).toMatch(/^@import/)
+      },
+    )
   })
 
   describe('@import url fragments', () => {

@@ -1,7 +1,7 @@
 import { transformWithLightningCSS } from './lightningcss.ts'
 import { defaultCssBundleName, type ResolvedCssOptions } from './options.ts'
 import { removePureCssChunks } from './pure-chunk.ts'
-import { toCssFileName } from './utils.ts'
+import { joinCss, toCssFileName } from './utils.ts'
 import type { Plugin } from 'rolldown'
 
 export type CssStyles = Map<string, string>
@@ -36,13 +36,14 @@ export function CssPostPlugin(
       if (styles.size === 0) return
       if (config.splitting) return
 
-      let chunkCSS = ''
+      const codes: string[] = []
       for (const id of Object.keys(chunk.modules)) {
         const code = styles.get(id)
         if (code) {
-          chunkCSS += code
+          codes.push(code)
         }
       }
+      let chunkCSS = joinCss(codes)
       if (!chunkCSS) return
 
       if (chunkCSS.length > 0 && !chunkCSS.endsWith('\n')) {
@@ -58,13 +59,14 @@ export function CssPostPlugin(
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
 
-          let chunkCSS = ''
+          const codes: string[] = []
           for (const id of chunk.moduleIds) {
             const code = styles.get(id)
             if (code) {
-              chunkCSS += code
+              codes.push(code)
             }
           }
+          let chunkCSS = joinCss(codes)
           if (!chunkCSS) continue
 
           if (!chunkCSS.endsWith('\n')) {
@@ -81,7 +83,7 @@ export function CssPostPlugin(
           })
         }
       } else if (collectedCSS.length > 0) {
-        let allCSS = collectedCSS.join('')
+        let allCSS = joinCss(collectedCSS)
         if (allCSS) {
           allCSS = await finalizeCss(allCSS)
           this.emitFile({

@@ -25,6 +25,42 @@ export function escapeRegex(str: string): string {
   return str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
+const STRING = String.raw`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'`
+const COMMENT = String.raw`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/`
+// An at-rule statement ends at a semicolon that's not escaped, in quotes or in parentheses
+const STATEMENT = String.raw`(?:[^;{}"'(\\]|\\.|${STRING}|\((?:[^)"'\\]|\\.|${STRING})*\))*`
+// Leading `@charset`, `@layer` statements and `@import` rules of a stylesheet,
+// the last of which may omit its semicolon
+const RE_IMPORT_PRELUDE = new RegExp(
+  String.raw`^(?:(?:\s|${COMMENT})*@(?:charset|import|layer)\b${STATEMENT}(?:;|$))*\n?`,
+  'i',
+)
+const RE_HAS_IMPORT = new RegExp(
+  String.raw`^(?:\s|${COMMENT}|@(?:charset|layer)\b${STATEMENT};)*@import\b`,
+  'i',
+)
+const RE_MISSING_SEMICOLON = /(?<=[^;\s])\s*$/
+
+/**
+ * Concatenate the CSS of multiple files. `@import` must precede all other
+ * rules, so the leading at-rules of a file that has `@import` are hoisted
+ * above the rules of the files before it.
+ */
+export function joinCss(codes: string[]): string {
+  let head = ''
+  let body = ''
+  for (const code of codes) {
+    const prelude = RE_IMPORT_PRELUDE.exec(code)![0]
+    if (!body || RE_HAS_IMPORT.test(prelude)) {
+      head += prelude.replace(RE_MISSING_SEMICOLON, ';\n')
+      body += code.slice(prelude.length)
+    } else {
+      body += code
+    }
+  }
+  return head + body
+}
+
 /**
  * Match the module request of a pure CSS chunk in generated code, capturing
  * the parts around the path:
