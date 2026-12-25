@@ -157,6 +157,7 @@ const users = computed(() => {
 
     <ClientOnly>
       <Marquee
+        v-slot="{ clone }"
         :velocity="40"
         class="dark-zebra-pattern"
         w-full
@@ -169,6 +170,8 @@ const users = computed(() => {
             v-for="user of users"
             :key="user.name"
             :href="user.url"
+            :tabindex="clone ? -1 : undefined"
+            draggable="false"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -176,6 +179,7 @@ const users = computed(() => {
               v-if="user.logo.startsWith('https://')"
               :src="user.logo"
               :alt="user.name"
+              draggable="false"
               :class="user.class || 'h6'"
             />
             <div v-else :class="[user.logo, user.class || 'text-3xl']" />
@@ -205,8 +209,8 @@ const users = computed(() => {
     45deg,
     transparent,
     transparent 10px,
-    rgb(0 0 0/ 0.05) 10px,
-    rgb(0 0 0/ 0.05) 20px
+    rgb(0 0 0 / 0.05) 10px,
+    rgb(0 0 0 / 0.05) 20px
   );
 }
 </style>

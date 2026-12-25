@@ -30,7 +30,17 @@ const debug = createDebug('tsdown:deps')
 const RE_PACKAGE_SPECIFIER =
   /^(?:@[a-z0-9-][a-z0-9-._]*\/)?[a-z0-9-][a-z0-9-._]*(?:\/|$)/
 
+/**
+ * `?inline` CSS is embedded as a string, so it can't stay an external import.
+ */
+const RE_CSS_INLINE = /\.(?:css|less|sass|scss|styl|stylus)\?(?:.*&)?inline\b/
+
+const RE_BARE_SPECIFIER = /^[^.]/
+const RE_ANY = /./
+const RE_LEADING_AT = /^@/
+
 type ResolveFn = () => Promise<ResolvedId | null>
+type PkgJsonCache = Map<string, Promise<Record<string, any> | undefined>>
 
 export type NoExternalFn = (
   id: string,
@@ -185,11 +195,15 @@ export function DepsPlugin(
   tsdownBundle: TsdownBundle,
 ): Plugin {
   const deps = pkg && Array.from(getProductionDeps(pkg))
+  const pkgJsonCache: PkgJsonCache = new Map()
 
   return {
     name: 'tsdown:deps',
+    buildStart() {
+      pkgJsonCache.clear()
+    },
     resolveId: {
-      filter: [include(and(id(/^[^.]/), importerId(/./)))],
+      filter: [include(and(id(RE_BARE_SPECIFIER), importerId(RE_ANY)))],
       async handler(id, importer, extraOptions) {
         if (extraOptions.isEntry) return
         typeAssert(importer)
@@ -208,7 +222,6 @@ export function DepsPlugin(
           shouldExternal = shouldExternal[0]
         }
         const nodeBuiltinModule = isBuiltin(id)
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
         const moduleSideEffects = nodeBuiltinModule ? false : undefined
 
         debug('shouldExternal: %o = %o', id, shouldExternal)
@@ -237,19 +250,30 @@ export function DepsPlugin(
         const deps = new Set<string>()
         const importers = new Map<string, Set<string>>()
         const errors: string[] = []
-        const moduleIds = [...this.getModuleIds()].filter(
-          (id) => platform !== 'node' || !isBuiltin(id),
+        const chunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk',
         )
+        const importableIds: string[] = []
+        if (onlyImport) {
+          const bundledFiles = new Set(
+            chunks
+              .flatMap((chunk) => chunk.moduleIds)
+              .filter((id) => path.isAbsolute(id)),
+          )
+          for (const id of this.getModuleIds()) {
+            // bundled files are never imported by their absolute path
+            if (bundledFiles.has(id)) continue
+            if (platform !== 'node' || !isBuiltin(id)) importableIds.push(id)
+          }
+        }
 
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type === 'asset') continue
-
+        for (const chunk of chunks) {
           // externalized deps
           if (
             onlyImport &&
             chunk.code &&
             // fast check to avoid parsing all chunks
-            moduleIds.some((id) => chunk.code.includes(id))
+            importableIds.some((id) => chunk.code.includes(id))
           ) {
             const { program } = await parse(chunk.fileName, chunk.code)
             for (const source of collectImportSources(program)) {
@@ -271,7 +295,7 @@ export function DepsPlugin(
           // inlined deps
           for (const id of chunk.moduleIds) {
             if (id === shimFile) continue
-            const parsed = await readBundledDepInfo(id)
+            const parsed = await readBundledDepInfo(id, pkgJsonCache)
             if (!parsed) continue
 
             deps.add(parsed.name)
@@ -363,6 +387,7 @@ export function DepsPlugin(
     if (alwaysBundle?.(id, importer)) {
       return 'no-external'
     }
+    if (RE_CSS_INLINE.test(id)) return false
 
     // `neverBundle: true`: imports that follow npm package naming
     // conventions are externalized as written, without resolving them
@@ -383,8 +408,8 @@ export function DepsPlugin(
       }
       if (RE_PACKAGE_SPECIFIER.test(id)) {
         const resolvedDep =
-          shouldResolveDepSubpath && (await resolveDepSubpath(id, resolve))
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
+          shouldResolveDepSubpath &&
+          (await resolveDepSubpath(id, resolve, pkgJsonCache))
         return resolvedDep ? [true, resolvedDep] : true
       }
       const resolved = await resolve()
@@ -396,8 +421,8 @@ export function DepsPlugin(
     if (deps) {
       if (deps.includes(id) || deps.some((dep) => id.startsWith(`${dep}/`))) {
         const resolvedDep =
-          shouldResolveDepSubpath && (await resolveDepSubpath(id, resolve))
-        // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
+          shouldResolveDepSubpath &&
+          (await resolveDepSubpath(id, resolve, pkgJsonCache))
         return resolvedDep ? [true, resolvedDep] : true
       }
 
@@ -474,30 +499,45 @@ export function parseNodeModulesPath(
   return [name, subpath, root]
 }
 
+function readPkgJson(
+  pkgJsonPath: string,
+  cache: PkgJsonCache,
+): Promise<Record<string, any> | undefined> {
+  let pkgJson = cache.get(pkgJsonPath)
+  if (!pkgJson) {
+    pkgJson = readFile(pkgJsonPath, 'utf8')
+      .then((content) => JSON.parse(content))
+      .catch(() => undefined)
+    cache.set(pkgJsonPath, pkgJson)
+  }
+  return pkgJson
+}
+
 async function readBundledDepInfo(
   moduleId: string,
+  pkgJsonCache: PkgJsonCache,
 ): Promise<{ name: string; pkgName: string; version: string } | undefined> {
   const parsed = parseNodeModulesPath(moduleId)
   if (!parsed) return
 
   const [name, , root] = parsed
 
-  try {
-    const json = JSON.parse(
-      await readFile(path.join(root, 'package.json'), 'utf8'),
-    )
-    return { name, pkgName: json.name, version: json.version }
-  } catch {}
+  const json = await readPkgJson(path.join(root, 'package.json'), pkgJsonCache)
+  return json && { name, pkgName: json.name, version: json.version }
 }
 
 export function getTypesPackageName(id: string): string | undefined {
   const name = parsePackageSpecifier(id)[0]
   if (!name) return
 
-  return `@types/${name.replace(/^@/, '').replace('/', '__')}`
+  return `@types/${name.replace(RE_LEADING_AT, '').replace('/', '__')}`
 }
 
-async function resolveDepSubpath(id: string, resolve: ResolveFn) {
+async function resolveDepSubpath(
+  id: string,
+  resolve: ResolveFn,
+  pkgJsonCache: PkgJsonCache,
+) {
   const parts = id.split('/')
   // ignore scope
   if (parts[0][0] === '@') parts.shift()
@@ -507,15 +547,8 @@ async function resolveDepSubpath(id: string, resolve: ResolveFn) {
   const resolved = await resolve()
   if (!resolved?.packageJsonPath) return
 
-  let pkgJson: Record<string, any>
-  try {
-    pkgJson = JSON.parse(await readFile(resolved.packageJsonPath, 'utf8'))
-  } catch {
-    return
-  }
-
-  // no `exports` field
-  if (pkgJson.exports) return
+  const pkgJson = await readPkgJson(resolved.packageJsonPath, pkgJsonCache)
+  if (!pkgJson || pkgJson.exports) return
 
   const parsed = parseNodeModulesPath(resolved.id)
   if (!parsed) return

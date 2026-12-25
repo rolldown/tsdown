@@ -17,9 +17,11 @@ import {
   disposeSassCompiler,
   getPreprocessorLangFromId,
 } from './preprocessors.ts'
+import { findPureCssChunks } from './pure-chunk.ts'
 import {
   CSS_LANGS_RE,
   CSS_MODULE_RE,
+  cssChunkImportRE,
   getCleanId,
   RE_CSS,
   RE_CSS_INLINE,
@@ -28,7 +30,7 @@ import {
   toCssFileName,
 } from './utils.ts'
 import type { CSSModulesConfig } from 'lightningcss'
-import type { Plugin } from 'rolldown'
+import type { InternalModuleFormat, Plugin } from 'rolldown'
 import type { ResolvedConfig } from 'tsdown'
 import type { Logger } from 'tsdown/internal'
 
@@ -48,10 +50,14 @@ interface CssPluginResult {
 
 export function CssPlugin(
   config: ResolvedConfig,
-  { logger }: { logger: Logger },
+  { logger, format }: { logger: Logger; format?: InternalModuleFormat },
 ): CssPluginResult {
   const cssConfig: CssPluginConfig = {
-    css: resolveCssOptions(config.css, config.target, config.unbundle),
+    css: resolveCssOptions(
+      config.css || undefined,
+      config.target,
+      config.unbundle,
+    ),
     cwd: config.cwd,
     target: config.target,
     sourceMap: Boolean(config.sourcemap),
@@ -83,12 +89,11 @@ export function CssPlugin(
     resolveId: {
       filter: { id: RE_CSS_INLINE },
       async handler(source, ...args) {
-        const cleanSource = getCleanId(source)
-        const resolved = await this.resolve(cleanSource, ...args)
+        const resolved = await this.resolve(source, ...args)
         if (resolved) {
           return {
             ...resolved,
-            id: `${resolved.id}?inline`,
+            id: `${getCleanId(resolved.id)}?inline`,
           }
         }
       },
@@ -119,9 +124,8 @@ export function CssPlugin(
         const cleanId = getCleanId(id)
         if (shouldSkipTransform(id, cleanId)) return
 
-        const isInline = RE_INLINE.test(id)
         const isModule =
-          !isInline && cssConfig.css.modules !== false && CSS_MODULE_RE.test(id)
+          cssConfig.css.modules !== false && CSS_MODULE_RE.test(id)
 
         const deps: string[] = []
         let modules: Record<string, string> | undefined
@@ -240,91 +244,74 @@ export function CssPlugin(
 
   const postPlugins: Plugin[] = [cssCollectPlugin]
 
-  if (cssConfig.css.inject) {
-    // Inject plugin runs BEFORE CssPostPlugin so it can see pure CSS chunks
-    // before they are removed, and rewrite their imports to CSS asset paths.
+  let { inject } = cssConfig.css
+  // iife/umd scripts run without a module loader, so neither `import` nor a
+  // top-level `require()` works there; keep CSS as a plain asset.
+  if (inject && format && format !== 'es' && format !== 'cjs') {
+    logger.warn(
+      `[@tsdown/css] \`css.inject\` is not supported for the \`${format}\` format and is ignored. Load the emitted CSS file manually.`,
+    )
+    inject = false
+  }
+
+  if (inject) {
+    const getCssFile = (chunkFileName: string) =>
+      cssConfig.css.splitting
+        ? toCssFileName(chunkFileName)
+        : cssConfig.css.fileName
+    let outputFormat: InternalModuleFormat
+
     const injectPlugin: Plugin = {
       name: '@tsdown/css:inject',
 
-      generateBundle(_outputOptions, bundle) {
-        const chunks = Object.values(bundle)
-        // Identify pure CSS chunks and empty CSS wrapper chunks
-        const pureCssChunks = new Set<string>()
-        for (const chunk of chunks) {
-          if (
-            chunk.type !== 'chunk' ||
-            chunk.exports.length ||
-            !chunk.moduleIds.length
-          )
-            continue
-          // Strict: all modules are CSS
-          if (chunk.moduleIds.every((id) => styles.has(id))) {
-            pureCssChunks.add(chunk.fileName)
-            continue
-          }
-          // Relaxed: non-entry chunk has CSS modules and code is trivially empty
-          // (e.g. a JS file whose only purpose is `import './foo.css'`)
-          if (
-            !chunk.isEntry &&
-            !chunk.isDynamicEntry &&
-            chunk.moduleIds.some((id) => styles.has(id)) &&
-            isEmptyChunkCode(chunk.code)
-          ) {
-            pureCssChunks.add(chunk.fileName)
-          }
-        }
+      renderStart({ format }) {
+        outputFormat = format
+      },
 
-        for (const chunk of chunks) {
+      // Rolldown places `intro` after the shebang and directives (e.g.
+      // `'use client'`) and keeps the sourcemap in sync.
+      intro(chunk) {
+        if (chunk.moduleIds.every((id) => !styles.has(id))) return ''
+        const importPath = getRelativeImport(
+          chunk.fileName,
+          getCssFile(chunk.fileName),
+        )
+        return outputFormat === 'es'
+          ? `import '${importPath}';`
+          : `require('${importPath}');`
+      },
+
+      // Runs BEFORE CssPostPlugin so it can see pure CSS chunks before they
+      // are removed, and rewrite their imports to CSS asset paths.
+      generateBundle({ format }, bundle) {
+        const pureCssChunks = findPureCssChunks(bundle, styles)
+
+        for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
           if (pureCssChunks.has(chunk.fileName)) continue
+          // Without splitting, all CSS lives in one file, which a chunk with
+          // its own CSS already imports via `intro`.
+          if (
+            !cssConfig.css.splitting &&
+            chunk.moduleIds.some((id) => styles.has(id))
+          )
+            continue
 
-          if (cssConfig.css.splitting) {
-            // Rewrite pure CSS chunk imports in-place: swap .mjs/.cjs/.js → .css
-            // This preserves import order and sourcemap line positions.
-            for (const imp of chunk.imports) {
-              if (!pureCssChunks.has(imp)) continue
-              const basename = path.basename(imp)
-              const escaped = basename.replaceAll(
-                /[.*+?^${}()|[\]\\]/g,
-                String.raw`\$&`,
-              )
-              const cssBasename = toCssFileName(basename)
-              const importRE = new RegExp(
-                String.raw`(\bimport\s*["'][^"']*)${escaped}(["'];)`,
-              )
-              chunk.code = chunk.code.replace(importRE, `$1${cssBasename}$2`)
-            }
-            // Direct CSS modules in this chunk need a prepended import
-            if (chunk.moduleIds.some((id) => styles.has(id))) {
-              const cssFile = toCssFileName(chunk.fileName)
-              const relativePath = path.posix.relative(
-                path.posix.dirname(chunk.fileName),
-                cssFile,
-              )
-              const importPath =
-                relativePath[0] === '.' ? relativePath : `./${relativePath}`
-              chunk.code = `import '${importPath}';\n${chunk.code}`
-              if (chunk.map) {
-                chunk.map.mappings = `;${chunk.map.mappings}`
-              }
-            }
-          } else {
-            const hasCss =
-              chunk.moduleIds.some((id) => styles.has(id)) ||
-              chunk.imports.some((imp) => pureCssChunks.has(imp))
-            if (hasCss) {
-              const cssFile = cssConfig.css.fileName
-              const relativePath = path.posix.relative(
-                path.posix.dirname(chunk.fileName),
-                cssFile,
-              )
-              const importPath =
-                relativePath[0] === '.' ? relativePath : `./${relativePath}`
-              chunk.code = `import '${importPath}';\n${chunk.code}`
-              if (chunk.map) {
-                chunk.map.mappings = `;${chunk.map.mappings}`
-              }
-            }
+          // Rewrite pure CSS chunk imports in-place to their CSS files. This
+          // preserves import order and sourcemap line positions.
+          for (const imp of chunk.imports) {
+            if (!pureCssChunks.has(imp)) continue
+            const importPath = getRelativeImport(
+              chunk.fileName,
+              getCssFile(imp),
+            )
+            chunk.code = chunk.code.replace(
+              cssChunkImportRE(path.basename(imp), format),
+              `$1${importPath}$2`,
+            )
+            // One import of the single CSS file is enough; CssPostPlugin
+            // removes the remaining imports of pure CSS chunks.
+            if (!cssConfig.css.splitting) break
           }
         }
       },
@@ -348,27 +335,27 @@ interface ProcessResult {
 
 function resolveCssModulesConfig(
   modulesOptions: CSSModulesOptions | false | undefined,
+  lightningCssModules: boolean | CSSModulesConfig | undefined,
   isModule: boolean,
   logger: Logger,
 ): boolean | CSSModulesConfig | undefined {
   if (!isModule) return undefined
 
   const config = typeof modulesOptions === 'object' ? modulesOptions : undefined
-  if (!config) return true
 
-  const cssModulesConfig: CSSModulesConfig = {}
-  if (typeof config.generateScopedName === 'string') {
+  const cssModulesConfig: CSSModulesConfig =
+    typeof lightningCssModules === 'object' ? { ...lightningCssModules } : {}
+  if (typeof config?.generateScopedName === 'string') {
     cssModulesConfig.pattern = config.generateScopedName
-  } else if (typeof config.generateScopedName === 'function') {
+  } else if (typeof config?.generateScopedName === 'function') {
     logger.warn(
       '[@tsdown/css] `generateScopedName` as a function is not supported with `transformer: "lightningcss"`. Use a string pattern or switch to `transformer: "postcss"`.',
     )
   }
-  if (config.scopeBehaviour === 'global') {
+  if (config?.scopeBehaviour === 'global') {
     cssModulesConfig.pattern = '[local]'
   }
 
-  // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
   return Object.keys(cssModulesConfig).length > 0 ? cssModulesConfig : true
 }
 
@@ -384,6 +371,7 @@ async function processWithLightningCSS(
   const lang = getPreprocessorLangFromId(id)
   const cssModules = resolveCssModulesConfig(
     config.css.modules,
+    config.css.lightningcss?.cssModules,
     isModule,
     logger,
   )
@@ -492,11 +480,7 @@ async function processWithPostCSS(
   }
 }
 
-function isEmptyChunkCode(code: string): boolean {
-  return !code
-    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
-    .replaceAll(/\/\/[^\n]*/g, '')
-    .replaceAll(/\bexport\s*\{\s*\};?/g, '')
-    .replaceAll(/\bimport\s*["'][^"']*["'];?/g, '')
-    .trim()
+function getRelativeImport(from: string, to: string): string {
+  const relativePath = path.posix.relative(path.posix.dirname(from), to)
+  return relativePath[0] === '.' ? relativePath : `./${relativePath}`
 }

@@ -1,4 +1,4 @@
-## async-la_KkjCS.css
+## async-4452ef8d.css
 
 ```css
 .async {
@@ -7,10 +7,10 @@
 
 ```
 
-## async-la_KkjCS.mjs
+## async-4452ef8d.mjs
 
 ```mjs
-import './async-la_KkjCS.css';
+import "./async-4452ef8d.css";
 export {};
 
 ```
@@ -18,10 +18,9 @@ export {};
 ## index.mjs
 
 ```mjs
-//#region index.ts
+// index.ts
 const main = 1;
-import("./async-la_KkjCS.mjs");
-//#endregion
+import("./async-4452ef8d.mjs");
 export { main };
 
 ```

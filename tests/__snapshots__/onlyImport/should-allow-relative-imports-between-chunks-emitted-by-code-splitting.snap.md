@@ -1,7 +1,7 @@
 ## a.mjs
 
 ```mjs
-export { t as shared } from "./shared.mjs";
+export { shared } from "./shared.mjs";
 export * from "cac";
 
 ```
@@ -9,16 +9,15 @@ export * from "cac";
 ## b.mjs
 
 ```mjs
-export { t as shared } from "./shared.mjs";
+export { shared } from "./shared.mjs";
 
 ```
 
 ## shared.mjs
 
 ```mjs
-//#region shared.ts
+// shared.ts
 const shared = 1;
-//#endregion
-export { shared as t };
+export { shared };
 
 ```

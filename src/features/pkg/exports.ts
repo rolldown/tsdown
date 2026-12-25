@@ -3,12 +3,8 @@ import { RE_CSS, RE_DTS, RE_NODE_MODULES } from 'rolldown-plugin-dts/internal'
 import { stripExtname } from '../../utils/fs.ts'
 import { matchPattern, slash, typeAssert } from '../../utils/general.ts'
 import { writeJsonFile } from '../../utils/json.ts'
-import type { NormalizedFormat, ResolvedConfig } from '../../config/types.ts'
-import type {
-  ChunksByFormat,
-  RolldownChunk,
-  RolldownCodeChunk,
-} from '../../utils/chunks.ts'
+import type { ResolvedConfig } from '../../config/types.ts'
+import type { ChunksByFormat, RolldownCodeChunk } from '../../utils/chunks.ts'
 import type { Logger } from '../../utils/logger.ts'
 import type { Awaitable } from '../../utils/types.ts'
 import type { PackageJson } from 'pkg-types'
@@ -144,8 +140,10 @@ export interface ExportsOptions {
    *
    * - *Unset* (default): Soft auto-detect. Scans entry chunks for shebangs
    *   (e.g. `#!/usr/bin/env node`). If exactly one is found, it is used as
-   *   the bin entry. If multiple are found, a warning is shown and no `bin`
-   *   field is written. If none are found, nothing happens silently.
+   *   the bin entry, named after the package (a warning is shown instead if
+   *   `package.json` has no `name`). If multiple are found, a warning is
+   *   shown and no `bin` field is written. If none are found, nothing
+   *   happens silently.
    * - `true`: Strict auto-detect. Same as the default, but throws if
    *   multiple shebang entries are found, and warns if none are found.
    *   Use this when your package is known to ship a CLI and you want to
@@ -154,7 +152,8 @@ export interface ExportsOptions {
    *   present.
    * - `string`: Use the given source file path (relative to `cwd`) as the
    *   CLI entry. The command name is derived from the package name without
-   *   its scope. Warns if the source file does not contain a shebang.
+   *   its scope, so `package.json` must have a `name`. Warns if the source
+   *   file does not contain a shebang.
    * - `Record<string, string>`: Explicitly map command names to source file
    *   paths (relative to `cwd`). Warns for each source file that does not
    *   contain a shebang.
@@ -288,14 +287,9 @@ export async function generateExports(
   const isPureESM = formats.length === 1 && formats[0] === 'es'
   legacy ??= !isPureESM
 
-  for (const [format, chunksByFormat] of Object.entries(chunks) as [
-    NormalizedFormat,
-    RolldownChunk[],
-  ][]) {
-    if (format !== 'es' && format !== 'cjs') continue
-
+  const entries = (['es', 'cjs'] as const).map((format) => {
     // Filter out non-entry chunks and excluded files
-    const filteredChunks = chunksByFormat.filter(
+    const filteredChunks = (chunks[format] || []).filter(
       (chunk): chunk is RolldownCodeChunk => {
         if (chunk.type !== 'chunk') {
           return false
@@ -317,9 +311,15 @@ export async function generateExports(
       },
     )
 
-    const onlyOneEntry =
-      filteredChunks.filter((chunk) => !RE_DTS.test(chunk.fileName)).length ===
-      1
+    const count = filteredChunks.filter(
+      (chunk) => !RE_DTS.test(chunk.fileName),
+    ).length
+    return { format, filteredChunks, count }
+  })
+  const hasMultipleEntries = entries.some(({ count }) => count > 1)
+
+  for (const { format, filteredChunks, count } of entries) {
+    const onlyOneEntry = count === 1 && !hasMultipleEntries
 
     for (const chunk of filteredChunks) {
       let [name, normalizedName, isDts] = getExportName(chunk)
@@ -446,15 +446,15 @@ function genSubExport(
 
   let value: any
   const dualFormat = es && cjs
-  if (!dualFormat && !devExports) {
-    value = cjs || es
-  } else {
+  if (dualFormat || devExports) {
     value = {}
     if (typeof devExports === 'string') {
       value[devExports] = src
     }
     if (es) value[dualFormat ? 'import' : 'default'] = es
     if (cjs) value[dualFormat ? 'require' : 'default'] = cjs
+  } else {
+    value = cjs || es
   }
 
   return value
@@ -475,10 +475,10 @@ function exportMeta(
 function exportCss(
   exports: Record<string, any>,
   chunks: ChunksByFormat,
-  css: { splitting?: boolean } | undefined,
+  css: { splitting?: boolean } | false | undefined,
   pkgRoot: string,
 ) {
-  if (css?.splitting) return
+  if (css && css.splitting) return
 
   for (const chunksByFormat of Object.values(chunks)) {
     for (const chunk of chunksByFormat) {
@@ -512,12 +512,15 @@ function generateBin(
   if (bin === false) return
 
   if (bin === true || bin === undefined || typeof bin === 'string') {
-    if (!pkg.name)
+    // The command name is derived from the package name, so an unnamed
+    // package can only use the object form. The default soft auto-detect
+    // skips with a warning below instead.
+    if (bin !== undefined && !pkg.name) {
       throw new Error(
-        'Package name is required when using string form for `bin`',
+        'Package name is required to derive the command name for `bin`. Use `exports.bin: { command: "./src/file.ts" }` instead.',
       )
-
-    const binName = pkg.name[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
+    }
+    const binName = pkg.name?.[0] === '@' ? pkg.name.split('/', 2)[1] : pkg.name
 
     if (bin === true || bin === undefined) {
       let detected: string | undefined
@@ -558,6 +561,12 @@ function generateBin(
         }
         return
       }
+      if (!binName) {
+        logger.warn(
+          'An entry chunk with a shebang was found, but `bin` cannot be generated because `package.json` has no `name`. Use `exports.bin: { command: "./src/file.ts" }` to configure it explicitly.',
+        )
+        return
+      }
       return { [binName]: detected }
     }
 
@@ -566,7 +575,7 @@ function generateBin(
       if (!match) {
         throw new Error(`Could not find output chunk for bin entry "${bin}"`)
       }
-      return { [binName]: devExports ? normalizeSource(bin) : match }
+      return { [binName!]: devExports ? normalizeSource(bin) : match }
     }
   }
 

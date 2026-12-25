@@ -30,7 +30,7 @@ tsdown --format iife
 > 您可以在单个命令中指定多个格式，以生成适用于不同环境的输出。例如，结合使用 `esm` 和 `cjs` 格式可以确保同时兼容现代和传统系统。
 
 > [!NOTE]
-> **CJS 处于仅维护模式。** 由于生态系统正在向 ESM 迁移，且 Node.js 已支持 `require(esm)`，`tsdown` 中 CJS 专属的功能（例如 [`cjsDefault`](./cjs-default.md)）仅保留以确保兼容性，不会再进一步增强或优化。建议新库直接发布为 ESM-only。
+> **CJS 处于仅维护模式。** 由于生态系统正在向 ESM 迁移，且 Node.js 已支持 `require(esm)`，`tsdown` 中 CJS 专属的功能（例如[将默认导出转换为 `module.exports`](./cjs-default.md)）仅保留以确保兼容性，不会再进一步增强或优化。建议新库直接发布为 ESM-only。
 
 > [!NOTE]
 > IIFE 和 UMD 输出默认会在文件名中包含格式片段，例如 `index.iife.js` 和 `index.umd.js`。如果需要自定义完整文件名模式，请设置 `outputOptions.entryFileNames`。
@@ -54,3 +54,19 @@ export default defineConfig({
 ```
 
 在此示例中，ESM 输出将以 ES2015 为目标，CJS 输出将以 Node.js 20 为目标。通过这种方式，您可以对不同模块格式的构建过程进行精细化控制。
+
+每种格式都相当于一份独立的配置：它的选项会在解析前深度合并到顶层配置中，由此推导出的选项也会随之变化。例如 [`clean`](./cleaning.md) 会清理每种格式各自的 `outDir`：
+
+```ts
+export default defineConfig({
+  entry: ['./src/index.ts'],
+  clean: true,
+  format: {
+    esm: { outDir: 'dist/esm' },
+    cjs: { outDir: 'dist/cjs' },
+  },
+})
+```
+
+> [!NOTE]
+> 顶层的 `copy` 和 `onSuccess` 只在第一个格式中执行。

@@ -19,10 +19,10 @@ const debug = createDebug('tsdown:config')
 // InlineConfig (CLI)
 //  -> loadConfigFile: InlineConfig + UserConfig[]
 //  -> resolveWorkspace: InlineConfig (applied) + UserConfig[]
-//  -> resolveUserConfig: ResolvedConfig[]
+//  -> resolveUserConfig: ResolvedConfig[] (one per format)
 //  -> build
 
-// resolved configs count = 1 (inline config) * root config count * workspace count * sub config count
+// resolved configs count = 1 (inline config) * root config count * workspace count * sub config count * format count
 
 export async function resolveConfig(
   inlineConfig: InlineConfig,
@@ -41,32 +41,25 @@ export async function resolveConfig(
     ci: isInCI(),
     watch,
   }
-  const { configs: rootConfigs, deps: rootDeps } = await loadConfigFile(
-    inlineConfig,
-    context,
-  )
-  const globalDeps = new Set<string>(rootDeps)
+  const root = await loadConfigFile(inlineConfig, context)
+  const globalDeps = new Set<string>(root.deps)
   const runBuild = createConcurrencyExecutor(inlineConfig.concurrency)
 
   const configs: ResolvedConfig[] = (
     await Promise.all(
-      rootConfigs.map(async (rootConfig): Promise<ResolvedConfig[]> => {
+      root.configs.map(async (rootConfig): Promise<ResolvedConfig[]> => {
         const { configs: workspaceConfigs, deps: workspaceDeps } =
-          await resolveWorkspace(rootConfig, inlineConfig, context, rootDeps)
+          await resolveWorkspace(rootConfig, inlineConfig, context, {
+            deps: root.deps,
+            configFile: root,
+          })
         debug('workspace configs %O', workspaceConfigs)
 
         const configs = (
           await Promise.all(
-            workspaceConfigs
-              .filter((config) => !config.workspace || config.entry)
-              .map((config) =>
-                resolveUserConfig(
-                  config,
-                  inlineConfig,
-                  workspaceDeps,
-                  runBuild,
-                ),
-              ),
+            workspaceConfigs.map((config) =>
+              resolveUserConfig(config, inlineConfig, workspaceDeps, runBuild),
+            ),
           )
         )
           .flat()

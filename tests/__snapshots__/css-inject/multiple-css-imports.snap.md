@@ -1,10 +1,9 @@
 ## index.mjs
 
 ```mjs
-import './style.css';
-//#region index.ts
+import "./style.css";
+// index.ts
 const a = 1;
-//#endregion
 export { a };
 
 ```

@@ -194,7 +194,7 @@ Enable Vue component type generation (requires `vue-tsc`):
 ```ts
 export default defineConfig({
   dts: {
-    vue: true,
+    tsc: { vue: true },
   },
 })
 ```
@@ -227,13 +227,14 @@ export default defineConfig({
 
 | Option | Type | Description |
 |--------|------|-------------|
+| `entry` | `string \| string[]` | Globs filtering which entries emit declarations; non-entry files never do |
 | `sourcemap` | `boolean` | Generate declaration source maps |
 | `compilerOptions` | `object` | Override TypeScript compiler options |
 | `vue` | `boolean` | Enable Vue type generation (requires vue-tsc) |
 | `oxc` | `boolean` | Use oxc-transform for fast generation |
 | `tsconfig` | `string` | Path to tsconfig file |
 | `resolver` | `'oxc' \| 'tsc'` | Module resolver: `'oxc'` (default, fast) or `'tsc'` (more compatible) |
-| `cjsDefault` | `boolean` | CJS default export handling |
+| `cjsDefault` | `boolean` | Use `export =` for a single default export in `.d.cts` (default: `true`) |
 | `sideEffects` | `boolean` | Preserve side effects in declarations |
 
 ## Tips

@@ -71,6 +71,7 @@ export async function importWithError<T>(moduleName: string): Promise<T> {
 
 export type ConcurrencyExecutor = <T>(task: () => Promise<T>) => Promise<T>
 
+/** Share one executor across `resolveUserConfig` calls to limit all builds together. */
 export function createConcurrencyExecutor(
   concurrency?: number,
 ): ConcurrencyExecutor {
@@ -116,7 +117,7 @@ export function debounce<T extends (...args: any[]) => any>(
   let timer: ReturnType<typeof setTimeout> | undefined
   const debounced = (...args: Parameters<T>) => {
     clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), delay)
+    timer = setTimeout(fn, delay, ...args)
   }
   debounced.cancel = () => clearTimeout(timer)
   return debounced

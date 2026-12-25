@@ -59,7 +59,7 @@ pnpm lint:fix
 # Type check
 pnpm typecheck
 
-# Format code (Prettier)
+# Format code (Oxfmt)
 pnpm format
 ```
 
@@ -115,7 +115,7 @@ CLI (src/run.ts → src/cli.ts)
    - Resolves entry points (supports globs and negation)
    - Normalizes format arrays and package-based settings
 
-**Config multiplier:** Final configs = (inline) × (root configs) × (workspace packages) × (sub-configs per package)
+**Config multiplier:** Final configs = (inline) × (root configs) × (workspace packages) × (sub-configs per package) × (formats)
 
 ### Hook System
 
@@ -177,11 +177,11 @@ Each feature is self-contained and modular:
 
 Plugins follow Rolldown's interface. Internal plugins are added based on config, user plugins append last. User plugins may additionally implement tsdown-specific hooks (`tsdownConfig` to modify user config before resolution, `tsdownConfigResolved` to read the resolved config) — see `src/features/plugin.ts`. The build supports dual-format output (ESM + CJS) with a second pass for CJS type declarations (`cjsDts`).
 
-Public plugin exports in `src/plugins.ts`: `DepsPlugin`, `NodeProtocolPlugin`, `ReportPlugin`, `ShebangPlugin`, `WatchPlugin`
+Public plugin exports in `src/plugins.ts`: `DepsPlugin`, `NodeProtocolPlugin`, `ReportPlugin`, `ShebangPlugin`, `ShimsPlugin`, `WatchPlugin`
 
 ### Key Architectural Patterns
 
-1. **Multi-format builds:** Single config produces ESM + CJS + types. ES format handles types via dts plugin; CJS format has separate dts pass with `emitDtsOnly: true`
+1. **Multi-format builds:** Single config produces ESM + CJS + types. ES format handles types via dts plugin; CJS format has separate dts pass with `dtsOnly: true`
 
 2. **Package-aware building:** Detects package.json, auto-generates exports field, validates bundled dependencies, runs package linters
 
@@ -280,7 +280,7 @@ Entry points support:
 When `format: ['esm', 'cjs']`:
 
 1. First pass builds both formats with shared types from ESM build
-2. If CJS needs separate types, second pass runs with `emitDtsOnly: true`
+2. If CJS needs separate types, second pass runs with `dtsOnly: true`
 
 ### Package.json Integration
 

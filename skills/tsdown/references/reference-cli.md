@@ -222,10 +222,11 @@ Access as `import.meta.env.*` or `process.env.*`.
 
 ### `--env-file <file>`
 
-Load environment variables from file:
+Load environment variables from file. Repeat to load several files (later files win, missing files are skipped):
 
 ```bash
 tsdown --env-file .env.production
+tsdown --env-file .env --env-file .env.local
 ```
 
 ### `--env-prefix <prefix>`
@@ -387,10 +388,10 @@ tsdown --root .
 
 ### `--fail-on-warn`
 
-Fail on warnings (enabled by default):
+Fail on warnings (disabled by default):
 
 ```bash
-tsdown --no-fail-on-warn  # Disable
+tsdown --fail-on-warn  # Enable
 ```
 
 ## Common Usage Patterns

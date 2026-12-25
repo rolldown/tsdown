@@ -21,12 +21,13 @@ import pkg from '../../package.json' with { type: 'json' }
 import { mergeUserOptions } from '../config/options.ts'
 import { importWithError, pkgExists, toArray } from '../utils/general.ts'
 import { createSuppressWarnings, LogLevels } from '../utils/logger.ts'
+import { warnCjsPlatform } from './cjs.ts'
 import { DepsPlugin } from './deps.ts'
 import { NodeProtocolPlugin } from './node-protocol.ts'
 import { resolveChunkAddon, resolveChunkFilename } from './output.ts'
 import { ReportPlugin } from './report.ts'
 import { ShebangPlugin } from './shebang.ts'
-import { getShims } from './shims.ts'
+import { ShimsPlugin } from './shims.ts'
 import { WatchPlugin } from './watch.ts'
 import type {
   DtsOptions,
@@ -36,6 +37,8 @@ import type {
 } from '../config/types.ts'
 
 const debug = createDebug('tsdown:rolldown')
+
+const RE_CSS_LANGS = /\.(?:css|less|sass|scss|styl|stylus)$/
 
 export async function getBuildOptions(
   config: ResolvedConfig,
@@ -53,6 +56,7 @@ export async function getBuildOptions(
     cjsDts,
     isDualFormat,
   )
+  if (!cjsDts) warnCjsPlatform(config, inputOptions)
 
   const outputOptions: OutputOptions = await resolveOutputOptions(
     inputOptions,
@@ -102,7 +106,6 @@ async function resolveInputOptions(
     platform,
     plugins: userPlugins,
     report,
-    shims,
     target,
     treeshake,
     tsconfig,
@@ -129,6 +132,7 @@ async function resolveInputOptions(
   if (dts) {
     const { dts: dtsPlugin } = await import('rolldown-plugin-dts')
     const options: DtsOptions = {
+      cwd,
       tsconfig,
       logger,
       ...dts,
@@ -137,11 +141,14 @@ async function resolveInputOptions(
     if (format === 'es') {
       plugins.push(dtsPlugin(options))
     } else if (cjsDts) {
+      // `dtsOnly` cannot be combined with `entry`, so the entry filter is
+      // applied to `input` below instead.
+      const { entry: _, ...rest } = options
       plugins.push(
         dtsPlugin({
-          ...options,
-          emitDtsOnly: true,
-          cjsDefault,
+          ...rest,
+          dtsOnly: true,
+          cjsDefault: rest.cjsDefault ?? cjsDefault,
         }),
       )
     }
@@ -161,13 +168,15 @@ async function resolveInputOptions(
       )
     }
 
-    if (pkgExists('@tsdown/css')) {
-      const { CssPlugin } = await import('@tsdown/css')
-      const cssPlugins = CssPlugin(config, { logger })
-      plugins.push(...cssPlugins.pre)
-      cssPostPlugins = cssPlugins.post
-    } else {
-      plugins.push(CssGuardPlugin())
+    if (config.css !== false) {
+      if (pkgExists('@tsdown/css')) {
+        const { CssPlugin } = await import('@tsdown/css')
+        const cssPlugins = CssPlugin(config, { logger, format })
+        plugins.push(...cssPlugins.pre)
+        cssPostPlugins = cssPlugins.post
+      } else {
+        plugins.push(CssGuardPlugin())
+      }
     }
 
     plugins.push(ShebangPlugin(logger, cwd, nameLabel, isDualFormat))
@@ -180,10 +189,6 @@ async function resolveInputOptions(
     plugins.push(ReportPlugin(config, cjsDts, isDualFormat))
   }
 
-  if (watch) {
-    plugins.push(WatchPlugin(configDeps, bundle))
-  }
-
   if (!cjsDts) {
     plugins.push(userPlugins)
   }
@@ -194,7 +199,12 @@ async function resolveInputOptions(
     plugins.push(...cssPostPlugins)
   }
 
-  let define: TransformOptions['define'] = {
+  // Watch plugin must run last so it only tracks chunks that are actually written.
+  if (watch) {
+    plugins.push(WatchPlugin(configDeps, bundle))
+  }
+
+  const define: TransformOptions['define'] = {
     ...config.define,
     ...Object.keys(env).reduce((acc, key) => {
       const value = JSON.stringify(env[key])
@@ -204,14 +214,8 @@ async function resolveInputOptions(
     }, Object.create(null)),
   }
 
-  let inject: TransformOptions['inject']
-  if (shims && !cjsDts) {
-    const shims = getShims(config)
-    inject = shims.inject
-    define = { ...define, ...shims.define }
-    if (shims.plugin) {
-      plugins.push(shims.plugin)
-    }
+  if (!cjsDts) {
+    plugins.push(ShimsPlugin(config, format))
   }
 
   // `neverBundle: true` is handled by DepsPlugin instead of rolldown's
@@ -249,7 +253,7 @@ async function resolveInputOptions(
 
   const inputOptions = await mergeUserOptions(
     {
-      input: entry,
+      input: cjsDts && dts ? filterDtsEntry(entry, cwd, dts) : entry,
       cwd,
       external,
       resolve: {
@@ -261,7 +265,6 @@ async function resolveInputOptions(
       transform: {
         target,
         define,
-        inject,
       },
       plugins,
       moduleTypes: {
@@ -271,7 +274,7 @@ async function resolveInputOptions(
       logLevel,
       onLog(level, log, defaultHandler) {
         // suppress mixed export warnings if cjsDefault is enabled
-        if (cjsDefault && log.code === 'MIXED_EXPORT') return
+        if (cjsDefault && log.code === 'MIXED_EXPORTS') return
         // suppress warnings matching the user's `suppressWarnings` patterns,
         // before `failOnWarn` can escalate them to build errors
         if (level === 'warn' && isSuppressed(log.message)) return
@@ -287,10 +290,39 @@ async function resolveInputOptions(
       checks,
     },
     config.inputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
 
   return inputOptions
+}
+
+/**
+ * Applies `dts.entry` to the entries of a declaration-only build, matching
+ * the way rolldown-plugin-dts filters entries in a regular build.
+ */
+function filterDtsEntry(
+  entry: Record<string, string>,
+  cwd: string,
+  { entry: patterns, cwd: dtsCwd = cwd }: DtsOptions,
+): Record<string, string> {
+  if (patterns === undefined) return entry
+
+  const includes: string[] = []
+  const ignores: string[] = []
+  for (const pattern of toArray(patterns)) {
+    if (pattern[0] === '!') ignores.push(pattern.slice(1))
+    else includes.push(pattern)
+  }
+
+  return Object.fromEntries(
+    Object.entries(entry).filter(([, file]) => {
+      const id = path.relative(dtsCwd, path.resolve(cwd, file))
+      return (
+        includes.some((p) => path.matchesGlob(id, p)) &&
+        ignores.every((p) => !path.matchesGlob(id, p))
+      )
+    }),
+  )
 }
 
 async function resolveOutputOptions(
@@ -303,12 +335,15 @@ async function resolveOutputOptions(
   const { banner, cjsDefault, footer, minify, outDir, sourcemap, unbundle } =
     config
 
+  let outputOptions: OutputOptions | undefined
   const [entryFileNames, chunkFileNames] = resolveChunkFilename(
     config,
     inputOptions,
     format,
+    cjsDts,
+    () => outputOptions?.hashCharacters,
   )
-  const outputOptions: OutputOptions = await mergeUserOptions(
+  outputOptions = await mergeUserOptions(
     {
       format: cjsDts ? 'es' : format,
       name: config.globalName,
@@ -322,11 +357,13 @@ async function resolveOutputOptions(
       preserveModulesRoot: unbundle ? config.root : undefined,
       postBanner: resolveChunkAddon(banner, format),
       postFooter: resolveChunkAddon(footer, format),
-      // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
+      // Lowercase only, safe on case-insensitive file systems.
+      hashCharacters: 'hex',
       codeSplitting: config.exe ? false : undefined,
+      minifyInternalExports: false,
     },
     config.outputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
   return outputOptions
 }
@@ -403,7 +440,7 @@ export function CssGuardPlugin(): Plugin {
     name: 'tsdown:css-guard',
     transform: {
       order: 'post',
-      filter: { id: /\.(?:css|less|sass|scss|styl|stylus)$/ },
+      filter: { id: RE_CSS_LANGS },
       handler(_code, id) {
         throw new Error(
           `CSS file "${id}" was encountered but \`@tsdown/css\` is not installed. ` +

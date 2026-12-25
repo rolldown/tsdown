@@ -1,3 +1,5 @@
+import type { InternalModuleFormat } from 'rolldown'
+
 export const RE_CSS: RegExp = /\.css$/
 export const RE_INLINE: RegExp = /[?&]inline\b/
 export const CSS_LANGS_RE: RegExp = /\.(css|less|sass|scss|styl|stylus)(?:$|\?)/
@@ -12,8 +14,11 @@ export const RE_CSS_LANG_TAIL: RegExp = /\.(?:css|less|sass|scss|styl|stylus)$/
 export const RE_SPECIAL_QUERY: RegExp =
   /[?&](?:raw|url|bytes|worker|sharedworker)\b/
 
+const RE_JS_EXT =
+  /(?:\.module)?(?:\.(?:css|less|sass|scss|styl|stylus))?(\.[cm]?js)$/
+
 export function toCssFileName(jsFileName: string): string {
-  return jsFileName.replace(/(?:\.module)?(\.[cm]?js)$/, '.css')
+  return jsFileName.replace(RE_JS_EXT, '.css')
 }
 
 export function getCleanId(id: string): string {
@@ -27,4 +32,28 @@ export function shouldSkipTransform(id: string, cleanId: string): boolean {
   if (RE_SPECIAL_QUERY.test(id)) return true
   // Without a CSS tail (e.g. `&lang.css`) Rolldown doesn't treat the id as CSS either
   return !RE_CSS_LANG_TAIL.test(id)
+}
+
+export function escapeRegex(str: string): string {
+  return str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+}
+
+/**
+ * Match the module request of a pure CSS chunk in generated code, capturing
+ * the parts around the path:
+ * `import "..."` for ESM output and `require("...")` otherwise, consistent
+ * with `getEmptyChunkReplacer`. Minifiers may emit template literals in
+ * `require()` calls.
+ */
+export function cssChunkImportRE(
+  fileName: string,
+  format: InternalModuleFormat,
+): RegExp {
+  const escaped = escapeRegex(fileName)
+  if (format === 'es') {
+    return new RegExp(String.raw`(\bimport\s*["'])[^"']*\/${escaped}(["'];)`)
+  }
+  return new RegExp(
+    String.raw`(\brequire\(\s*["'\`])[^"'\`]*\/${escaped}(["'\`]\s*\))`,
+  )
 }
