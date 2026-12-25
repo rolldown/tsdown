@@ -102,7 +102,7 @@ In this example, the output is only allowed to import `cac`. If any chunk import
 - Matching is based on the **package name**, so subpath imports like `cac/deno` are covered by listing `cac`.
 - Node.js built-in modules are always allowed when `platform` is `node`.
 - Imports between chunks emitted by code splitting are always allowed.
-- Type declaration output (`.d.ts`) is checked as well.
+- Type declaration output (`.d.ts`) is checked as well. There, an import of `mdast` is also allowed when `@types/mdast` is listed.
 
 ::: warning
 ES imports and dynamic `import()` expressions are checked. CJS `require()` calls are not detected.

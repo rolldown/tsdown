@@ -102,7 +102,7 @@ export default defineConfig({
 - 匹配基于**包名**，因此列出 `cac` 即可覆盖 `cac/deno` 这类子路径导入。
 - 当 `platform` 为 `node` 时，Node.js 内置模块始终允许被导入。
 - 代码分割产生的 chunk 之间的相互导入始终允许。
-- 类型声明产物（`.d.ts`）同样会被检查。
+- 类型声明产物（`.d.ts`）同样会被检查。其中，列出 `@types/mdast` 时也允许导入 `mdast`。
 
 ::: warning
 会检查 ES 导入和动态 `import()` 表达式。CJS `require()` 调用不会被检测。

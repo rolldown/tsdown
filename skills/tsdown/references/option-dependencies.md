@@ -130,7 +130,7 @@ export default defineConfig({
 - Matching is based on the package name; subpath imports (`cac/deno`) match `cac`.
 - Node.js built-in modules are always allowed when `platform` is `node`.
 - Relative imports between code-split chunks are always allowed.
-- Declaration output (`.d.ts`) is checked too.
+- Declaration output (`.d.ts`) is checked too; there, listing `@types/mdast` also allows importing `mdast`.
 
 **Limitation:** ES imports and dynamic `import()` expressions are checked. CJS `require()` calls are not detected.
 
