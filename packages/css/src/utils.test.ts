@@ -96,6 +96,14 @@ describe('joinCss', () => {
       '@import url(a\\);b);\n@import "a;b";\n.a {}\n.b {}\n',
     ],
     [
+      'imports with delimiters in comments',
+      [
+        '.a {}\n',
+        '@import "a.css" /* a; */;\n@import url(b/c) /* { */;\n.b {}\n',
+      ],
+      '@import "a.css" /* a; */;\n@import url(b/c) /* { */;\n.a {}\n.b {}\n',
+    ],
+    [
       'imports without a final semicolon',
       ['.a {}\n', '@import "a.css"', '@import "b.css"\n', '.b {}\n'],
       '@import "a.css";\n@import "b.css";\n.a {}\n.b {}\n',

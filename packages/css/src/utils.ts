@@ -27,8 +27,8 @@ export function escapeRegex(str: string): string {
 
 const STRING = String.raw`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'`
 const COMMENT = String.raw`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/`
-// An at-rule statement ends at a semicolon that's not escaped, in quotes or in parentheses
-const STATEMENT = String.raw`(?:[^;{}"'(\\]|\\.|${STRING}|\((?:[^)"'\\]|\\.|${STRING})*\))*`
+// An at-rule statement ends at a semicolon that's not escaped, in comments, in quotes or in parentheses
+const STATEMENT = String.raw`(?:[^;{}"'(\\/]|/(?!\*)|\\.|${COMMENT}|${STRING}|\((?:[^)"'\\]|\\.|${STRING})*\))*`
 // Leading `@charset`, `@layer` statements and `@import` rules of a stylesheet,
 // the last of which may omit its semicolon
 const RE_IMPORT_PRELUDE = new RegExp(
