@@ -135,6 +135,29 @@ describe('option transformations', () => {
     expect(code).not.toContain('outExtension()')
   })
 
+  test.each([
+    [
+      'comparison',
+      `outExtension: ({ format }) => ({ js: format === 'esm' ? '.mjs' : '.cjs' })`,
+      `format === 'es' ?`,
+    ],
+    [
+      'switch case',
+      `outExtension({ format }) { switch (format) { case "esm": return { js: '.mjs' } } }`,
+      `case "es":`,
+    ],
+  ])(
+    'outExtension should check the es format in a %s',
+    (_shape, option, expected) => {
+      const { code } = transformTsupConfig(
+        `export default { format: ['esm', 'cjs'], ${option} }`,
+        'tsup.config.ts',
+      )
+      expect(code).toContain(expected)
+      expect(code).toContain("format: ['esm', 'cjs']")
+    },
+  )
+
   test('removeNodeProtocol should transform to nodeProtocol: "strip"', () => {
     const input = `
       export default {

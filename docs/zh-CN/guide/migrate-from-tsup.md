@@ -99,6 +99,8 @@ tsdown 还新增了 `deps.onlyBundle`，用于白名单指定允许打包的依�
 
 ### 输出文件名差异
 
+`outExtensions` 收到的 ESM `format` 是 `'es'`，而不是 `'esm'`，请相应修改比较条件。
+
 对于 IIFE 构建，`tsdown` 会输出类似 `[name].iife.js` 的文件名，而 `tsup` 常见输出是 `[name].global.js`。`outExtensions` 用于自定义输出扩展名或后缀，但不会移除内置的 `.iife` 或 `.umd` 片段。如果需要保留旧的完整文件名模式，请使用 Rolldown 的输出选项：
 
 ```ts

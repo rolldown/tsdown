@@ -73,6 +73,8 @@ None of the old names in this table are recognized by tsdown v0.23+. The compati
 
 ### Output Filename Differences
 
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
+
 For IIFE builds, `tsdown` emits `[name].iife.js`; `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes extensions or suffixes, but it does not remove `.iife` or `.umd`. Use `outputOptions.entryFileNames` for full filename patterns.
 
 ### Not Supported

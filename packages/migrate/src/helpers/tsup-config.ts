@@ -290,6 +290,36 @@ export function transformTsupConfig(
     }
   }
 
+  // tsdown passes `es` instead of `esm` as the format to `outExtensions`
+  const esmFormats = root.findAll({
+    rule: {
+      kind: 'string_fragment',
+      regex: '^esm$',
+      inside: {
+        kind: 'string',
+        inside: {
+          any: [{ kind: 'binary_expression' }, { kind: 'switch_case' }],
+          inside: {
+            stopBy: 'end',
+            any: [
+              {
+                kind: 'pair',
+                has: { field: 'key', regex: '^outExtension$' },
+              },
+              {
+                kind: 'method_definition',
+                has: { field: 'name', regex: '^outExtension$' },
+              },
+            ],
+          },
+        },
+      },
+    },
+  })
+  for (const node of esmFormats) {
+    edits.push(node.replace('es'))
+  }
+
   // 4. Transform bundle: true -> remove the entire pair
   const bundleTruePairs = root.findAll({
     rule: {

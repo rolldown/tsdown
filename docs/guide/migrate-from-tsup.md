@@ -99,6 +99,8 @@ tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 
 ### Output Filename Differences
 
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
+
 For IIFE builds, `tsdown` emits names like `[name].iife.js`, while `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes output extensions or suffixes, but it does not remove the built-in `.iife` or `.umd` segment. To preserve older full filename patterns, use Rolldown output options:
 
 ```ts
