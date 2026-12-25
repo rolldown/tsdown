@@ -46,6 +46,36 @@ CSS `@import` statements are automatically resolved and inlined into the output.
 
 All imported CSS is bundled into a single output file with `@import` statements removed.
 
+#### External `@import`
+
+CSS imported from a package is inlined too, even when the package is listed in `dependencies` or `peerDependencies`. To keep such an `@import` in the output and let the consumer resolve it, match it with [`deps.neverBundle`](./dependencies.md#deps-neverbundle):
+
+```ts
+export default defineConfig({
+  deps: {
+    neverBundle: [/^swiper\/css/],
+  },
+})
+```
+
+```css
+/* carousel.css */
+@import 'swiper/css';
+@import 'swiper/css/pagination';
+@import './theme.css';
+
+.carousel {
+  color: red;
+}
+```
+
+Here `./theme.css` is inlined, while both `swiper/css` imports are kept as written at the top of the emitted CSS.
+
+- Patterns are matched against the specifier as written in the `@import`. A string has to match it exactly, so use a regular expression to cover subpaths.
+- Only explicit patterns apply: `neverBundle: true` has no effect on CSS.
+- With the `lightningcss` transformer, external imports must be placed before inlined ones in the same file. An external import in a file that's inlined under a media query or `layer()` loses that condition, and `composes ... from` a matching specifier is an error.
+- Patterns are ignored for [`?inline`](#inline-css-inline) CSS.
+
 ### Inline CSS (`?inline`)
 
 Appending `?inline` to a CSS import returns the fully processed CSS as a JavaScript string instead of emitting a separate `.css` file. This aligns with [Vite's `?inline` behavior](https://vite.dev/guide/features#disabling-css-injection-into-the-page):

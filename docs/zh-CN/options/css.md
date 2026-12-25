@@ -46,6 +46,36 @@ export function greet() {
 
 所有被导入的 CSS 会被打包到单个输出文件中，`@import` 语句会被移除。
 
+#### 外部 `@import`
+
+来自依赖包的 CSS 同样会被内联，即使该包已列在 `dependencies` 或 `peerDependencies` 中。如果希望在输出中保留这类 `@import`，交由使用者解析，可以用 [`deps.neverBundle`](./dependencies.md#deps-neverbundle) 匹配它：
+
+```ts
+export default defineConfig({
+  deps: {
+    neverBundle: [/^swiper\/css/],
+  },
+})
+```
+
+```css
+/* carousel.css */
+@import 'swiper/css';
+@import 'swiper/css/pagination';
+@import './theme.css';
+
+.carousel {
+  color: red;
+}
+```
+
+此时 `./theme.css` 会被内联，而两条 `swiper/css` 导入会原样保留在输出 CSS 的顶部。
+
+- 模式匹配的是 `@import` 中书写的标识符。字符串必须与其完全相等，如需覆盖子路径请使用正则表达式。
+- 只有显式指定的模式会生效：`neverBundle: true` 对 CSS 没有影响。
+- 使用 `lightningcss` 转换器时，同一文件中的外部导入必须写在被内联的导入之前。如果某个文件是带媒体查询或 `layer()` 被内联的，其中的外部导入会丢失该条件；`composes ... from` 引用匹配的标识符则会报错。
+- 这些模式对 [`?inline`](#内联-css-inline) CSS 不生效。
+
 ### 内联 CSS（`?inline`）
 
 在 CSS 导入路径后添加 `?inline` 查询参数，可以将完全处理后的 CSS 作为 JavaScript 字符串返回，而不是输出为独立的 `.css` 文件。此行为与 [Vite 的 `?inline` 行为](https://vite.dev/guide/features#disabling-css-injection-into-the-page)保持一致：

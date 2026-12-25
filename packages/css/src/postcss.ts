@@ -72,6 +72,7 @@ export async function processWithPostCSS(
   injectImport?: boolean,
   modulesOptions?: PostCSSModulesOptions,
   sourceMap?: boolean,
+  external?: (specifier: string, importer: string) => boolean,
 ): Promise<PostCSSProcessResult> {
   const config = await resolvePostCSSConfig(postcssOption, cwd)
 
@@ -101,7 +102,11 @@ export async function processWithPostCSS(
 
   if (injectImport) {
     const postcssImport: any = await importWithError('postcss-import')
-    plugins.push((postcssImport.default ?? postcssImport)())
+    plugins.push(
+      (postcssImport.default ?? postcssImport)({
+        filter: (specifier: string) => !external?.(specifier, filename),
+      }),
+    )
   }
 
   if (config) {

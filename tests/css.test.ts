@@ -1327,6 +1327,81 @@ describe('css', () => {
         expect(fileMap['style.css']).toMatch(/^@import/)
       },
     )
+
+    test.for(['lightningcss', 'postcss'] as const)(
+      'imports matching deps.neverBundle stay external with %s',
+      async (transformer, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './base.css'; import './style.css'`,
+            'base.css': `.base { color: black }`,
+            // `my-lib/css/theme` does not exist: external imports are not resolved
+            'style.css': `@import "my-lib/css";\n@import "my-lib/css/theme" screen;\n@import "./local.css";\n.main { color: red }`,
+            'local.css': `.local { color: blue }`,
+            'node_modules/my-lib/style.css': `.lib { color: green }`,
+            'node_modules/my-lib/package.json': JSON.stringify({
+              name: 'my-lib',
+              exports: { './css': './style.css' },
+            }),
+          },
+          options: {
+            deps: { neverBundle: ['my-lib/css', /^my-lib\/css\//] },
+            css: { transformer },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@import "my-lib\/css";\n@import "my-lib\/css\/theme" screen;\n/,
+        )
+        expect(fileMap['style.css']).toContain('.local')
+        expect(fileMap['style.css']).not.toContain('.lib')
+      },
+    )
+
+    test('deps.neverBundle as a function', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'index.ts': `import './style.css'`,
+          'style.css': `@import "my-lib/css";\n.main { color: red }`,
+        },
+        options: {
+          deps: {
+            neverBundle: (id, importer) =>
+              id === 'my-lib/css' && !!importer?.endsWith('style.css'),
+          },
+        },
+      })
+      expect(fileMap['style.css']).toContain('@import "my-lib/css";')
+    })
+
+    test.for([
+      [
+        '?inline css',
+        `import css from './style.css?inline'; console.log(css)`,
+        /^my-lib\//,
+      ],
+      ['neverBundle: true', `import './style.css'`, true],
+    ] as const)(
+      'imports are still inlined with %s',
+      async ([, code, neverBundle], context) => {
+        const { snapshot } = await testBuild({
+          context,
+          files: {
+            'index.ts': code,
+            'style.css': `@import "my-lib/css";\n.main { color: red }`,
+            'node_modules/my-lib/style.css': `.lib { color: green }`,
+            'node_modules/my-lib/package.json': JSON.stringify({
+              name: 'my-lib',
+              exports: { './css': './style.css' },
+            }),
+          },
+          options: { deps: { neverBundle } },
+        })
+        expect(snapshot).toContain('.lib')
+        expect(snapshot).not.toContain('@import')
+      },
+    )
   })
 
   describe('@import url fragments', () => {

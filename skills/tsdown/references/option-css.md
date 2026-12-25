@@ -28,7 +28,7 @@ Output: `index.mjs` + `index.css`
 
 ### `@import` Inlining
 
-CSS `@import` statements are resolved and inlined automatically. No separate output files produced.
+CSS `@import` statements are resolved and inlined automatically. No separate output files produced. An `@import` matching an explicit `deps.neverBundle` pattern is kept as written instead.
 
 ### Inline CSS (`?inline`)
 

@@ -33,6 +33,8 @@ export interface BundleCssOptions {
   preprocessorOptions?: PreprocessorOptions
   sourceMap?: boolean
   logger: Logger
+  /** Keep the `@import` of a specifier as is instead of inlining it. */
+  external?: (specifier: string, importer: string) => boolean
 }
 
 export interface BundleCssResult {
@@ -126,6 +128,9 @@ export async function bundleWithLightningCSS(
         return fileCode
       },
       resolve(specifier: string, from: string) {
+        if (options.external?.(specifier, filename)) {
+          return { external: specifier }
+        }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)
         if (!resolved) {
           options.logger.warn(
