@@ -1,7 +1,7 @@
 {
   "name": "tsdown",
   "type": "module",
-  "version": "0.23.0",
+  "version": "0.23.12",
   "description": "The Elegant Bundler for Libraries",
   "author": "Kevin Deng <sxzz@sxzz.moe>",
   "license": "MIT",
@@ -48,7 +48,8 @@
   "files": [
     "client.d.ts",
     "dist",
-    "esm-shims.js"
+    "esm-shims.js",
+    "skills"
   ],
   "publishConfig": {
     "access": "public",
@@ -71,7 +72,7 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.5.0",
+      "version": "12.30.1",
       "onFail": "download"
     }
   },
@@ -81,9 +82,13 @@
     "build": "node -C dev ./src/run.ts",
     "dev": "pnpm run build",
     "test": "vitest",
-    "typecheck": "tsc --noEmit",
-    "format": "prettier --cache --write .",
+    "typecheck": "tsrs --fast",
+    "format": "oxfmt",
+    "schema:generate": "node ./scripts/generate-schema.ts",
+    "schema:check": "node ./scripts/generate-schema.ts -c",
     "release": "node ./scripts/release.ts",
+    "prepack": "node ./scripts/skills-facade.ts prepack",
+    "postpack": "node ./scripts/skills-facade.ts postpack",
     "docs:dev": "pnpm -C docs run dev",
     "docs:build": "pnpm -C docs run build",
     "docs:preview": "pnpm -C docs run preview",
@@ -141,45 +146,44 @@
     "rolldown-plugin-dts": "catalog:prod",
     "tinyexec": "catalog:prod",
     "tinyglobby": "catalog:prod",
-    "tree-kill": "catalog:prod",
+    "tinyps": "catalog:prod",
     "unconfig-core": "catalog:prod",
     "verkit": "catalog:prod"
   },
   "inlinedDependencies": {
-    "package-manager-detector": "1.8.0",
-    "pkg-types": "2.3.3"
+    "package-manager-detector": "1.10.0",
+    "pkg-types": "2.4.0"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:peer",
     "@sxzz/eslint-config": "catalog:dev",
-    "@sxzz/prettier-config": "catalog:dev",
     "@sxzz/test-utils": "catalog:dev",
     "@tsdown/css": "workspace:*",
     "@tsdown/exe": "workspace:*",
     "@types/node": "catalog:dev",
     "@types/picomatch": "catalog:dev",
-    "@typescript/native-preview": "catalog:dev",
     "@unocss/eslint-plugin": "catalog:docs",
+    "@valibot/to-json-schema": "catalog:dev",
     "@vitejs/devtools": "catalog:peer",
     "@vitest/coverage-v8": "catalog:dev",
     "@vitest/ui": "catalog:dev",
-    "@vueuse/core": "catalog:docs",
     "actionspack": "catalog:dev",
     "baseline-browser-mapping": "catalog:dev",
     "bumpp": "catalog:dev",
     "dedent": "catalog:dev",
     "eslint": "catalog:dev",
     "memfs": "catalog:dev",
+    "oxfmt": "catalog:dev",
     "package-manager-detector": "catalog:prod",
     "pkg-types": "catalog:dev",
     "postcss": "catalog:dev",
     "postcss-import": "catalog:dev",
     "postcss-modules": "catalog:dev",
-    "prettier": "catalog:dev",
     "publint": "catalog:peer",
     "rolldown-plugin-require-cjs": "catalog:dev",
     "sass": "catalog:dev",
     "tsnapi": "catalog:dev",
+    "tsrs": "catalog:dev",
     "tsx": "catalog:dev",
     "typescript": "catalog:dev",
     "unocss": "catalog:docs",
@@ -188,9 +192,9 @@
     "unplugin-unused": "catalog:peer",
     "unplugin-vue": "catalog:dev",
     "unrun": "catalog:dev",
+    "valibot": "catalog:dev",
     "vite": "catalog:docs",
     "vitest": "catalog:dev",
     "vue": "catalog:docs"
-  },
-  "prettier": "@sxzz/prettier-config"
+  }
 }

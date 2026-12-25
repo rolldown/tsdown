@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { build } from '../src/index.ts'
 import { fsExists } from '../src/utils/fs.ts'
-import { getTestDir, testBuild } from './utils.ts'
+import { chdir, getTestDir, testBuild, writeFixtures } from './utils.ts'
 
 describe('clean', () => {
   test('should clean dist directory by default', async (context) => {
@@ -250,5 +251,73 @@ describe('clean', () => {
     expect(tmpExists).toBe(false)
     expect(logExists).toBe(false)
     expect(keepExists).toBe(true) // This file should be preserved
+  })
+
+  // #843
+  test('should clean per-format outDir', async (context) => {
+    const testDir = getTestDir(context.task)
+    for (const dir of ['esm', 'cjs']) {
+      await mkdir(path.join(testDir, dir), { recursive: true })
+      await writeFile(path.join(testDir, dir, 'old-file.js'), 'old content')
+    }
+
+    await testBuild({
+      context,
+      files: { 'index.ts': 'export const hello = "world"' },
+      options: {
+        clean: true,
+        format: { esm: { outDir: 'esm' }, cjs: { outDir: 'cjs' } },
+      },
+      snapshot: false,
+    })
+
+    for (const dir of ['esm', 'cjs']) {
+      expect(await fsExists(path.join(testDir, dir, 'old-file.js'))).toBe(false)
+    }
+    expect(await fsExists(path.join(testDir, 'esm/index.mjs'))).toBe(true)
+    expect(await fsExists(path.join(testDir, 'cjs/index.cjs'))).toBe(true)
+  })
+
+  // #1177
+  test('should not track chunks removed by plugins in watch mode', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'index.ts': 'export const hello = "world"',
+    })
+    const restoreCwd = chdir(testDir)
+    const { promise, resolve } = Promise.withResolvers<string[]>()
+
+    const handle = await build({
+      entry: 'index.ts',
+      config: false,
+      dts: false,
+      logLevel: 'silent',
+      watch: true,
+      plugins: [
+        {
+          name: 'remove-asset',
+          buildStart() {
+            this.emitFile({ type: 'asset', fileName: 'extra.css', source: '' })
+          },
+          generateBundle: {
+            order: 'post',
+            handler(_, bundle) {
+              delete bundle['extra.css']
+            },
+          },
+        },
+      ],
+      hooks: {
+        'build:done': ({ chunks }) => {
+          resolve(chunks.map((chunk) => chunk.fileName))
+        },
+      },
+    })
+
+    try {
+      expect(await promise).toEqual(['index.mjs'])
+    } finally {
+      await handle.watch.close()
+      restoreCwd()
+    }
   })
 })

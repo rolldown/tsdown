@@ -51,10 +51,10 @@ packages:
     path: .
     type: external-action
     external: true
-    contentDigest: sha256:5d765941ab5d8bef27f08e81b0b041cdb2df2050ea0261dc925d157a2bafbd2b
+    contentDigest: sha256:20ccd79458f29cad2bc186c3cc5247b2b3523230375c0e2453dce033979804a8
     dependencies: []
-    requested: 820762786026740c76f36085b0efc47a31fe5020
-    resolved: 820762786026740c76f36085b0efc47a31fe5020
+    requested: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+    resolved: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
   github:autofix-ci/action:
     source: github
     owner: autofix-ci
@@ -73,10 +73,10 @@ packages:
     path: .
     type: external-action
     external: true
-    contentDigest: sha256:7903b0a83562cd93df4d70181e610d9a4d6aedf76c83197208a6fdc13614d6f1
+    contentDigest: sha256:9e252c0620f3de7d239b01455c8b50b3424e347d7547d991abf71694686bf82c
     dependencies: []
-    requested: 0977fd99725f1db4007ccb2928dbb4e90d06cc86
-    resolved: 0977fd99725f1db4007ccb2928dbb4e90d06cc86
+    requested: 73e46992e05b19abd31f2f3c20e0e7370d762115
+    resolved: 73e46992e05b19abd31f2f3c20e0e7370d762115
   github:sxzz/workflows/.github/workflows/autofix.yml:
     source: github
     owner: sxzz
@@ -92,7 +92,7 @@ packages:
         requested: c5b2d67aa2274e7b5a18224e8171550871fc7e4a
         foundAt: sxzz/workflows/.github/workflows/autofix.yml#jobs.autofix.steps[2].uses
     requested: main
-    resolved: ea00b206fd53ae8f6d75c72fb1f67b8673ab8959
+    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
   github:sxzz/workflows/.github/workflows/release-commit.yml:
     source: github
     owner: sxzz
@@ -105,7 +105,7 @@ packages:
         requested: main
         foundAt: sxzz/workflows/.github/workflows/release-commit.yml#jobs.release.steps[0].uses
     requested: main
-    resolved: ea00b206fd53ae8f6d75c72fb1f67b8673ab8959
+    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
   github:sxzz/workflows/.github/workflows/release.yml:
     source: github
     owner: sxzz
@@ -118,36 +118,36 @@ packages:
         requested: main
         foundAt: sxzz/workflows/.github/workflows/release.yml#jobs.release.steps[0].uses
     requested: main
-    resolved: ea00b206fd53ae8f6d75c72fb1f67b8673ab8959
+    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
   github:sxzz/workflows/.github/workflows/unit-test.yml:
     source: github
     owner: sxzz
     repo: workflows
     path: .github/workflows/unit-test.yml
     type: reusable-workflow
-    contentDigest: sha256:0cff202ed73f1bd09e8e8727ec40aed870f0159d3d9e9e7e910bf89c369c8d3c
+    contentDigest: sha256:6d5a2e6ba02c2f2e2ea51df831fa3ca98f97eab8bb53edfd7b21e6f06bb80a70
     dependencies:
       - package: github:sxzz/workflows/setup-js
         requested: main
         foundAt: sxzz/workflows/.github/workflows/unit-test.yml#jobs.lint.steps[0].uses
     requested: main
-    resolved: ea00b206fd53ae8f6d75c72fb1f67b8673ab8959
+    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
   github:sxzz/workflows/setup-js:
     source: github
     owner: sxzz
     repo: workflows
     path: setup-js
     type: composite
-    contentDigest: sha256:28ad5afa382d589bf87eda9ae710501365f4161f54fd8d1615549955061eaa2c
+    contentDigest: sha256:c9ba4bd0827df986a8c6b4649b1b24aac67cd520e69095341046167e0d024970
     dependencies:
       - package: github:actions/checkout
         requested: 3d3c42e5aac5ba805825da76410c181273ba90b1
         foundAt: sxzz/workflows/setup-js#runs.steps[0].uses
       - package: github:pnpm/action-setup
-        requested: 0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        requested: 73e46992e05b19abd31f2f3c20e0e7370d762115
         foundAt: sxzz/workflows/setup-js#runs.steps[1].uses
       - package: github:actions/setup-node
-        requested: 820762786026740c76f36085b0efc47a31fe5020
+        requested: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         foundAt: sxzz/workflows/setup-js#runs.steps[2].uses
     requested: main
-    resolved: ea00b206fd53ae8f6d75c72fb1f67b8673ab8959
+    resolved: 19612e6e321d316969f4231a8da63a0020f47c60

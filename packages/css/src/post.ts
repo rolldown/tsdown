@@ -55,7 +55,7 @@ export function CssPostPlugin(
       chunkCSSMap.set(chunk.fileName, chunkCSS)
     },
 
-    async generateBundle(_outputOptions, bundle) {
+    async generateBundle(outputOptions, bundle) {
       if (config.splitting) {
         // Emit CSS assets in generateBundle where chunk fileNames are resolved
         for (const chunk of Object.values(bundle)) {
@@ -116,7 +116,7 @@ export function CssPostPlugin(
         chunkCSSMap.clear()
       }
 
-      removePureCssChunks(bundle, styles)
+      removePureCssChunks(bundle, styles, outputOptions.format)
     },
   }
 }

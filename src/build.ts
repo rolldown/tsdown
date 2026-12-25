@@ -17,6 +17,7 @@ import { startDevtoolsUI } from './features/devtools.ts'
 import { isGlobEntry, toObjectEntry } from './features/entry.ts'
 import { buildExe } from './features/exe.ts'
 import { createHooks, executeOnSuccess } from './features/hooks.ts'
+import { warnOutputConflicts } from './features/output.ts'
 import { bundleDone, initBundleByPkg } from './features/pkg/index.ts'
 import {
   debugBuildOptions,
@@ -124,12 +125,13 @@ export async function buildWithConfigs(
   globalLogger.info('Build start')
   const bundles = await Promise.all(
     configs.map((options) => {
-      const isDualFormat = options.pkg
-        ? configChunksByPkg[options.pkg.packageJsonPath].formats.size > 1
-        : true
+      const isDualFormat =
+        !options.pkg ||
+        configChunksByPkg[options.pkg.packageJsonPath].formats.size > 1
       return buildSingle(
         options,
-        configDeps,
+        // each watcher only needs its own config's deps (e.g. env files)
+        new Set([...configDeps, ...options.configDeps]),
         isDualFormat,
         clean,
         () => {
@@ -140,6 +142,8 @@ export async function buildWithConfigs(
       )
     }),
   )
+
+  warnOutputConflicts(bundles)
 
   const firstDevtoolsConfig = configs.find(
     (config) => config.devtools && config.devtools.ui,

@@ -1,4 +1,4 @@
-## assets/binding-BaUr1jMm.node
+## assets/binding-5a52bd63.node
 
 ```node
 fake-native-addon-binary-content
@@ -8,10 +8,8 @@ fake-native-addon-binary-content
 
 ```mjs
 import { createRequire } from "node:module";
-//#endregion
-//#region index.ts
-const native = (/* @__PURE__ */ (() => createRequire(import.meta.url))())("./assets/binding-BaUr1jMm.node");
-//#endregion
+// index.ts
+const native = (/* #__PURE__ */ (() => createRequire(import.meta.url))())("./assets/binding-5a52bd63.node");
 export { native };
 
 ```

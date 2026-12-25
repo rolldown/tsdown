@@ -1,6 +1,8 @@
 import path from 'node:path'
-import { describe, expect, test } from 'vitest'
+import * as tinyglobby from 'tinyglobby'
+import { describe, expect, test, vi } from 'vitest'
 import { writeFixtures } from '../../tests/utils.ts'
+import { slash } from '../utils/general.ts'
 import { toObjectEntry } from './entry.ts'
 
 describe('toObjectEntry', () => {
@@ -28,6 +30,7 @@ describe('toObjectEntry', () => {
       bar: 'bar.ts',
       nonexistent: 'nonexistent',
     })
+    expect(Object.keys(result)).toEqual(['foo', 'bar', 'nonexistent'])
   })
 
   test('object entry', async (context) => {
@@ -35,13 +38,57 @@ describe('toObjectEntry', () => {
       'index.ts': '',
     })
     const [result] = await toObjectEntry(
-      { main: 'index.ts', nonexistent: 'nonexistent' },
+      { nonexistent: 'nonexistent', main: 'index.ts' },
       testDir,
     )
     expect(result).toEqual({
       main: 'index.ts',
       nonexistent: 'nonexistent',
     })
+    expect(Object.keys(result)).toEqual(['nonexistent', 'main'])
+  })
+
+  test('glob entry order is independent of filesystem traversal order', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/a/index.ts': '',
+      'src/b/index.ts': '',
+    })
+    const a = path.join(testDir, 'src/a/index.ts')
+    const b = path.join(testDir, 'src/b/index.ts')
+    const glob = vi
+      .spyOn(tinyglobby, 'glob')
+      .mockResolvedValueOnce([b, a])
+      .mockResolvedValueOnce([a, b])
+    context.onTestFinished(() => glob.mockRestore())
+
+    const [first] = await toObjectEntry('src/**/*.ts', testDir)
+    const [second] = await toObjectEntry('src/**/*.ts', testDir)
+
+    expect(Object.entries(first)).toEqual(Object.entries(second))
+    expect(Object.keys(first)).toEqual(['a/index', 'b/index'])
+  })
+
+  test('object glob entries are sorted within each key', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/a/index.ts': '',
+      'src/b/index.ts': '',
+    })
+    const glob = vi
+      .spyOn(tinyglobby, 'glob')
+      .mockResolvedValueOnce(['src/b/index.ts', 'src/a/index.ts'])
+      .mockResolvedValueOnce(['src/a/index.ts', 'src/b/index.ts'])
+    context.onTestFinished(() => glob.mockRestore())
+
+    const entry = {
+      z: 'z.ts',
+      'lib/*': 'src/**/*.ts',
+      a: 'a.ts',
+    }
+    const [first] = await toObjectEntry(entry, testDir)
+    const [second] = await toObjectEntry(entry, testDir)
+
+    expect(Object.entries(first)).toEqual(Object.entries(second))
+    expect(Object.keys(first)).toEqual(['z', 'lib/a/index', 'lib/b/index', 'a'])
   })
 
   test('object entry with globs', async (context) => {
@@ -70,6 +117,39 @@ describe('toObjectEntry', () => {
       test2: 'test/*.ts',
       'nested/a/b/c': path.join(testDir, 'nested/a/b/c.ts'),
     })
+  })
+
+  test('object entry with absolute glob patterns', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/foo.ts': '',
+      'src/nested/bar.ts': '',
+    })
+    const [result] = await toObjectEntry(
+      { 'lib/*': `${slash(testDir)}/src/**/*.ts` },
+      testDir,
+    )
+    expect(result).toEqual({
+      'lib/foo': path.join(testDir, 'src/foo.ts'),
+      'lib/nested/bar': path.join(testDir, 'src/nested/bar.ts'),
+    })
+  })
+
+  // `/*.ts` on POSIX, `C:/*.ts` on Windows (where picomatch scans base `C:`)
+  test('object entry with glob pattern at filesystem root', async (context) => {
+    const { testDir } = await writeFixtures(context, {})
+    const root = path.parse(testDir).root
+    const file = path.join(root, 'foo.ts')
+    // avoid touching the real filesystem root
+    const glob = vi
+      .spyOn(tinyglobby, 'glob')
+      .mockResolvedValueOnce([slash(path.relative(testDir, file))])
+    context.onTestFinished(() => glob.mockRestore())
+
+    const [result] = await toObjectEntry(
+      { 'lib/*': `${slash(root)}*.ts` },
+      testDir,
+    )
+    expect(result).toEqual({ 'lib/foo': file })
   })
 
   test('glob pattern', async (context) => {
@@ -175,6 +255,21 @@ describe('toObjectEntry', () => {
     ).rejects.toThrow(
       'all value glob patterns must have the same base directory',
     )
+  })
+
+  test('object entry with relative and absolute patterns of the same base', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'src/foo.ts': '',
+      'src/bar.tsx': '',
+    })
+    const [result] = await toObjectEntry(
+      { 'lib/*': ['src/*.ts', `${slash(testDir)}/src/*.tsx`] },
+      testDir,
+    )
+    expect(result).toEqual({
+      'lib/bar': path.join(testDir, 'src/bar.tsx'),
+      'lib/foo': path.join(testDir, 'src/foo.ts'),
+    })
   })
 
   test('object entry with no positive pattern should throw', async (context) => {

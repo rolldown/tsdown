@@ -1,4 +1,5 @@
 import path from 'node:path'
+import process from 'node:process'
 import picomatch from 'picomatch'
 import { glob, isDynamicPattern } from 'tinyglobby'
 import { fsExists, lowestCommonAncestor, stripExtname } from '../utils/fs.ts'
@@ -8,6 +9,8 @@ import type { Logger } from '../utils/logger.ts'
 import type { StyleText } from '../utils/style.ts'
 import type { Arrayable } from '../utils/types.ts'
 
+const RE_DRIVE_LETTER = /^[a-z]:$/i
+
 export async function resolveEntry(
   logger: Logger,
   entry: UserConfig['entry'],
@@ -16,6 +19,7 @@ export async function resolveEntry(
   nameLabel?: string,
   root?: string,
 ): Promise<[entry: Record<string, string>, root: string]> {
+  const prefix = nameLabel ? `${nameLabel} ` : ''
   if (!entry || Object.keys(entry).length === 0) {
     const defaultEntry = path.resolve(cwd, 'src/index.ts')
 
@@ -23,7 +27,7 @@ export async function resolveEntry(
       entry = { index: defaultEntry }
     } else {
       throw new Error(
-        `${nameLabel} No input files, try "tsdown <your-file>" or create src/index.ts`,
+        `${prefix}No input files${formatCwd(cwd)}, try "tsdown <your-file>" or create src/index.ts`,
       )
     }
   }
@@ -31,13 +35,20 @@ export async function resolveEntry(
   const [entryMap, computedRoot] = await toObjectEntry(entry, cwd, root)
   const entries = Object.values(entryMap)
   if (entries.length === 0) {
-    throw new Error(`${nameLabel} Cannot find entry: ${JSON.stringify(entry)}`)
+    throw new Error(
+      `${prefix}Cannot find entry: ${JSON.stringify(entry)}${formatCwd(cwd)}`,
+    )
   }
   logger.info(
     nameLabel,
     `entry: ${color(entries.map((entry) => (path.isAbsolute(entry) ? path.relative(cwd, entry) : entry)).join(', '))}`,
   )
   return [entryMap, computedRoot]
+}
+
+function formatCwd(cwd: string): string {
+  const relative = path.relative(process.cwd(), cwd)
+  return relative ? ` in ${slash(relative)}` : ''
 }
 
 export function toObjectEntry(
@@ -93,16 +104,16 @@ async function resolveObjectEntry(
             })
             if (!files.length) {
               throw new Error(
-                `Cannot find files for entry key "${key}" with patterns: ${JSON.stringify(
-                  patterns,
-                )}`,
+                `Cannot find files for entry key "${key}" with patterns: ${JSON.stringify(patterns)}${formatCwd(cwd)}`,
               )
             }
 
+            // `files` are relative to `cwd`, while pattern bases may be
+            // absolute, so resolve both against `cwd` before comparing them
             let valueGlobBase: string | undefined
             for (const pattern of patterns) {
               if (pattern.startsWith('!')) continue
-              const base = picomatch.scan(pattern).base
+              const base = resolveGlobBase(cwd, picomatch.scan(pattern).base)
               if (valueGlobBase === undefined) {
                 valueGlobBase = base
               } else if (valueGlobBase !== base) {
@@ -117,15 +128,18 @@ async function resolveObjectEntry(
               )
             }
 
-            return files.map((file) => [
-              slash(
-                key.replaceAll(
-                  '*',
-                  stripExtname(path.relative(valueGlobBase, file)),
+            return files.toSorted().map((file) => {
+              const resolved = path.resolve(cwd, file)
+              return [
+                slash(
+                  key.replaceAll(
+                    '*',
+                    stripExtname(path.relative(valueGlobBase, resolved)),
+                  ),
                 ),
-              ),
-              path.resolve(cwd, file),
-            ])
+                resolved,
+              ]
+            })
           },
         ),
       )
@@ -133,6 +147,13 @@ async function resolveObjectEntry(
   )
   const computedRoot = root || lowestCommonAncestor(...Object.values(entry))
   return [entry, computedRoot]
+}
+
+function resolveGlobBase(cwd: string, base: string): string {
+  // `C:/*.ts` scans to base `C:`, which `path.resolve` would treat as the
+  // drive-relative cwd instead of the drive root on Windows
+  if (RE_DRIVE_LETTER.test(base)) base += '/'
+  return path.resolve(cwd, base)
 }
 
 async function resolveArrayEntry(
@@ -159,7 +180,9 @@ async function resolveArrayEntry(
         expandDirectories: false,
         absolute: true,
       })
-    ).map((file) => path.resolve(file))
+    )
+      .map((file) => path.resolve(file))
+      .toSorted()
   } else {
     resolvedEntries = stringEntries
   }

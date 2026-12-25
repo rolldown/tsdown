@@ -168,7 +168,7 @@ export interface UserConfig {
    * }
    * ```
    *
-   * @default { index: 'src/index.ts'}
+   * @default { index: 'src/index.ts' }
    */
   entry?: TsdownInputOption
 
@@ -242,11 +242,14 @@ export interface UserConfig {
    */
   env?: Record<string, any>
   /**
-   * Path to env file providing compile-time env variables.
+   * Path(s) to env files providing compile-time env variables.
+   *
+   * Files are loaded in order, so later files override earlier ones.
+   * Missing files are skipped.
    * @example
-   * `.env`, `.env.production`, etc.
+   * `.env`, `['.env', '.env.local']`, etc.
    */
-  envFile?: string
+  envFile?: string | string[]
   /**
    * When loading env variables from `envFile`, only include variables with these prefixes.
    * @default 'TSDOWN_'
@@ -353,7 +356,7 @@ export interface UserConfig {
     | ((
         options: InputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<InputOptions | void | null>)
 
   //#endregion
@@ -366,9 +369,15 @@ export interface UserConfig {
    * - `iife`: IIFE
    * - `umd`: UMD
    *
+   * An object sets options per format; each format is built like a separate
+   * config. Top-level `copy` and `onSuccess` run for the first format only.
+   *
    * @default 'esm'
    */
-  format?: Format | Format[] | Partial<Record<Format, Partial<ResolvedConfig>>>
+  format?:
+    | Format
+    | Format[]
+    | Partial<Record<Format, Omit<UserConfig, 'format' | 'workspace'>>>
   globalName?: string
   /**
    * @default 'dist'
@@ -440,19 +449,22 @@ export interface UserConfig {
   outExtensions?: OutExtensionFactory
 
   /**
-   * If enabled, appends hash to chunk filenames.
-   * @default true
-   */
-  hash?: boolean
-
-  /**
-   * Converts a single default export from an explicit CJS entry module to
-   * `module.exports`. It does not apply to non-entry chunks emitted in
-   * unbundle mode.
+   * Controls the hash appended to chunk file names.
+   *
+   * - `true`: Hash the ids of the modules in each chunk, so a chunk keeps its
+   *   file name when only the code inside it changes. A chunk with Rolldown's
+   *   runtime uses the content hash.
+   * - `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any
+   *   code change renames the chunk and the files that import it.
+   * - `false`: No hash. Chunks with the same name get a number suffix instead.
+   *
+   * Entry chunks never get a hash. Hashes are 8 hex characters by default;
+   * change it with `outputOptions.hashCharacters`. Ignored when
+   * `outputOptions.chunkFileNames` is set.
    *
    * @default true
    */
-  cjsDefault?: boolean
+  hash?: boolean | 'content'
 
   /**
    * Use with caution; ensure you understand the implications.
@@ -462,7 +474,7 @@ export interface UserConfig {
     | ((
         options: OutputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<OutputOptions | void | null>)
 
   //#endregion
@@ -603,8 +615,11 @@ export interface UserConfig {
   /**
    * **[experimental]** CSS options.
    * Requires `@tsdown/css` to be installed.
+   *
+   * Set to `false` to disable built-in CSS handling, leaving CSS files to
+   * user plugins.
    */
-  css?: CssOptions
+  css?: CssOptions | false
 
   /**
    * Copy files to another directory.
@@ -622,7 +637,8 @@ export interface UserConfig {
   copy?: CopyOptions | CopyOptionsFn
 
   hooks?:
-    Partial<TsdownHooks> | ((hooks: Hookable<TsdownHooks>) => Awaitable<void>)
+    | Partial<TsdownHooks>
+    | ((hooks: Hookable<TsdownHooks>) => Awaitable<void>)
 
   /**
    * **[experimental]** Bundle as executable using Node.js SEA (Single Executable Applications).
@@ -654,6 +670,17 @@ export interface UserConfig {
    * @deprecated Use {@linkcode DepsConfig.alwaysBundle | deps.alwaysBundle} instead.
    */
   noExternal?: Arrayable<string | RegExp> | NoExternalFn
+  /**
+   * Converts a single default export from an explicit CJS entry module to
+   * `module.exports`. It does not apply to non-entry chunks emitted in
+   * unbundle mode.
+   *
+   * @default true
+   * @deprecated Remove `cjsDefault: true`, it is the default. Instead of
+   * `false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to
+   * `false`.
+   */
+  cjsDefault?: boolean
 
   //#endregion
 }

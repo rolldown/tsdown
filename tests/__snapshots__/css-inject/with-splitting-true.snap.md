@@ -10,10 +10,9 @@ body {
 ## index.mjs
 
 ```mjs
-import './index.css';
-//#region index.ts
+import "./index.css";
+// index.ts
 const a = 1;
-//#endregion
 export { a };
 
 ```

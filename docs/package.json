@@ -17,7 +17,6 @@
   "devDependencies": {
     "@iconify-json/logos": "catalog:docs",
     "@shikijs/vitepress-twoslash": "catalog:docs",
-    "oxc-minify": "catalog:docs",
     "typedoc": "catalog:docs",
     "typedoc-plugin-markdown": "catalog:docs",
     "typedoc-vitepress-theme": "catalog:docs",

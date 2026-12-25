@@ -1,4 +1,4 @@
-## async-la_KkjCS.mjs
+## async-4452ef8d.mjs
 
 ```mjs
 export {};
@@ -20,9 +20,8 @@ body {
 ## index.mjs
 
 ```mjs
-//#region index.ts
-const loadAsync = () => import("./async-la_KkjCS.mjs");
-//#endregion
+// index.ts
+const loadAsync = () => import("./async-4452ef8d.mjs");
 export { loadAsync };
 
 ```

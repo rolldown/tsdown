@@ -1,3 +1,5 @@
+import { readdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { describe, expect, test, type TestContext } from 'vitest'
 import { testBuild } from './utils.ts'
 
@@ -25,6 +27,50 @@ describe('css', () => {
       },
     })
     expect(outputFiles).toEqual(['index.mjs', 'style.css'])
+  })
+
+  // #912
+  test('unbundle with css named like a js module', async (context) => {
+    const { outputDir } = await testBuild({
+      context,
+      snapshot: false,
+      files: {
+        'index.ts': `export { Card } from './Card.ts'`,
+        'Card.ts': `import './card.css'\nexport const Card = 'card'`,
+        'card.css': `.card { color: red }`,
+      },
+      options: {
+        unbundle: true,
+        format: 'cjs',
+      },
+    })
+    const outputFiles = await readdir(outputDir)
+    expect(outputFiles).toContain('card.css')
+    expect(outputFiles).not.toContain('card.cjs')
+    const card = outputFiles.find((file) => /^Card\d*\.cjs$/.test(file))
+    const code = await readFile(path.join(outputDir, card!), 'utf8')
+    expect(code).not.toContain('require(')
+  })
+
+  test('unbundle with cjs and minify', async (context) => {
+    const { outputDir } = await testBuild({
+      context,
+      snapshot: false,
+      files: {
+        'index.ts': `import './a.css'\nimport './b.css'\nexport const a = 1`,
+        'a.css': `.a { color: red }`,
+        'b.css': `.b { color: blue }`,
+      },
+      options: {
+        unbundle: true,
+        format: 'cjs',
+        minify: true,
+      },
+    })
+    const outputFiles = await readdir(outputDir)
+    expect(outputFiles.toSorted()).toEqual(['a.css', 'b.css', 'index.cjs'])
+    const code = await readFile(path.join(outputDir, 'index.cjs'), 'utf8')
+    expect(code).not.toContain('require(')
   })
 
   test('with dts', async (context) => {
@@ -482,6 +528,20 @@ describe('css', () => {
     expect(fileMap['index.mjs']).toContain('color')
   })
 
+  test('handle .css?inline from dependencies', async (context) => {
+    const { fileMap } = await testBuild({
+      context,
+      files: {
+        'index.ts': `import css from 'my-lib/style.css?inline'; console.log(css);`,
+        'package.json': JSON.stringify({ dependencies: { 'my-lib': '*' } }),
+        'node_modules/my-lib/style.css': `.lib { color: red; }`,
+        'node_modules/my-lib/package.json': JSON.stringify({ name: 'my-lib' }),
+      },
+    })
+    expect(fileMap['index.mjs']).not.toContain('import ')
+    expect(fileMap['index.mjs']).toContain('.lib')
+  })
+
   test('handle .scss?inline', async (context) => {
     const { fileMap, outputFiles } = await testBuild({
       context,
@@ -510,6 +570,36 @@ describe('css', () => {
     expect(fileMap['style.css']).toContain('.bar')
     expect(fileMap['style.css']).not.toContain('.foo')
     expect(fileMap['index.mjs']).toContain('.foo')
+  })
+
+  test('css: false leaves css to user plugins', async (context) => {
+    const { fileMap, outputFiles } = await testBuild({
+      context,
+      files: {
+        'index.ts': `import './foo.css'`,
+        'foo.css': `.foo { color: red; }`,
+      },
+      options: {
+        css: false,
+        plugins: [
+          {
+            name: 'css-to-js',
+            transform: {
+              filter: { id: /\.css$/ },
+              handler(code) {
+                return {
+                  code: `document.head.append(${JSON.stringify(code)})`,
+                  moduleType: 'js',
+                }
+              },
+            },
+          },
+        ],
+      },
+    })
+    expect(outputFiles).toEqual(['index.mjs'])
+    expect(fileMap['index.mjs']).toContain('document.head.append')
+    expect(fileMap['index.mjs']).toContain('.foo { color: red; }')
   })
 
   describe('@import bundling', () => {
@@ -1197,6 +1287,64 @@ describe('css', () => {
       expect(jsFiles.length).toBeGreaterThanOrEqual(2)
       expect(cssFiles.length).toBeGreaterThanOrEqual(2)
     })
+
+    test('removes nested css wrapper chunks', async (context) => {
+      const { outputFiles, fileMap } = await testBuild({
+        context,
+        files: {
+          'a.ts': `import './outer'\nexport const a = 1`,
+          'b.ts': `import './outer'\nexport const b = 2`,
+          'c.ts': `import './inner'\nexport const c = 3`,
+          'outer.ts': `import './inner'`,
+          'inner.ts': `import './inner.css'`,
+          'inner.css': `.inner { color: red }`,
+        },
+        options: {
+          entry: ['a.ts', 'b.ts', 'c.ts'],
+          css: { inject: true },
+        },
+      })
+      expect(outputFiles).toEqual(['a.mjs', 'b.mjs', 'c.mjs', 'style.css'])
+      expect(fileMap['a.mjs']).toContain('import "./style.css"')
+    })
+
+    test.for([
+      ['esm', false],
+      ['esm', true],
+      ['cjs', false],
+      ['cjs', true],
+    ] as const)(
+      'keeps side effects of css wrapper chunks in %s with inject %s',
+      async ([format, inject], context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'a.ts': `import './shared'\nexport const a = 1`,
+            'b.ts': `import './shared'\nexport const b = 2`,
+            'c.ts': `import './register'\nexport const c = 3`,
+            'shared.ts': `import 'polyfill'\nimport './register'\nimport './shared.css'`,
+            'register.ts': `globalThis.registered = true`,
+            'shared.css': `.shared { color: red }`,
+          },
+          options: {
+            entry: ['a.ts', 'b.ts', 'c.ts'],
+            format,
+            deps: { neverBundle: ['polyfill'] },
+            css: { inject },
+          },
+        })
+        const ext = format === 'esm' ? 'mjs' : 'cjs'
+        const findFile = (prefix: string) =>
+          Object.keys(fileMap).find(
+            (file) => file.startsWith(prefix) && file.endsWith(`.${ext}`),
+          )!
+        const shared = findFile('shared-')
+        const register = findFile('register-')
+        expect(fileMap[`a.${ext}`]).toContain(`./${shared}`)
+        expect(fileMap[shared]).toContain('polyfill')
+        expect(fileMap[shared]).toContain(`./${register}`)
+      },
+    )
   })
 
   describe('external imports', () => {
@@ -1242,24 +1390,21 @@ describe('css', () => {
     })
 
     // Fails: Lightning CSS treats URL fragments as part of the file path.
-    test.fails(
-      'duplicate imports with different fragments',
-      async (context) => {
-        // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
-        // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
-        const { fileMap } = await testBuild({
-          context,
-          files: {
-            'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
-            'a.css': `.box { background-color: green; }`,
-            'b.css': `.box { background-color: red; }`,
-          },
-          options: { entry: ['style.css'] },
-        })
-        expect(fileMap['style.css']).toContain('green')
-        expect(fileMap['style.css']).toContain('red')
-      },
-    )
+    test.fails('duplicate imports with different fragments', async (context) => {
+      // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
+      // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
+          'a.css': `.box { background-color: green; }`,
+          'b.css': `.box { background-color: red; }`,
+        },
+        options: { entry: ['style.css'] },
+      })
+      expect(fileMap['style.css']).toContain('green')
+      expect(fileMap['style.css']).toContain('red')
+    })
   })
 
   describe('case insensitivity', () => {
@@ -1518,7 +1663,7 @@ describe('css', () => {
       })
       expect(outputFiles).toContain('style.css')
       expect(outputFiles).toContain('index.mjs')
-      expect(fileMap['index.mjs']).toContain("import './style.css'")
+      expect(fileMap['index.mjs']).toContain('import "./style.css"')
       expect(fileMap['index.mjs']).not.toContain('empty css')
     })
 
@@ -1535,7 +1680,7 @@ describe('css', () => {
       })
       expect(outputFiles).toContain('index.css')
       expect(outputFiles).toContain('index.mjs')
-      expect(fileMap['index.mjs']).toContain("import './index.css'")
+      expect(fileMap['index.mjs']).toContain('import "./index.css"')
       expect(fileMap['index.mjs']).not.toContain('empty css')
     })
 
@@ -1552,7 +1697,7 @@ describe('css', () => {
         },
       })
       expect(outputFiles).toContain('style.css')
-      expect(fileMap['index.mjs']).toContain("import './style.css'")
+      expect(fileMap['index.mjs']).toContain('import "./style.css"')
       expect(fileMap['index.mjs']).not.toContain('empty css')
     })
 
@@ -1579,7 +1724,7 @@ describe('css', () => {
       expect(asyncJs).toBeTruthy()
 
       const asyncCode = fileMap[asyncJs!]
-      expect(asyncCode).toContain(`import './${asyncCss}'`)
+      expect(asyncCode).toContain(`import "./${asyncCss}"`)
       expect(asyncCode).not.toContain('empty css')
     })
 
@@ -1642,12 +1787,160 @@ describe('css', () => {
       const asyncACode = fileMap[asyncAJs!]
       const asyncBCode = fileMap[asyncBJs!]
 
-      expect(asyncACode).toContain(`import './${asyncAStyles}'`)
+      expect(asyncACode).toContain(`import "./${asyncAStyles}"`)
       expect(asyncACode).toContain(`import "./${sharedStyles}"`)
       expect(asyncACode).not.toContain('.mjs"')
 
       expect(asyncBCode).toContain(`import "./${sharedStyles}"`)
       expect(asyncBCode).not.toContain('.mjs"')
+    })
+
+    test.for([
+      ['esm', false],
+      ['esm', true],
+      ['cjs', false],
+      ['cjs', true],
+    ] as const)(
+      'keeps shebang and directives first in %s with minify %s',
+      async ([format, minify], context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `#!/usr/bin/env node\n'use client'\nimport './foo.css'\nexport const a = 1`,
+            'foo.css': `body { color: red }`,
+          },
+          options: {
+            format,
+            minify,
+            css: { inject: true },
+          },
+        })
+        const code = fileMap[format === 'esm' ? 'index.mjs' : 'index.cjs']
+        const cssImport =
+          format === 'esm'
+            ? /import\s*["']\.\/style\.css["']/
+            : /require\(["']\.\/style\.css["']\)/
+        expect(code.startsWith('#!/usr/bin/env node\n')).toBe(true)
+        expect(code.search(cssImport)).toBeGreaterThan(
+          code.indexOf('use client'),
+        )
+      },
+    )
+
+    test('rewrites shared css-only chunk imports without splitting', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'a.ts': `import './shared'\nexport const a = 1`,
+          'b.ts': `import './shared'\nexport const b = 2`,
+          'shared.ts': `import './shared.css'`,
+          'shared.css': `.shared { color: red }`,
+        },
+        options: {
+          entry: ['a.ts', 'b.ts'],
+          css: { inject: true },
+        },
+      })
+      expect(Object.keys(fileMap).toSorted()).toEqual([
+        'a.mjs',
+        'b.mjs',
+        'style.css',
+      ])
+      expect(fileMap['a.mjs']).toContain('import "./style.css"')
+      expect(fileMap['b.mjs']).toContain('import "./style.css"')
+    })
+
+    test('uses require() for cjs output', async (context) => {
+      const { outputFiles, fileMap } = await testBuild({
+        context,
+        files: {
+          'index.ts': `import './foo.css'\nexport const a = 1`,
+          'foo.css': `body { color: red }`,
+        },
+        options: {
+          format: 'cjs',
+          css: { inject: true },
+        },
+      })
+      expect(outputFiles).toContain('style.css')
+      expect(outputFiles).toContain('index.cjs')
+      expect(fileMap['index.cjs']).toContain('require("./style.css")')
+      expect(fileMap['index.cjs']).not.toContain('import ')
+    })
+
+    test.for(['iife', 'umd'] as const)(
+      'is ignored for %s output',
+      async (format, context) => {
+        const { outputFiles, fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './foo.css'\nexport const a = 1`,
+            'foo.css': `body { color: red }`,
+          },
+          options: {
+            format,
+            globalName: 'Lib',
+            logLevel: 'warn',
+            css: { inject: true },
+          },
+        })
+        expect(outputFiles).toEqual([`index.${format}.js`, 'style.css'])
+        expect(fileMap[`index.${format}.js`]).not.toContain('style.css')
+        expect(
+          `\`css.inject\` is not supported for the \`${format}\` format`,
+        ).toHaveBeenWarned()
+      },
+    )
+
+    test('rewrites shared css-only chunk imports to require() for cjs output', async (context) => {
+      const { outputFiles, fileMap } = await testBuild({
+        context,
+        files: {
+          'index.ts':
+            `export const loadA = () => import('./async-a')\n` +
+            `export const loadB = () => import('./async-b')`,
+          'async-a.ts': `import './shared'\nimport './a.css'\nexport const a = 1`,
+          'async-b.ts': `import './shared'\nexport const b = 2`,
+          'shared.ts': `import './shared.css'\nexport const s = 0`,
+          'shared.css': `.shared { color: red }`,
+          'a.css': `.a { color: blue }`,
+        },
+        options: {
+          format: 'cjs',
+          css: { inject: true, splitting: true },
+        },
+      })
+
+      const asyncAJs = outputFiles.find((file) =>
+        /^async-a-.*\.cjs$/.test(file),
+      )
+      const asyncAStyles = outputFiles.find((file) =>
+        /^async-a-.*\.css$/.test(file),
+      )
+      const asyncBJs = outputFiles.find((file) =>
+        /^async-b-.*\.cjs$/.test(file),
+      )
+      const sharedJs = outputFiles.find((file) => /^shared-.*\.cjs$/.test(file))
+      const sharedStyles = outputFiles.find((file) =>
+        /^shared-.*\.css$/.test(file),
+      )
+
+      expect(asyncAJs).toBeTruthy()
+      expect(asyncAStyles).toBeTruthy()
+      expect(asyncBJs).toBeTruthy()
+      expect(sharedStyles).toBeTruthy()
+      expect(sharedJs).toBeFalsy()
+
+      const asyncACode = fileMap[asyncAJs!]
+      const asyncBCode = fileMap[asyncBJs!]
+
+      expect(asyncACode).toContain(`require("./${asyncAStyles}")`)
+      expect(asyncACode).toContain(`require("./${sharedStyles}")`)
+      expect(asyncACode).not.toContain('.cjs"')
+      expect(asyncACode).not.toContain('import ')
+
+      expect(asyncBCode).toContain(`require("./${sharedStyles}")`)
+      expect(asyncBCode).not.toContain('.cjs"')
     })
   })
 
@@ -1748,6 +2041,30 @@ describe('css', () => {
       expect(js).toContain('.default')
       expect(css).toContain('.design-system-default')
     })
+
+    test.for(['lightningcss', 'postcss'] as const)(
+      'css module with ?inline is scoped with %s',
+      async (transformer, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import styles from './app.module.css'\nimport css from './app.module.css?inline'\nconsole.log(styles.title, css)`,
+            'app.module.css': `.title { color: red }`,
+          },
+          options: {
+            css: {
+              transformer,
+              modules: { generateScopedName: 'mod_[local]' },
+            },
+          },
+        })
+
+        const js = fileMap['index.mjs']
+        expect(js).toMatch(/\.mod_title\s*\{/)
+        expect(js).not.toMatch(/(?<!_)\.title\s*\{/)
+        expect(fileMap['style.css']).toContain('.mod_title')
+      },
+    )
 
     async function testFunctionalLocalsConvention(
       context: TestContext,

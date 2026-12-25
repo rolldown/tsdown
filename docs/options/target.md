@@ -98,7 +98,19 @@ If you are using **stage 2 (legacy) decorators**, make sure to enable the `exper
 }
 ```
 
-If you need to use the **latest TC39 Stage 3 decorators**, please note that `tsdown` (and its underlying engines, Rolldown/Oxc) **do not currently support this feature**. For more information and updates on Stage 3 decorator support, see [this GitHub issue](https://github.com/oxc-project/oxc/issues/9170#issuecomment-3354571325).
+**Stage 3 decorators** and `accessor` fields work without extra configuration, as long as `experimentalDecorators` is not enabled. They are compiled when `target` is a specific version, such as `es2022` or `node22`, and kept as they are when `target` is `esnext` or `false`. To choose it yourself, set `transform.decorator.lower`:
+
+```ts [tsdown.config.ts]
+import { defineConfig } from 'tsdown'
+
+export default defineConfig({
+  inputOptions: {
+    transform: {
+      decorator: { lower: false },
+    },
+  },
+})
+```
 
 > **Note:**
 > The two decorator implementations are very different. Make sure you are using the correct configuration and syntax for your chosen decorator version.

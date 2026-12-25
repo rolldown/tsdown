@@ -40,7 +40,8 @@ export interface CSSModulesOptions {
    * When using `transformer: 'lightningcss'`, only string patterns are supported.
    */
   generateScopedName?:
-    string | ((name: string, filename: string, css: string) => string)
+    | string
+    | ((name: string, filename: string, css: string) => string)
 
   /**
    * Prefix added to hashes when generating scoped names.
@@ -133,6 +134,7 @@ export interface CssOptions {
   /**
    * When enabled, JS output preserves import statements pointing to emitted CSS files.
    * Consumers of the library will automatically import the CSS alongside the JS.
+   * Does not inject styles into the DOM.
    *
    * @default false
    */
@@ -165,7 +167,8 @@ export interface CssOptions {
 }
 
 export type PostCSSOptions =
-  string | (Record<string, any> & { plugins?: any[] })
+  | string
+  | (Record<string, any> & { plugins?: any[] })
 
 export interface PreprocessorOptions {
   scss?: SassPreprocessorOptions
@@ -176,7 +179,8 @@ export interface PreprocessorOptions {
 }
 
 export type PreprocessorAdditionalDataResult =
-  string | { content: string; map?: any }
+  | string
+  | { content: string; map?: any }
 
 export type PreprocessorAdditionalData =
   | string
@@ -237,7 +241,7 @@ export function resolveCssOptions(
     fileName: options.fileName ?? defaultCssBundleName,
     minify: options.minify ?? false,
     inject: options.inject ?? false,
-    modules: options.modules === false ? false : (options.modules ?? {}),
+    modules: options.modules !== false && (options.modules ?? {}),
     target: cssTarget,
     preprocessorOptions: options.preprocessorOptions,
     lightningcss: options.lightningcss,

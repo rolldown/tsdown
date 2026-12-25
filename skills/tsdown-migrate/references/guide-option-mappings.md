@@ -4,19 +4,9 @@ Complete before/after reference for every config option transformation.
 
 ## Property Renames
 
-### cjsInterop → cjsDefault
+### cjsInterop → removed
 
-```ts
-// Before (tsup)
-export default defineConfig({
-  cjsInterop: true,
-})
-
-// After (tsdown)
-export default defineConfig({
-  cjsDefault: true,
-})
-```
+Remove it. An entry with only a default export becomes `module.exports` by default.
 
 ### esbuildPlugins → plugins
 
@@ -248,7 +238,7 @@ export default defineConfig({
     alwaysBundle: ['lodash-es'],
   },
   copy: 'public',
-  cjsDefault: true,
+  // cjsInterop removed — default behavior in tsdown
   nodeProtocol: 'strip',
   css: { inject: true },
   plugins: [myPlugin()],

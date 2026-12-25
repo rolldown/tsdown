@@ -3,8 +3,10 @@
 name: Publish Any Commit
 
 on:
-  - push
-  - pull_request
+  push:
+    branches:
+      - main
+  pull_request: null
 
 permissions: {}
 
@@ -20,15 +22,16 @@ jobs:
           fetch-depth: '1'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
 
       - name: Setup node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: lts/*
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: false
 
       - name: Install dependencies
         shell: bash

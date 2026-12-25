@@ -76,7 +76,7 @@ Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 | tsup | tsdown | Notes |
 |------|--------|-------|
 | `entryPoints` | `entry` | Also deprecated in tsup itself |
-| `cjsInterop` | `cjsDefault` | CJS default export handling |
+| `cjsInterop` | _(remove)_ | Default behavior |
 | `esbuildPlugins` | `plugins` | Now uses Rolldown/Unplugin plugins |
 | `outExtension` | `outExtensions` | Custom output extensions |
 | `publicDir` | `copy` | Copy static files to output |
@@ -255,7 +255,7 @@ Use this checklist when performing a migration:
 - [ ] Rename tsup.config.* → tsdown.config.*
 - [ ] Update import from 'tsup' to 'tsdown'
 - [ ] Replace tsup/TSUP identifiers with tsdown/TSDOWN
-- [ ] Apply property renames (cjsInterop→cjsDefault, esbuildPlugins→plugins, outExtension→outExtensions, publicDir→copy, bundle→unbundle, removeNodeProtocol→nodeProtocol, injectStyle→css.inject)
+- [ ] Apply property renames (esbuildPlugins→plugins, outExtension→outExtensions, publicDir→copy, bundle→unbundle, removeNodeProtocol→nodeProtocol, injectStyle→css.inject)
 - [ ] Move external/noExternal into deps namespace, replace skipNodeModulesBundle with `deps.neverBundle: true`
 - [ ] Update unplugin imports from /esbuild to /rolldown
 - [ ] Set explicit defaults to preserve tsup behavior (format, clean, dts, target)

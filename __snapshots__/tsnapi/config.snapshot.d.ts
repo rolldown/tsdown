@@ -10,7 +10,7 @@ export interface UserConfig {
   platform?: "node" | "neutral" | "browser";
   target?: string | string[] | false;
   env?: Record<string, any>;
-  envFile?: string;
+  envFile?: string | string[];
   envPrefix?: string | string[];
   define?: Record<string, string>;
   shims?: boolean;
@@ -23,8 +23,9 @@ export interface UserConfig {
   plugins?: TsdownPluginOption;
   inputOptions?: InputOptions | ((_: InputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
+    config: ResolvedConfig;
   }) => Awaitable<InputOptions | void | null>);
-  format?: Format | Format[] | Partial<Record<Format, Partial<ResolvedConfig>>>;
+  format?: Format | Format[] | Partial<Record<Format, Omit<UserConfig, "format" | "workspace">>>;
   globalName?: string;
   outDir?: string;
   write?: boolean;
@@ -37,10 +38,10 @@ export interface UserConfig {
   root?: string;
   fixedExtension?: boolean;
   outExtensions?: OutExtensionFactory;
-  hash?: boolean;
-  cjsDefault?: boolean;
+  hash?: boolean | "content";
   outputOptions?: OutputOptions | ((_: OutputOptions, _: NormalizedFormat, _: {
     cjsDts: boolean;
+    config: ResolvedConfig;
   }) => Awaitable<OutputOptions | void | null>);
   cwd?: string;
   name?: string;
@@ -60,13 +61,14 @@ export interface UserConfig {
   report?: WithEnabled<ReportOptions>;
   globImport?: boolean;
   exports?: WithEnabled<ExportsOptions>;
-  css?: CssOptions;
+  css?: CssOptions | false;
   copy?: CopyOptions | CopyOptionsFn;
   hooks?: Partial<TsdownHooks> | ((_: Hookable<TsdownHooks>) => Awaitable<void>);
   exe?: WithEnabled<ExeOptions>;
   workspace?: Workspace | Arrayable<string> | true;
   external?: ExternalOption;
   noExternal?: Arrayable<string | RegExp> | NoExternalFn;
+  cjsDefault?: boolean;
 }
 export interface UserConfigFnContext {
   ci: boolean;

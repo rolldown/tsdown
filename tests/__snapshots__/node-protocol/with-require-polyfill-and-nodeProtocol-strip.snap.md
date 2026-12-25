@@ -2,10 +2,8 @@
 
 ```mjs
 import { createRequire } from "module";
-//#endregion
-//#region index.ts
-const fn = (/* @__PURE__ */ (() => createRequire(import.meta.url))()).resolve;
-//#endregion
+// index.ts
+const fn = (/* #__PURE__ */ (() => createRequire(import.meta.url))()).resolve;
 export { fn };
 
 ```

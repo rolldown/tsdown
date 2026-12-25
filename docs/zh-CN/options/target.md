@@ -98,7 +98,19 @@ tsdown --target chrome100 --target node20.18
 }
 ```
 
-如果您需要使用**最新的 TC39 Stage 3 装饰器**，请注意 `tsdown`（及其底层引擎 Rolldown/Oxc）**目前尚不支持此功能**。关于 Stage 3 装饰器支持的更多信息和最新进展，请参阅 [此 GitHub issue](https://github.com/oxc-project/oxc/issues/9170#issuecomment-3354571325)。
+**Stage 3 装饰器**和 `accessor` 字段无需额外配置即可使用，前提是没有启用 `experimentalDecorators`。当 `target` 是具体版本（例如 `es2022` 或 `node22`）时会被编译，当 `target` 为 `esnext` 或 `false` 时保持原样。如需自行指定，请设置 `transform.decorator.lower`：
+
+```ts [tsdown.config.ts]
+import { defineConfig } from 'tsdown'
+
+export default defineConfig({
+  inputOptions: {
+    transform: {
+      decorator: { lower: false },
+    },
+  },
+})
+```
 
 > **注意：**
 > 两种装饰器实现差异很大，请确保您使用了正确的配置和语法以匹配所选的装饰器版本。
