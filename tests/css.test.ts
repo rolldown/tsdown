@@ -260,6 +260,31 @@ describe('css', () => {
     expect(css.indexOf('.button-reset')).toBeLessThan(css.indexOf('.nav-item'))
   })
 
+  test('merged css keeps css imported before another entry first', async (context) => {
+    const { fileMap } = await testBuild({
+      context,
+      files: {
+        'index.ts': `
+          import './reset.css'
+          export { button } from './button'
+        `,
+        'button.ts': `
+          import './button.css'
+          export const button = 'button'
+        `,
+        'reset.css': `.reset { padding: 0 }`,
+        'button.css': `.button { padding: 12px }`,
+      },
+      options: {
+        entry: ['index.ts', 'button.ts'],
+      },
+    })
+
+    const css = fileMap['style.css']
+    expect(css.indexOf('.reset')).toBeGreaterThanOrEqual(0)
+    expect(css.indexOf('.reset')).toBeLessThan(css.indexOf('.button'))
+  })
+
   test('merged css follows the configured entry order', async (context) => {
     const { fileMap } = await testBuild({
       context,
@@ -309,7 +334,7 @@ describe('css', () => {
     })
 
     const css = fileMap['style.css']
-    const order = ['.shared', '.index', '.async'].map((s) => css.indexOf(s))
+    const order = ['.index', '.shared', '.async'].map((s) => css.indexOf(s))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect(order).toEqual(order.toSorted((a, b) => a - b))
   })

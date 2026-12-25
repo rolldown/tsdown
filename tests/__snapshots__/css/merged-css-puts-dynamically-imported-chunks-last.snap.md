@@ -34,11 +34,11 @@ export { shared };
 ## style.css
 
 ```css
-.shared {
-  color: green;
-}
 .index {
   color: red;
+}
+.shared {
+  color: green;
 }
 .async {
   color: #00f;

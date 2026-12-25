@@ -2,7 +2,7 @@ import { transformWithLightningCSS } from './lightningcss.ts'
 import { defaultCssBundleName, type ResolvedCssOptions } from './options.ts'
 import { removePureCssChunks } from './pure-chunk.ts'
 import { toCssFileName } from './utils.ts'
-import type { OutputAsset, OutputChunk, Plugin } from 'rolldown'
+import type { Plugin } from 'rolldown'
 
 export type CssStyles = Map<string, string>
 
@@ -13,10 +13,6 @@ export function CssPostPlugin(
   >,
   styles: CssStyles,
 ): Plugin {
-  // Keyed by the chunk's preliminary file name: that is what `renderChunk`
-  // sees as `fileName`, and what `generateBundle` exposes as
-  // `preliminaryFileName`.
-  const chunkCSSMap = new Map<string, string>()
   let entryNames: string[] = []
 
   async function finalizeCss(css: string): Promise<string> {
@@ -43,26 +39,6 @@ export function CssPostPlugin(
         typeof input === 'object' && !Array.isArray(input)
           ? Object.keys(input)
           : []
-    },
-
-    renderChunk(_code, chunk) {
-      if (styles.size === 0) return
-      if (config.splitting) return
-
-      let chunkCSS = ''
-      for (const id of Object.keys(chunk.modules)) {
-        const code = styles.get(id)
-        if (code) {
-          chunkCSS += code
-        }
-      }
-      if (!chunkCSS) return
-
-      if (chunkCSS.length > 0 && !chunkCSS.endsWith('\n')) {
-        chunkCSS += '\n'
-      }
-
-      chunkCSSMap.set(chunk.fileName, chunkCSS)
     },
 
     async generateBundle(outputOptions, bundle) {
@@ -93,32 +69,57 @@ export function CssPostPlugin(
             source: chunkCSS,
           })
         }
-      } else if (chunkCSSMap.size > 0) {
-        // Merge in import order rather than render order, following Vite: a
-        // chunk's static imports come before the chunk itself, and dynamically
-        // imported chunks come last so their styles take precedence.
-        let allCSS = ''
-        const collected = new Set<OutputChunk>()
+      } else if (styles.size > 0) {
+        const chunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk',
+        )
+        // Modules in the output whose CSS is not merged yet
+        const pending = new Set(chunks.flatMap((chunk) => chunk.moduleIds))
+        const visited = new Set<string>()
         const dynamicImports = new Set<string>()
+        let allCSS = ''
 
-        const collect = (chunk: OutputChunk | OutputAsset | undefined) => {
-          if (!chunk || chunk.type !== 'chunk' || collected.has(chunk)) return
-          collected.add(chunk)
-          for (const imp of chunk.imports) collect(bundle[imp])
-          for (const imp of chunk.dynamicImports) dynamicImports.add(imp)
-          allCSS += chunkCSSMap.get(chunk.preliminaryFileName) ?? ''
+        const addCss = (id: string) => {
+          const code = pending.delete(id) && styles.get(id)
+          if (code) allCSS += code.endsWith('\n') ? code : `${code}\n`
         }
 
-        const entryChunks = Object.values(bundle).filter(
-          (chunk) => chunk.type === 'chunk' && chunk.isEntry,
-        ) as OutputChunk[]
-        // Visit entries in the configured order, then the ones not listed there
-        // (e.g. chunks emitted by plugins).
-        for (const name of entryNames) {
-          collect(entryChunks.find((chunk) => chunk.name === name))
+        // Merge in module import order: static imports come before the module
+        // itself. An explicit stack, as import chains can be arbitrarily deep.
+        const walk = (entryId: string) => {
+          const stack = [entryId]
+          while (stack.length) {
+            const id = stack.at(-1)!
+            const info = this.getModuleInfo(id)
+            if (visited.has(id)) {
+              // All static imports are done
+              stack.pop()
+              addCss(id)
+              for (const imp of info?.dynamicallyImportedIds ?? [])
+                dynamicImports.add(imp)
+            } else {
+              visited.add(id)
+              const imports = info?.importedIds ?? []
+              stack.push(
+                ...imports.filter((imp) => !visited.has(imp)).toReversed(),
+              )
+            }
+          }
         }
-        for (const chunk of entryChunks) collect(chunk)
-        for (const fileName of dynamicImports) collect(bundle[fileName])
+
+        const entryChunks = chunks.filter((chunk) => chunk.isEntry)
+        // Follow the configured entry order; entries not listed there (e.g.
+        // chunks emitted by plugins) come after.
+        for (const chunk of [
+          ...entryNames.map((name) => entryChunks.find((c) => c.name === name)),
+          ...entryChunks,
+        ]) {
+          if (chunk?.facadeModuleId) walk(chunk.facadeModuleId)
+        }
+        // The set grows while iterating, so nested dynamic imports are included
+        for (const id of dynamicImports) walk(id)
+        // Don't lose the CSS of modules the walk didn't reach
+        for (const id of pending) addCss(id)
 
         if (allCSS) {
           allCSS = await finalizeCss(allCSS)
@@ -129,7 +130,6 @@ export function CssPostPlugin(
             originalFileName: defaultCssBundleName,
           })
         }
-        chunkCSSMap.clear()
       }
 
       removePureCssChunks(bundle, styles, outputOptions.format)
