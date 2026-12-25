@@ -17,6 +17,7 @@ export function CssPostPlugin(
   // sees as `fileName`, and what `generateBundle` exposes as
   // `preliminaryFileName`.
   const chunkCSSMap = new Map<string, string>()
+  let entryNames: string[] = []
 
   async function finalizeCss(css: string): Promise<string> {
     if (!config.minify) return css
@@ -34,6 +35,15 @@ export function CssPostPlugin(
 
   return {
     name: 'tsdown:css-post',
+
+    // Rolldown doesn't keep the entry order in the options passed to later
+    // hooks, nor in `bundle`.
+    options({ input }) {
+      entryNames =
+        typeof input === 'object' && !Array.isArray(input)
+          ? Object.keys(input)
+          : []
+    },
 
     renderChunk(_code, chunk) {
       if (styles.size === 0) return
@@ -99,9 +109,15 @@ export function CssPostPlugin(
           allCSS += chunkCSSMap.get(chunk.preliminaryFileName) ?? ''
         }
 
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type === 'chunk' && chunk.isEntry) collect(chunk)
+        const entryChunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk' && chunk.isEntry,
+        ) as OutputChunk[]
+        // Visit entries in the configured order, then the ones not listed there
+        // (e.g. chunks emitted by plugins).
+        for (const name of entryNames) {
+          collect(entryChunks.find((chunk) => chunk.name === name))
         }
+        for (const chunk of entryChunks) collect(chunk)
         for (const fileName of dynamicImports) collect(bundle[fileName])
 
         if (allCSS) {

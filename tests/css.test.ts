@@ -260,6 +260,30 @@ describe('css', () => {
     expect(css.indexOf('.button-reset')).toBeLessThan(css.indexOf('.nav-item'))
   })
 
+  test('merged css follows the configured entry order', async (context) => {
+    const { fileMap } = await testBuild({
+      context,
+      files: {
+        'reset.css': `.reset { padding: 0 }`,
+        'button.css': `.button { padding: 12px }`,
+        'main.ts': `import './main.css'`,
+        'main.css': `.main { color: red }`,
+        'app.ts': `import './app.css'`,
+        'app.css': `.app { color: blue }`,
+      },
+      options: {
+        entry: ['reset.css', 'button.css', 'main.ts', 'app.ts'],
+      },
+    })
+
+    const css = fileMap['style.css']
+    const order = ['.reset', '.button', '.main', '.app'].map((s) =>
+      css.indexOf(s),
+    )
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+  })
+
   test('merged css puts dynamically imported chunks last', async (context) => {
     const { fileMap } = await testBuild({
       context,
