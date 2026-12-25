@@ -298,6 +298,39 @@ button {
     expect(css).toMatch(/\.mod_reset\s*\{\s*border: 0;/)
   })
 
+  test('#1133 composes CSS modules from Sass modules', async (context) => {
+    const Vue = (await import('unplugin-vue/rolldown')).default
+    const { outputDir } = await testBuild({
+      context,
+      snapshot: false,
+      files: {
+        'index.ts': `export { default as MyButton } from './MyButton.vue'
+export { default as plain } from './plain.module.sass'`,
+        'MyButton.vue': `<template><button :class="$style.btn">Click</button></template>
+<style module lang="scss">
+$color: red;
+.btn { composes: reset from "./reset.module.css"; color: $color; }
+</style>`,
+        'plain.module.sass': `$color: blue
+.plain
+  composes: reset from "./reset.module.css"
+  color: $color
+`,
+        'reset.module.css': `.reset { border: 0; }`,
+      },
+      options: {
+        plugins: [Vue({ isProduction: true })],
+        deps: { neverBundle: true },
+        css: { modules: { generateScopedName: 'mod_[local]' } },
+      },
+    })
+    const js = await readFile(path.join(outputDir, 'index.mjs'), 'utf8')
+    const css = await readFile(path.join(outputDir, 'style.css'), 'utf8')
+    expect(js).toContain('mod_btn mod_reset')
+    expect(js).toContain('mod_plain mod_reset')
+    expect(css).toMatch(/\.mod_reset\s*\{\s*border: 0;/)
+  })
+
   test('#772', async (context) => {
     const { fileMap, outputFiles } = await testBuild({
       context,

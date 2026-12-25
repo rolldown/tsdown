@@ -108,14 +108,11 @@ export async function bundleWithLightningCSS(
         if (filePath !== filename) {
           deps.push(filePath)
         }
-        let fileCode: string
-        if (code != null && filePath === filename) {
-          fileCode = code
-        } else {
-          // Note: LightningCSS explicitly recommends using `readFileSync` instead
-          // of `readFile` for better performance.
-          fileCode = readFileSync(filePath, 'utf8')
-        }
+        // The supplied source is already preprocessed.
+        if (code != null && filePath === filename) return code
+        // Note: LightningCSS explicitly recommends using `readFileSync` instead
+        // of `readFile` for better performance.
+        const fileCode = readFileSync(filePath, 'utf8')
         const lang = getPreprocessorLang(filePath)
         if (lang) {
           const preprocessed = await compilePreprocessor(

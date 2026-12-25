@@ -391,19 +391,12 @@ async function processWithLightningCSS(
       cleanId,
       config.css.preprocessorOptions,
     )
+    code = preResult.code
     deps.push(...preResult.deps)
-
-    return transformWithLightningCSS(preResult.code, cleanId, {
-      target: config.css.target,
-      lightningcss: config.css.lightningcss,
-      minify: config.css.minify,
-      cssModules,
-      sourceMap: config.sourceMap,
-    })
   }
 
   const isVirtual = id !== cleanId && !RE_INLINE.test(id)
-  if (isVirtual) {
+  if (lang || isVirtual) {
     const transformed = await transformWithLightningCSS(code, cleanId, {
       target: config.css.target,
       lightningcss: config.css.lightningcss,
@@ -412,11 +405,11 @@ async function processWithLightningCSS(
       sourceMap: config.sourceMap,
     })
     if (!transformed.hasExternalComposes) return transformed
-    // Bundle from the supplied virtual source so Lightning CSS can resolve
-    // cross-file compositions instead of exporting their raw class names.
+    // Bundle from the supplied source so Lightning CSS can resolve cross-file
+    // compositions instead of exporting their raw class names.
   }
 
-  if (isVirtual || RE_CSS.test(cleanId)) {
+  if (lang || isVirtual || RE_CSS.test(cleanId)) {
     const bundleResult = await bundleWithLightningCSS(
       cleanId,
       {
