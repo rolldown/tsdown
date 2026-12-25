@@ -1,4 +1,4 @@
-## async-la_KkjCS.mjs
+## async-4452ef8d.mjs
 
 ```mjs
 export {};
@@ -8,10 +8,9 @@ export {};
 ## index.mjs
 
 ```mjs
-import { t as shared } from "./shared-BBeJ3Xtk.mjs";
-//#region index.ts
-const load = () => import("./async-la_KkjCS.mjs");
-//#endregion
+import { shared } from "./shared-385c37a5.mjs";
+// index.ts
+const load = () => import("./async-4452ef8d.mjs");
 export { load, shared };
 
 ```
@@ -19,18 +18,16 @@ export { load, shared };
 ## other.mjs
 
 ```mjs
-import { t as shared } from "./shared-BBeJ3Xtk.mjs";
-export { shared };
+export { shared } from "./shared-385c37a5.mjs";
 
 ```
 
-## shared-BBeJ3Xtk.mjs
+## shared-385c37a5.mjs
 
 ```mjs
-//#region shared.ts
+// shared.ts
 const shared = 1;
-//#endregion
-export { shared as t };
+export { shared };
 
 ```
 

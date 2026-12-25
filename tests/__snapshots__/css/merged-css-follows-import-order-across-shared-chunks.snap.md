@@ -1,20 +1,18 @@
-## base-CUgYqGsW.mjs
+## base-3ff4ffa9.mjs
 
 ```mjs
-//#region base.ts
+// base.ts
 const buttonReset = "button-reset";
-//#endregion
-export { buttonReset as t };
+export { buttonReset };
 
 ```
 
 ## index.mjs
 
 ```mjs
-import { t as buttonReset } from "./base-CUgYqGsW.mjs";
-//#region index.ts
+import { buttonReset } from "./base-3ff4ffa9.mjs";
+// index.ts
 const navItem = buttonReset + " nav-item";
-//#endregion
 export { navItem };
 
 ```
@@ -22,8 +20,7 @@ export { navItem };
 ## other.mjs
 
 ```mjs
-import { t as buttonReset } from "./base-CUgYqGsW.mjs";
-export { buttonReset };
+export { buttonReset } from "./base-3ff4ffa9.mjs";
 
 ```
 
