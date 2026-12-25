@@ -302,7 +302,7 @@ button {
       // `@import` is inlined before Vue's scoped transform, so imported rules are scoped too
       expect(css).toContain(`.base[${scopeId}]`)
       expect(css).not.toContain('@import')
-      expect(js).toContain(`import './index.css'`)
+      expect(js).toContain(`import "./index.css"`)
     },
   )
 
