@@ -69,7 +69,7 @@ export default defineConfig({
 }
 ```
 
-此时 `./theme.css` 会被内联，而两条 `swiper/css` 导入会原样保留在输出 CSS 的顶部。
+此时 `./theme.css` 会被内联，而两条 `swiper/css` 导入会保留在输出 CSS 的顶部。如果 `./theme.css` 也导入了匹配的依赖包样式表，这条导入同样会被移到打包后的样式规则之前，即使启用了 `css.minify` 也一样。
 
 - 模式匹配的是 `@import` 中书写的标识符。字符串必须与其完全相等，如需覆盖子路径请使用正则表达式。
 - 只有显式指定的模式会生效：`neverBundle: true` 对 CSS 没有影响。

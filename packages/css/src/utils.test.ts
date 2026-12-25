@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { cssChunkImportRE, joinCss, toCssFileName } from './utils.ts'
+import {
+  cssChunkImportRE,
+  hoistNestedImports,
+  joinCss,
+  toCssFileName,
+} from './utils.ts'
 
 describe('toCssFileName', () => {
   test.each([
@@ -44,6 +49,22 @@ describe('cssChunkImportRE', () => {
     ['require("./shared-aXb.cjs");', 'cjs', 'require("./shared-aXb.cjs");'],
   ] as const)('%s (%s)', (code, format, expected) => {
     expect(rewrite(code, format)).toBe(expected)
+  })
+})
+
+describe('hoistNestedImports', () => {
+  test('keeps the order of imports and layer statements across blocks', () => {
+    const head = '@charset "utf-8";@layer a,b;@import "first";'
+    const nested = '@layer b,c;@import "second" layer(c);'
+    const rules = '@layer a{.a{color:red}}'
+    expect(
+      hoistNestedImports(`${head}${rules}${nested}.b{}@import "third";`),
+    ).toBe(`${head}${nested}@import "third";${rules}.b{}`)
+  })
+
+  test('ignores apparent rule boundaries in strings and comments', () => {
+    const css = `@import "first";.a{content:"}@import 'text';"}/*! }@import "comment"; */`
+    expect(hoistNestedImports(css)).toBe(css)
   })
 })
 

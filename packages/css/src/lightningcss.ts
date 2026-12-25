@@ -3,6 +3,7 @@ import path from 'node:path'
 import { extractLightningCssModuleExports } from './modules.ts'
 import { compilePreprocessor, getPreprocessorLang } from './preprocessors.ts'
 import { getCssResolver, resolveWithResolver } from './resolve.ts'
+import { hoistNestedImports } from './utils.ts'
 import type { LightningCSSOptions, PreprocessorOptions } from './options.ts'
 import type { CSSModulesConfig, Targets } from 'lightningcss'
 import type { Logger } from 'tsdown/internal'
@@ -92,6 +93,7 @@ export async function bundleWithLightningCSS(
     (options.target ? esbuildTargetToLightningCSS(options.target) : undefined)
 
   const deps: string[] = []
+  let hasNestedExternal = false
 
   const { bundleAsync } = await import('lightningcss')
   const result = await bundleAsync({
@@ -129,6 +131,7 @@ export async function bundleWithLightningCSS(
       },
       resolve(specifier: string, from: string) {
         if (options.external?.(specifier, filename)) {
+          if (from !== filename) hasNestedExternal = true
           return { external: specifier }
         }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)
@@ -143,10 +146,13 @@ export async function bundleWithLightningCSS(
     },
   })
 
+  // Lightning CSS can emit a nested external import after a sibling's rules.
+  const css = decoder.decode(result.code)
+  const output = hasNestedExternal ? hoistNestedImports(css) : css
   return {
-    code: decoder.decode(result.code),
+    code: output,
     deps,
-    map: result.map ? decoder.decode(result.map) : undefined,
+    map: result.map && output === css ? decoder.decode(result.map) : undefined,
     modules: result.exports
       ? extractLightningCssModuleExports(result.exports)
       : undefined,

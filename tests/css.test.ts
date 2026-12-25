@@ -1358,6 +1358,28 @@ describe('css', () => {
       },
     )
 
+    test.for([true, false])(
+      'nested external imports precede inlined rules with minify=%s',
+      async (minify, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'`,
+            'a.css': `@import "./b.css"; @import "./c.css";`,
+            'b.css': `.b { color: red }`,
+            'c.css': `@layer reset, theme; @import "my-lib/css"; .c { color: blue }`,
+          },
+          options: {
+            deps: { neverBundle: ['my-lib/css'] },
+            css: { minify },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@layer reset,\s*theme;\s*@import "my-lib\/css";\s*\.b/,
+        )
+      },
+    )
+
     test('deps.neverBundle as a function', async (context) => {
       const { fileMap } = await testBuild({
         context,

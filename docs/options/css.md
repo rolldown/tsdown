@@ -69,7 +69,7 @@ export default defineConfig({
 }
 ```
 
-Here `./theme.css` is inlined, while both `swiper/css` imports are kept as written at the top of the emitted CSS.
+Here `./theme.css` is inlined, while both `swiper/css` imports stay at the top of the emitted CSS. If `./theme.css` also imports a matching package stylesheet, that import moves above the bundled style rules too, even with `css.minify` enabled.
 
 - Patterns are matched against the specifier as written in the `@import`. A string has to match it exactly, so use a regular expression to cover subpaths.
 - Only explicit patterns apply: `neverBundle: true` has no effect on CSS.

@@ -41,6 +41,32 @@ const RE_HAS_IMPORT = new RegExp(
 )
 const RE_MISSING_SEMICOLON = /(?<=[^;\s])\s*$/
 
+// Keep layer statements with the imports that follow them. Ignore delimiters
+// inside strings, comments and nested blocks in Lightning CSS's output.
+const RE_BUNDLE_TOKEN = new RegExp(
+  String.raw`${STRING}|${COMMENT}|\\.|@(?:charset|layer|import)\b${STATEMENT};|[};]\n*|[{()]`,
+  'g',
+)
+
+export function hoistNestedImports(code: string): string {
+  const parts: string[] = []
+  let start = 0
+  let depth = 0
+  for (const match of code.matchAll(RE_BUNDLE_TOKEN)) {
+    const token = match[0][0]
+    if (token === '{' || token === '(') depth++
+    if (token === '}' || token === ')') depth--
+    if (depth || (token !== '}' && token !== ';')) continue
+
+    const end = match.index + match[0].length
+    if (RE_HAS_IMPORT.test(code.slice(end))) {
+      parts.push(code.slice(start, end))
+      start = end
+    }
+  }
+  return start ? joinCss([...parts, code.slice(start)]) : code
+}
+
 /**
  * Concatenate the CSS of multiple files. `@import` must precede all other
  * rules, so the leading at-rules of a file that has `@import` are hoisted
