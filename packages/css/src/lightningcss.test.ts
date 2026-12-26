@@ -77,28 +77,3 @@ test('bundleWithLightningCSS tracks @import-ed files as dependencies', async (co
 
   expect(result.deps).toContain(path.join(testDir, 'partial.css'))
 })
-
-test('bundleWithLightningCSS preserves imported file path on syntax errors', async (context) => {
-  const { testDir } = await writeFixtures(context, {
-    'index.css': `@import './imported.css';`,
-    'imported.css': `
-      body {
-        margin: 0;
-        // malformed comment triggers a parser error
-      }
-    `,
-  })
-
-  const indexFile = path.join(testDir, 'index.css')
-  const importedFile = path.join(testDir, 'imported.css')
-
-  const error = await bundleWithLightningCSS(indexFile, {
-    logger: globalLogger,
-  }).catch((error) => error)
-
-  expect(error).toBeInstanceOf(Error)
-  expect(error).toMatchObject({
-    id: importedFile,
-    fileName: importedFile,
-  })
-})

@@ -138,6 +138,8 @@ export async function bundleWithLightningCSS(
     },
   }).catch((err) => {
     if (err instanceof SyntaxError && 'fileName' in err) {
+      // Rolldown always sets `id` to the module being transformed. Make it
+      // read-only, so that the error points to the file with the syntax error.
       Object.defineProperty(err, 'id', {
         value: err.fileName,
         writable: false,
