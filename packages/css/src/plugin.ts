@@ -24,7 +24,6 @@ import {
   cssChunkImportRE,
   getCleanId,
   getRelativeImport,
-  RE_CSS,
   RE_CSS_INLINE,
   RE_INLINE,
   shouldSkipTransform,
@@ -388,26 +387,8 @@ async function processWithLightningCSS(
       cleanId,
       config.css.preprocessorOptions,
     )
+    code = preResult.code
     deps.push(...preResult.deps)
-
-    return transformWithLightningCSS(preResult.code, cleanId, {
-      target: config.css.target,
-      lightningcss: config.css.lightningcss,
-      minify: config.css.minify,
-      cssModules,
-      sourceMap: config.sourceMap,
-    })
-  }
-
-  // Virtual CSS (e.g. `Comp.vue?vue&type=style&lang.css`) has no real file to bundle
-  if (!RE_CSS.test(cleanId)) {
-    return transformWithLightningCSS(code, cleanId, {
-      target: config.css.target,
-      lightningcss: config.css.lightningcss,
-      minify: config.css.minify,
-      cssModules,
-      sourceMap: config.sourceMap,
-    })
   }
 
   const bundleResult = await bundleWithLightningCSS(

@@ -155,7 +155,7 @@ describe('css', () => {
       },
     })
     expect(outputFiles).toEqual(['index.css', 'index.mjs'])
-    expect(snapshot).toContain('#ff0000')
+    expect(snapshot).toContain('color: red')
   })
 
   test('sass preserves data URIs in node_modules', async (context) => {
@@ -1368,6 +1368,24 @@ describe('css', () => {
       )
       expect(fileMap['style.css']).toContain('.local')
     })
+
+    test.for(['css', 'scss'])(
+      'https imports preserved in %s files with lightningcss',
+      async (lang, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            [`style.${lang}`]: `@import url("https://www.example.com/a.css");\n@import url("./b.css");\n.local { color: red }`,
+            'b.css': `.b { color: blue }`,
+          },
+          options: { entry: [`style.${lang}`] },
+        })
+        const css = fileMap['style.css']
+        expect(css).toMatch(/^@import "https:\/\/www\.example\.com\/a\.css";/)
+        expect(css).toContain('.b {')
+        expect(css).not.toContain('b.css')
+      },
+    )
   })
 
   describe('@import url fragments', () => {
