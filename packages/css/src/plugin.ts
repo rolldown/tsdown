@@ -24,6 +24,7 @@ import {
   cssChunkImportRE,
   getCleanId,
   getRelativeImport,
+  hoistImports,
   RE_CSS_INLINE,
   RE_INLINE,
   shouldSkipTransform,
@@ -211,7 +212,7 @@ export function CssPlugin(
         // SOURCEMAP_BROKEN warning without claiming an incorrect map.
         if (isInline) {
           return {
-            code: `export default ${JSON.stringify(code)};`,
+            code: `export default ${JSON.stringify(hoistImports(code))};`,
             map: null,
             moduleSideEffects: false,
             moduleType: 'js',
@@ -337,6 +338,14 @@ interface ProcessResult {
   modules?: Record<string, string>
 }
 
+// `?inline` CSS is exported as a string, so its `@import` are always inlined
+function getNeverBundle(
+  id: string,
+  config: CssPluginConfig,
+): ResolvedCssOptions['neverBundle'] {
+  return RE_INLINE.test(id) ? [] : config.css.neverBundle
+}
+
 function resolveCssModulesConfig(
   modulesOptions: CSSModulesOptions | false | undefined,
   lightningCssModules: boolean | CSSModulesConfig | undefined,
@@ -401,6 +410,7 @@ async function processWithLightningCSS(
       preprocessorOptions: config.css.preprocessorOptions,
       sourceMap: config.sourceMap,
       logger,
+      neverBundle: getNeverBundle(id, config),
     },
     code,
   )
@@ -445,6 +455,7 @@ async function processWithPostCSS(
     needInlineImport,
     isModule ? { isModule: true, config: modulesConfig } : undefined,
     config.sourceMap,
+    getNeverBundle(id, config),
   )
   code = postcssResult.code
   deps.push(...postcssResult.deps)

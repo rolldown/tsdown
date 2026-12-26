@@ -2294,6 +2294,13 @@
           "anyOf": [{ "const": "postcss" }, { "const": "lightningcss" }],
           "description": "CSS transformer to use. Controls how CSS is processed:\n\n- `'lightningcss'` (default): `@import` handled by Lightning CSS\n  `bundleAsync()`, PostCSS is **not** used at all.\n- `'postcss'`: `@import` handled by `postcss-import`,\n  PostCSS plugins applied, Lightning CSS used only for final\n  targets/minify transform.",
           "default": "lightningcss"
+        },
+        "neverBundle": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ],
+          "description": "Keep `@import` rules in the output instead of inlining them, if their\nspecifier matches. Strings have to match the whole specifier as written.\n\nIt doesn't apply to `?inline` CSS."
         }
       },
       "required": [],

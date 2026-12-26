@@ -1,7 +1,7 @@
 import { transformWithLightningCSS } from './lightningcss.ts'
 import { defaultCssBundleName, type ResolvedCssOptions } from './options.ts'
 import { removePureCssChunks } from './pure-chunk.ts'
-import { toCssFileName } from './utils.ts'
+import { hoistImports, joinCss, toCssFileName } from './utils.ts'
 import type { Plugin } from 'rolldown'
 
 export type CssStyles = Map<string, string>
@@ -16,6 +16,7 @@ export function CssPostPlugin(
   let entryNames: string[] = []
 
   async function finalizeCss(css: string): Promise<string> {
+    css = hoistImports(css)
     if (!config.minify) return css
     const result = await transformWithLightningCSS(css, defaultCssBundleName, {
       target: config.target,
@@ -47,20 +48,12 @@ export function CssPostPlugin(
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
 
-          let chunkCSS = ''
-          for (const id of chunk.moduleIds) {
-            const code = styles.get(id)
-            if (code) {
-              chunkCSS += code
-            }
-          }
-          if (!chunkCSS) continue
+          const codes = chunk.moduleIds
+            .map((id) => styles.get(id))
+            .filter((code) => code != null)
+          if (!codes.length) continue
 
-          if (!chunkCSS.endsWith('\n')) {
-            chunkCSS += '\n'
-          }
-
-          chunkCSS = await finalizeCss(chunkCSS)
+          const chunkCSS = await finalizeCss(joinCss(codes))
 
           const cssAssetFileName = toCssFileName(chunk.fileName)
           this.emitFile({
@@ -77,11 +70,11 @@ export function CssPostPlugin(
         const pending = new Set(chunks.flatMap((chunk) => chunk.moduleIds))
         const visited = new Set<string>()
         const dynamicImports = new Set<string>()
-        let allCSS = ''
+        const codes: string[] = []
 
         const addCss = (id: string) => {
           const code = pending.delete(id) && styles.get(id)
-          if (code) allCSS += code.endsWith('\n') ? code : `${code}\n`
+          if (code) codes.push(code)
         }
 
         // Merge in module import order: static imports come before the module
@@ -121,8 +114,8 @@ export function CssPostPlugin(
         // Don't lose the CSS of modules the walk didn't reach
         for (const id of pending) addCss(id)
 
-        if (allCSS) {
-          allCSS = await finalizeCss(allCSS)
+        if (codes.length) {
+          const allCSS = await finalizeCss(joinCss(codes))
           this.emitFile({
             type: 'asset',
             fileName: config.fileName,

@@ -1477,6 +1477,130 @@ describe('css', () => {
       expect(fileMap['style.css']).toContain('.local')
     })
 
+    test.for([
+      ['lightningcss', true],
+      ['lightningcss', false],
+      ['postcss', true],
+      ['postcss', false],
+    ] as const)(
+      'preserved imports are hoisted above other rules with %s and minify=%s',
+      async ([transformer, minify], context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'; import './b.css'; import './c.css'`,
+            'a.css': `.a { color: red }`,
+            'b.css': `@import "https://www.example.com/b.css";\n.b { color: blue }`,
+            'c.css': `@import "./c1.css";\n@import "./c2.css";`,
+            'c1.css': `.c1 { color: red }`,
+            'c2.css': `@import "https://www.example.com/c2.css";\n.c2 { color: blue }`,
+          },
+          options: { css: { transformer, minify } },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@import "https:\/\/www\.example\.com\/b\.css";\s*@import "https:\/\/www\.example\.com\/c2\.css";\s*\.a/,
+        )
+      },
+    )
+
+    test.for(['lightningcss', 'postcss'] as const)(
+      'imports matching css.neverBundle stay external with %s',
+      async (transformer, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './base.css'; import './style.css'`,
+            'base.css': `.base { color: black }`,
+            // `my-lib/css/theme` does not exist: external imports are not resolved
+            'style.css': `@import "my-lib/css";\n@import "my-lib/css/theme" screen;\n@import "./local.css";\n.main { color: red }`,
+            'local.css': `.local { color: blue }`,
+            'node_modules/my-lib/style.css': `.lib { color: green }`,
+            'node_modules/my-lib/package.json': JSON.stringify({
+              name: 'my-lib',
+              exports: { './css': './style.css' },
+            }),
+          },
+          options: {
+            css: {
+              transformer,
+              neverBundle: ['my-lib/css', /^my-lib\/css\//],
+            },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@import "my-lib\/css";\n@import "my-lib\/css\/theme" screen;\n/,
+        )
+        expect(fileMap['style.css']).toContain('.local')
+        expect(fileMap['style.css']).not.toContain('.lib')
+      },
+    )
+
+    test.for([true, false])(
+      'nested external imports precede inlined rules with minify=%s',
+      async (minify, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'`,
+            'a.css': `@import "./b.css"; @import "./c.css";`,
+            'b.css': `.b { color: red }`,
+            'c.css': `@layer reset, theme; @import "my-lib/css"; .c { color: blue }`,
+          },
+          options: {
+            css: { minify, neverBundle: 'my-lib/css' },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@layer reset,\s*theme;\s*@import "my-lib\/css";\s*\.b/,
+        )
+      },
+    )
+
+    test.for([
+      [
+        '?inline css',
+        `import css from './style.css?inline'; console.log(css)`,
+        { css: { neverBundle: /^my-lib\// } },
+      ],
+      [
+        'deps.neverBundle',
+        `import './style.css'`,
+        { deps: { neverBundle: /^my-lib\// } },
+      ],
+    ] as const)(
+      'imports are still inlined with %s',
+      async ([, code, options], context) => {
+        const { snapshot } = await testBuild({
+          context,
+          files: {
+            'index.ts': code,
+            'style.css': `@import "my-lib/css";\n.main { color: red }`,
+            'node_modules/my-lib/style.css': `.lib { color: green }`,
+            'node_modules/my-lib/package.json': JSON.stringify({
+              name: 'my-lib',
+              exports: { './css': './style.css' },
+            }),
+          },
+          options,
+        })
+        expect(snapshot).toContain('.lib')
+        expect(snapshot).not.toContain('@import')
+      },
+    )
+
+    test('nested preserved imports are hoisted in ?inline css', async (context) => {
+      const { snapshot } = await testBuild({
+        context,
+        files: {
+          'index.ts': `import css from './a.css?inline'; console.log(css)`,
+          'a.css': `@import "./b.css";\n@import "./c.css";`,
+          'b.css': `.b { color: red }`,
+          'c.css': `@import "https://www.example.com/c.css";\n.c { color: blue }`,
+        },
+      })
+      expect(snapshot).toMatch(/["'`]@import/)
+    })
+
     test.for(['css', 'scss'])(
       'https imports preserved in %s files with lightningcss',
       async (lang, context) => {

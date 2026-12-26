@@ -46,6 +46,37 @@ export function greet() {
 
 所有被导入的 CSS 会被打包到单个输出文件中，`@import` 语句会被移除。
 
+#### 保留 `@import`（`css.neverBundle`）{#css-neverbundle}
+
+来自依赖包的 CSS 同样会被内联，即使该包已列在 `dependencies` 或 `peerDependencies` 中。如果希望在输出中保留这类 `@import`，交由使用者解析，可以用 `css.neverBundle` 匹配它：
+
+```ts
+export default defineConfig({
+  css: {
+    neverBundle: [/^swiper\/css/],
+  },
+})
+```
+
+```css
+/* carousel.css */
+@import 'swiper/css';
+@import 'swiper/css/pagination';
+@import './theme.css';
+
+.carousel {
+  color: red;
+}
+```
+
+此时 `./theme.css` 会被内联，而两条 `swiper/css` 导入会保留在输出 CSS 的顶部。如果 `./theme.css` 也导入了匹配的依赖包样式表，这条导入同样会被移到打包后的样式规则之前，即使启用了 `css.minify` 也一样。
+
+- 模式匹配的是 `@import` 中书写的标识符。字符串必须与其完全相等，如需覆盖子路径请使用正则表达式。
+- 在 CSS 中，`@import 'base.css'` 也可能指本地文件。如果较宽泛的模式会匹配到它，请写成 `./base.css`。
+- [`deps.neverBundle`](./dependencies.md#deps-neverbundle) 对 CSS 没有影响。
+- 使用 `lightningcss` 转换器时，同一文件中的外部导入必须写在被内联的导入之前。如果某个文件是带媒体查询或 `layer()` 被内联的，其中的外部导入会丢失该条件；`composes ... from` 引用匹配的标识符则会报错。
+- 这些模式对 [`?inline`](#内联-css-inline) CSS 不生效。
+
 ### 内联 CSS（`?inline`）
 
 在 CSS 导入路径后添加 `?inline` 查询参数，可以将完全处理后的 CSS 作为 JavaScript 字符串返回，而不是输出为独立的 `.css` 文件。此行为与 [Vite 的 `?inline` 行为](https://vite.dev/guide/features#disabling-css-injection-into-the-page)保持一致：
@@ -517,16 +548,17 @@ npm install -D postcss postcss-import postcss-modules
 
 ## 选项参考
 
-| 选项                      | 类型                          | 默认值                            | 描述                                          |
-| ------------------------- | ----------------------------- | --------------------------------- | --------------------------------------------- |
-| `css`                     | `object \| false`             | `{}`                              | CSS 选项，或 `false` 禁用内置 CSS 处理        |
-| `css.transformer`         | `'postcss' \| 'lightningcss'` | `'lightningcss'`                  | CSS 处理管线                                  |
-| `css.splitting`           | `boolean`                     | `false`（`unbundle` 时为 `true`） | 启用按 chunk 的 CSS 代码分割                  |
-| `css.fileName`            | `string`                      | `'style.css'`                     | 合并 CSS 的文件名（当 `splitting: false` 时） |
-| `css.minify`              | `boolean`                     | `false`                           | 启用 CSS 压缩                                 |
-| `css.modules`             | `object \| false`             | `{}`                              | CSS modules 配置，或 `false` 禁用             |
-| `css.target`              | `string \| string[] \| false` | _继承 `target`_                   | CSS 专用语法降级目标                          |
-| `css.postcss`             | `string \| object`            | —                                 | PostCSS 配置路径或内联选项                    |
-| `css.preprocessorOptions` | `object`                      | —                                 | CSS 预处理器选项                              |
-| `css.inject`              | `boolean`                     | `false`                           | 在 JS 输出中保留 CSS 导入语句（不会注入 DOM） |
-| `css.lightningcss`        | `object`                      | —                                 | 传递给 Lightning CSS 的语法降级选项           |
+| 选项                      | 类型                                       | 默认值                            | 描述                                          |
+| ------------------------- | ------------------------------------------ | --------------------------------- | --------------------------------------------- |
+| `css`                     | `object \| false`                          | `{}`                              | CSS 选项，或 `false` 禁用内置 CSS 处理        |
+| `css.transformer`         | `'postcss' \| 'lightningcss'`              | `'lightningcss'`                  | CSS 处理管线                                  |
+| `css.splitting`           | `boolean`                                  | `false`（`unbundle` 时为 `true`） | 启用按 chunk 的 CSS 代码分割                  |
+| `css.fileName`            | `string`                                   | `'style.css'`                     | 合并 CSS 的文件名（当 `splitting: false` 时） |
+| `css.minify`              | `boolean`                                  | `false`                           | 启用 CSS 压缩                                 |
+| `css.modules`             | `object \| false`                          | `{}`                              | CSS modules 配置，或 `false` 禁用             |
+| `css.target`              | `string \| string[] \| false`              | _继承 `target`_                   | CSS 专用语法降级目标                          |
+| `css.postcss`             | `string \| object`                         | —                                 | PostCSS 配置路径或内联选项                    |
+| `css.preprocessorOptions` | `object`                                   | —                                 | CSS 预处理器选项                              |
+| `css.inject`              | `boolean`                                  | `false`                           | 在 JS 输出中保留 CSS 导入语句（不会注入 DOM） |
+| `css.lightningcss`        | `object`                                   | —                                 | 传递给 Lightning CSS 的语法降级选项           |
+| `css.neverBundle`         | `string \| RegExp \| (string \| RegExp)[]` | —                                 | 保留而不内联的 `@import` 标识符               |
