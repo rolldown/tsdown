@@ -201,11 +201,6 @@
           "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
           "default": true
         },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
-          "default": true
-        },
         "outputOptions": {
           "$ref": "#/$defs/OutputOptions",
           "description": "Use with caution; ensure you understand the implications."
@@ -364,6 +359,12 @@
           ],
           "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
           "deprecated": true
+        },
+        "cjsDefault": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+          "deprecated": true,
+          "default": true
         },
         "$schema": { "type": "string" }
       },
@@ -573,11 +574,6 @@
             "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
             "default": true
           },
-          "cjsDefault": {
-            "anyOf": [{ "const": false }, { "const": true }],
-            "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
-            "default": true
-          },
           "outputOptions": {
             "$ref": "#/$defs/OutputOptions",
             "description": "Use with caution; ensure you understand the implications."
@@ -740,6 +736,12 @@
             "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
             "deprecated": true
           },
+          "cjsDefault": {
+            "anyOf": [{ "const": false }, { "const": true }],
+            "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+            "deprecated": true,
+            "default": true
+          },
           "$schema": { "type": "string" }
         },
         "required": [],
@@ -884,7 +886,7 @@
             },
             { "const": "no-external" }
           ],
-          "description": "**Values:**\n\n- **`true`**: Uses package `sideEffects` metadata for bundled modules when available and static analysis otherwise. Rolldown generally treats external modules as having side effects.\n- **`false`**: Marks all modules as [side-effect-free](https://rolldown.rs/in-depth/dead-code-elimination#marking-entire-modules-as-side-effect-free).\n- **`string[]`**: Array of module IDs to treat as having side effects. All other modules are marked as side-effect-free.\n- **`'no-external'`**: Marks external modules as side-effect-free and bundled modules as having side effects, overriding package `sideEffects` metadata and static analysis. To mark only external modules as side-effect-free and preserve the default behavior for bundled modules, use `[{ external: true, sideEffects: false }]`.\n- **`ModuleSideEffectsRule[]`**: Uses the `sideEffects` value of the first matching rule. Each rule must set `test` or `external`. Unmatched modules use the same behavior as `true`.\n- **`function`**: Receives `(id, external)` and returns whether the module has side effects. Returning `undefined` uses the same behavior as `true`.\n\n**Important:** Mark a module as side-effect-free only if your application can skip evaluating it and any dependencies reached only through it.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
+          "description": "**Values:**\n\n- **`true`**: Uses package `sideEffects` metadata for bundled modules when available and static analysis otherwise. Rolldown generally treats external modules as having side effects.\n- **`false`**: Marks all modules as [side-effect-free](https://rolldown.rs/in-depth/dead-code-elimination#marking-entire-modules-as-side-effect-free).\n- **`string[]`**: Array of module IDs to treat as having side effects. All other modules are marked as side-effect-free. The ID of a bundled module is its resolved absolute path, so a package name only matches an external module.\n- **`'no-external'`**: Marks external modules as side-effect-free and bundled modules as having side effects, overriding package `sideEffects` metadata and static analysis. To mark only external modules as side-effect-free and preserve the default behavior for bundled modules, use `[{ external: true, sideEffects: false }]`.\n- **`ModuleSideEffectsRule[]`**: Uses the `sideEffects` value of the first matching rule. Each rule must set `test` or `external`. Unmatched modules use the same behavior as `true`.\n- **`function`**: Receives `(id, external)` and returns whether the module has side effects. Returning `undefined` uses the same behavior as `true`.\n\n**Important:** Mark a module as side-effect-free only if your application can skip evaluating it and any dependencies reached only through it.\n\n> [!NOTE]\n> **Performance: Prefer `ModuleSideEffectsRule[]` over functions**\n>\n> When possible, use rule-based configuration instead of functions. Rules are processed entirely in Rust, while JavaScript functions require runtime calls between Rust and JavaScript, which can hurt CPU utilization during builds.\n>\n> **Functions should be a last resort**: Only use the function signature when your logic cannot be expressed with patterns or simple string matching.\n>\n> **Rule advantages**: `ModuleSideEffectsRule[]` provides better performance by avoiding Rust-JavaScript runtime calls, clearer intent, and easier maintenance.",
           "default": true
         },
         "annotations": {
@@ -1306,6 +1308,10 @@
           "description": "Enables experimental support for decorators, which is a version of decorators that predates the TC39 standardization process.\n\nDecorators are a language feature which hasn’t yet been fully ratified into the JavaScript specification.\nThis means that the implementation version in TypeScript may differ from the implementation in JavaScript when it it decided by TC39.",
           "default": false
         },
+        "lower": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Lower standard decorators and auto-accessors.\n\nWhen omitted, lowering follows the target: a concrete target lowers them, and `esnext`\nor no target preserves them. Set to `false` to preserve this syntax for a later transform\nat any target while stripping TypeScript types. Set to `true` to lower it regardless of\ntarget. Other target-selected transforms still run on unrelated syntax.\n`legacy: true` takes precedence over this option."
+        },
         "emitDecoratorMetadata": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Enables emitting decorator metadata.\n\nThis option the same as [emitDecoratorMetadata](https://www.typescriptlang.org/tsconfig/#emitDecoratorMetadata)\nin TypeScript, and it only works when `legacy` is true.",
@@ -1323,7 +1329,10 @@
     "Helpers": {
       "type": "object",
       "properties": {
-        "mode": { "anyOf": [{ "const": "Runtime" }, { "const": "External" }] }
+        "mode": {
+          "anyOf": [{ "const": "Runtime" }, { "const": "External" }],
+          "description": "How helper functions are loaded. Defaults to `Runtime`.\n\nLowered decorators, legacy or standard, call helpers that only `@oxc-project/runtime`\nprovides and Babel's helpers lack, so use the `Runtime` mode when decorators are lowered."
+        }
       },
       "required": [],
       "additionalProperties": false
@@ -1476,7 +1485,7 @@
               "additionalProperties": false
             }
           ],
-          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants. `0` disables constant inlining.",
+          "description": "Inline imported constant values during bundling instead of preserving variable references.\n\nWhen enabled, constant values from imported modules will be inlined at their usage sites,\npotentially reducing bundle size and improving runtime performance by eliminating variable lookups.\n\n**Options:**\n- `true`: equivalent to `{ mode: 'all', pass: 1 }`, enabling constant inlining for all eligible constants with a single pass.\n- `false`: Disable constant inlining\n- `{ mode: 'smart' | 'all', pass?: number }`:\n  - `mode: 'smart'`: Only inline constants in specific scenarios where it is likely to reduce bundle size and improve performance.\n    Smart mode inlines short constants (such as `true`, `null`, small integers, and strings of up to 3 bytes) wherever they are used, and other constants in these specific scenarios:\n    1. `if (test) {} else {}` - condition expressions in if statements\n    2. `test ? a : b` - condition expressions in ternary operators\n    3. `test1 || test2` - logical OR expressions\n    4. `test1 && test2` - logical AND expressions\n    5. `test1 ?? test2` - nullish coalescing expressions\n - `mode: 'all'`: Inline all imported constants wherever they are used.\n - `pass`: Number of passes to perform for inlining constants. `0` disables constant inlining.",
           "default": { "mode": "smart", "pass": 1 }
         },
         "pifeForModuleWrappers": {
@@ -1510,7 +1519,7 @@
           "properties": {
             "alias": {
               "$ref": "#/$defs/Record_7e6470da",
-              "description": "Substitute one package for another.\n\nOne use case for this feature is replacing a node-only package with a browser-friendly package in third-party code that you don't control."
+              "description": "Substitute one package for another.\n\nOne use case for this feature is replacing a node-only package with a browser-friendly package in third-party code that you don't control.\n\nA replacement can also be an array of paths, where the first one that resolves is used, or `false`, which ignores the module: the values imported from it are `undefined`."
             },
             "aliasFields": {
               "type": "array",
@@ -1659,7 +1668,7 @@
                 { "const": "simple" },
                 { "const": "full" }
               ],
-              "description": "Attach debug information to the output bundle.\n\nAvailable modes:\n- `none`: No debug information is attached.\n- `simple`: Attach a `// <module id>` comment where the code of each module starts, like esbuild and Bun. These comments could be removed by the minifier.\n- `full`: Same as `simple`, and also attach comments that tell why each chunk exists. These chunk comments use legal comment syntax, so they won't be removed by the minifier.",
+              "description": "Attach debug information to the output bundle.\n\nAvailable modes:\n- `none`: No debug information is attached.\n- `simple`: Attach a `// <module id>` comment where the code of each module starts, like esbuild and Bun. The id is relative to `cwd`. A file in a `node_modules` outside `cwd`, except one in a parent directory of `cwd`, shows its path from the last `node_modules`, so the comment stays the same across machines. These comments could be removed by the minifier.\n- `full`: Same as `simple`, and also attach comments that tell why each chunk exists. These chunk comments use legal comment syntax, so they won't be removed by the minifier.",
               "default": "simple"
             },
             "chunkImportMap": {
@@ -1785,7 +1794,7 @@
                 { "const": "fetch" },
                 { "const": "fs" }
               ],
-              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`.\n  The runtime must support source phase imports of WebAssembly, as recent Node.js versions and\n  Cloudflare Workers do. Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: Fetches the asset and compiles it with `WebAssembly.compileStreaming` when\n  supported and the response has the `application/wasm` MIME type, falling back to\n  `response.arrayBuffer()` and `WebAssembly.compile` otherwise. Uses top-level await, so it\n  needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url), compileOptions)` with `node:fs`. Works in\n  every format. The default file URL needs `import.meta.url`, so outside the `esm` format and\n  the `cjs` format with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nBoth `fetch` and `fs` pass `{ builtins: ['js-string'], importedStringConstants: 'wasm:js/string-constants' }`\nas compile options to match native `import source`.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
+              "description": "Control how the output gets the `WebAssembly.Module` of a bundled `.wasm` file that is\nimported in the source phase (`import source mod from './mod.wasm'` or\n`import.source('./mod.wasm')`).\n\nRolldown emits the `.wasm` file as an asset. Available options:\n- `preserve`: Keeps the source phase import: `import source mod from './assets/mod-[hash].wasm'`\n  (and `import.source('./assets/mod-[hash].wasm')` for the dynamic form). The runtime must\n  support source phase imports of WebAssembly, as recent Node.js versions and Cloudflare\n  Workers do (on Cloudflare Workers, `import.source()` requires a compatibility date of\n  `2026-11-17` or later). Needs the `esm` format.\n- `default-import`: Imports the asset with a default import: `import mod from './assets/mod-[hash].wasm'`.\n  For runtimes and tools that support only a default import of a `.wasm` file, which gives its\n  `WebAssembly.Module`. Needs the `esm` format.\n- `fetch`: Fetches the asset and compiles it with `WebAssembly.compileStreaming` when\n  supported and the response has the `application/wasm` MIME type, falling back to\n  `response.arrayBuffer()` and `WebAssembly.compile` otherwise. Uses top-level await, so it\n  needs the `esm` format.\n- `fs`: `new WebAssembly.Module(readFileSync(url), compileOptions)` with `node:fs`. Works in\n  every format. The default file URL needs `import.meta.url`, so outside the `esm` format and\n  the `cjs` format with the `node` platform, a `resolveFileUrl` hook must give the URL.\n\nBoth `fetch` and `fs` pass `{ builtins: ['js-string'], importedStringConstants: 'wasm:js/string-constants' }`\nas compile options to match native `import source`.\n\nSource phase imports of external modules always stay as they are.\n\nThe `platform` is `browser` by default for every format except `cjs`, so an `esm` build gets\n`fetch`. Node.js cannot `fetch` a `file:` URL, so set `platform: 'node'` for an `esm` build\nthat runs on Node.js."
             }
           },
           "required": [],
@@ -2545,7 +2554,28 @@
       "required": [],
       "additionalProperties": false
     },
-    "CodegenOptions": {
+    "Omit_eca43bb4": {
+      "type": "object",
+      "properties": {
+        "compress": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "$ref": "#/$defs/CompressOptions" }
+          ]
+        },
+        "mangle": {
+          "anyOf": [
+            { "const": false },
+            { "const": true },
+            { "$ref": "#/$defs/MangleOptions" }
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "MinifyCodegenOptions": {
       "type": "object",
       "properties": {
         "removeWhitespace": {
@@ -2577,34 +2607,6 @@
       "required": [],
       "additionalProperties": false
     },
-    "Omit_fe655e15": {
-      "type": "object",
-      "properties": {
-        "compress": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/CompressOptions" }
-          ]
-        },
-        "mangle": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/MangleOptions" }
-          ]
-        },
-        "codegen": {
-          "anyOf": [
-            { "const": false },
-            { "const": true },
-            { "$ref": "#/$defs/CodegenOptions" }
-          ]
-        }
-      },
-      "required": [],
-      "additionalProperties": false
-    },
     "Record_2f375fb3": {
       "type": "object",
       "properties": {},
@@ -2616,10 +2618,17 @@
     "ManglePropertiesOptions": {},
     "MinifyOptions": {
       "allOf": [
-        { "$ref": "#/$defs/Omit_fe655e15" },
+        { "$ref": "#/$defs/Omit_eca43bb4" },
         {
           "type": "object",
           "properties": {
+            "codegen": {
+              "anyOf": [
+                { "const": false },
+                { "const": true },
+                { "$ref": "#/$defs/MinifyCodegenOptions" }
+              ]
+            },
             "mangleProps": {
               "$ref": "#/$defs/ManglePropertiesOptions",
               "description": "Mangle matching property names. This currently requires a single JavaScript output chunk.\nRolldown throws an error when this option is used with multiple JavaScript chunks.\n\nReserve names accessed indirectly, through module namespace objects, or by code outside\nRolldown's minification.\nNumeric spellings, `__proto__`, `constructor`, and `prototype` are never mangled."
@@ -2706,7 +2715,7 @@
         },
         "entriesAware": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "When `false` (default), all matching modules are merged into a single chunk.\nEvery entry that uses any of these modules must load the entire chunk — even\nmodules it doesn't need.\n\nWhen `true`, matching modules are grouped by which entries actually import them.\nModules shared by the same set of entries go into the same chunk, while modules\nshared by a different set go into a separate chunk. This way, each entry only\nloads the code it actually uses.\n\nExample: entries A, B, C all match a `\"vendor\"` group.\n- `moduleX` is used by A, B, C\n- `moduleY` is used by A, B only\n\nWith `entriesAware: false` → one `vendor.js` chunk with both modules; C loads `moduleY` unnecessarily.\nWith `entriesAware: true`  → `vendor.js` (moduleX, loaded by all) + `vendor2.js` (moduleY, loaded by A and B only).",
+          "description": "When `false` (default), all matching modules are merged into a single chunk.\nEvery entry that uses any of these modules must load the entire chunk — even\nmodules it doesn't need.\n\nWhen `true`, matching modules are grouped by which entries actually import them.\nModules shared by the same set of entries go into the same chunk, while modules\nshared by a different set go into a separate chunk. This way, each entry only\nloads the code it actually uses.\n\nExample: entries A, B, C all match a `\"vendor\"` group.\n- `moduleX` is used by A, B, C\n- `moduleY` is used by A, B only\n\nWith `entriesAware: false` → one `vendor` chunk with both modules; C loads `moduleY` unnecessarily.\nWith `entriesAware: true`  → `vendor~A~B~C` (moduleX, loaded by all) + `vendor~A~B` (moduleY, loaded by A and B only).",
           "default": false
         },
         "entriesAwareMergeThreshold": {
@@ -2722,7 +2731,7 @@
         "tags": {
           "type": "array",
           "items": { "const": "$initial" },
-          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nBuilt-in tags: `'$initial'` (the module is loaded when a user-defined entry starts)."
+          "description": "Filter modules by tags. Only modules that have **all** specified tags\nare captured by this group. Combines with `test` and other filters —\na module must match all criteria.\n\nTags only select the modules the group captures: with\n{@linkcode CodeSplittingGroup.includeDependenciesRecursivelyincludeDependenciesRecursively}\nenabled (the default), their dependencies join the group whatever their tags.\nSet it to `false` to keep only the tagged modules.\n\nBuilt-in tags: `'$initial'` (the module is loaded when a user-defined entry starts)."
         }
       },
       "required": ["name"],
@@ -2800,10 +2809,7 @@
     "CommentsOptions": {
       "type": "object",
       "properties": {
-        "legal": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Comments that contain `@license`, `@preserve` or start with `//!` or `/*!`"
-        },
+        "legal": { "anyOf": [{ "const": false }, { "const": true }] },
         "annotation": {
           "anyOf": [{ "const": false }, { "const": true }],
           "description": "Comments that contain `@__PURE__`, `@__NO_SIDE_EFFECTS__` or `@vite-ignore`"
@@ -2956,7 +2962,7 @@
         },
         "sanitizeFileName": {
           "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Whether to enable chunk name sanitization (removal of non-URL-safe characters like `\\0`, `?` and `*`).\n\nSet `false` to disable the sanitization. You can also provide a custom sanitization function.",
+          "description": "Whether to enable chunk name sanitization (replacement of non-URL-safe characters like `\\0`, `?` and `*` with `_`).\n\nSet `false` to disable the sanitization. You can also provide a custom sanitization function.",
           "default": true
         },
         "minify": {
@@ -3032,9 +3038,7 @@
           "deprecated": true
         },
         "legalComments": {
-          "anyOf": [{ "const": "none" }, { "const": "inline" }],
-          "description": "Controls how legal comments are preserved in the output.\n\n- `none`: no legal comments\n- `inline`: preserve legal comments that contain `@license`, `@preserve` or starts with `//!` `/*!`\n\nDeprecated: Use `comments.legal` instead. When both `legalComments` and `comments.legal` are set, `comments.legal` takes priority.",
-          "deprecated": true
+          "anyOf": [{ "const": "none" }, { "const": "inline" }]
         },
         "comments": {
           "anyOf": [
@@ -5308,11 +5312,6 @@
           "description": "Controls the hash appended to chunk file names.\n\n- `true`: Hash the ids of the modules in each chunk, so a chunk keeps its\n  file name when only the code inside it changes. A chunk with Rolldown's\n  runtime uses the content hash.\n- `'content'`: Hash the content of each chunk (Rolldown's `[hash]`). Any\n  code change renames the chunk and the files that import it.\n- `false`: No hash. Chunks with the same name get a number suffix instead.\n\nEntry chunks never get a hash. Hashes are 8 hex characters by default;\nchange it with `outputOptions.hashCharacters`. Ignored when\n`outputOptions.chunkFileNames` is set.",
           "default": true
         },
-        "cjsDefault": {
-          "anyOf": [{ "const": false }, { "const": true }],
-          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.",
-          "default": true
-        },
         "outputOptions": {
           "$ref": "#/$defs/OutputOptions",
           "description": "Use with caution; ensure you understand the implications."
@@ -5436,6 +5435,12 @@
           ],
           "description": "Cannot be combined with `deps.alwaysBundle`; setting both throws an error.\n\nDeprecated: Use {@linkcode DepsConfig.alwaysBundle deps.alwaysBundle} instead.",
           "deprecated": true
+        },
+        "cjsDefault": {
+          "anyOf": [{ "const": false }, { "const": true }],
+          "description": "Converts a single default export from an explicit CJS entry module to\n`module.exports`. It does not apply to non-entry chunks emitted in\nunbundle mode.\n\nDeprecated: Remove `cjsDefault: true`, it is the default. Instead of\n`false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to\n`false`.",
+          "deprecated": true,
+          "default": true
         }
       },
       "required": [],

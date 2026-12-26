@@ -356,7 +356,7 @@ export interface UserConfig {
     | ((
         options: InputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<InputOptions | void | null>)
 
   //#endregion
@@ -467,15 +467,6 @@ export interface UserConfig {
   hash?: boolean | 'content'
 
   /**
-   * Converts a single default export from an explicit CJS entry module to
-   * `module.exports`. It does not apply to non-entry chunks emitted in
-   * unbundle mode.
-   *
-   * @default true
-   */
-  cjsDefault?: boolean
-
-  /**
    * Use with caution; ensure you understand the implications.
    */
   outputOptions?:
@@ -483,7 +474,7 @@ export interface UserConfig {
     | ((
         options: OutputOptions,
         format: NormalizedFormat,
-        context: { cjsDts: boolean },
+        context: { cjsDts: boolean; config: ResolvedConfig },
       ) => Awaitable<OutputOptions | void | null>)
 
   //#endregion
@@ -679,9 +670,26 @@ export interface UserConfig {
    * @deprecated Use {@linkcode DepsConfig.alwaysBundle | deps.alwaysBundle} instead.
    */
   noExternal?: Arrayable<string | RegExp> | NoExternalFn
+  /**
+   * Converts a single default export from an explicit CJS entry module to
+   * `module.exports`. It does not apply to non-entry chunks emitted in
+   * unbundle mode.
+   *
+   * @default true
+   * @deprecated Remove `cjsDefault: true`, it is the default. Instead of
+   * `false`, set `outputOptions.exports` to `'named'` and `dts.cjsDefault` to
+   * `false`.
+   */
+  cjsDefault?: boolean
 
   //#endregion
 }
+
+/**
+ * Alias of {@linkcode UserConfig} for configs migrated from tsup.
+ * @deprecated Use {@linkcode UserConfig} instead.
+ */
+export type Options = UserConfig
 
 export interface InlineConfig extends UserConfig {
   /**

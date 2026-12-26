@@ -37,7 +37,7 @@ Follow these steps to migrate a tsup project:
 1. **Rename config file**: `tsup.config.*` → `tsdown.config.*`
 2. **Update imports**: `'tsup'` → `'tsdown'`
 3. **Apply option mappings**: Rename/transform options per tables below
-4. **Preserve tsup defaults**: Explicitly set options that differ (format, clean, dts, target)
+4. **Preserve tsup defaults**: Explicitly set options that differ (format, clean, dts, target, fixedExtension)
 5. **Update package.json**: Dependencies (Stage 1: `tsdown@0.22.14`), scripts, root config field
 6. **Remove unsupported options**: Replace with alternatives where available
 7. **Test build on 0.22.14**: Run `tsdown` and resolve every deprecation warning — zero warnings required
@@ -69,6 +69,16 @@ import { defineConfig } from 'tsdown'
 
 Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 
+tsup's `Options` type is `UserConfig` in tsdown. Rename the import and its usages, and import it as a type: Node.js loads the config natively and fails on type imports without the `type` modifier.
+
+```ts
+// Before
+import { defineConfig, Options } from 'tsup'
+
+// After
+import { defineConfig, type UserConfig } from 'tsdown'
+```
+
 ## Option Mappings
 
 ### Property Renames
@@ -76,7 +86,7 @@ Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 | tsup | tsdown | Notes |
 |------|--------|-------|
 | `entryPoints` | `entry` | Also deprecated in tsup itself |
-| `cjsInterop` | `cjsDefault` | CJS default export handling |
+| `cjsInterop` | _(remove)_ | Default behavior |
 | `esbuildPlugins` | `plugins` | Now uses Rolldown/Unplugin plugins |
 | `outExtension` | `outExtensions` | Custom output extensions |
 | `publicDir` | `copy` | Copy static files to output |
@@ -99,6 +109,8 @@ None of the old names are recognized by tsdown v0.23+ — always emit the new na
 | `noExternal: [...]` | `deps: { alwaysBundle: [...] }` | Moved to deps namespace |
 
 ### Output Filename Differences
+
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
 
 For IIFE builds, `tsdown` emits names like `[name].iife.js`, while `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes extensions or suffixes, but it does not remove the built-in `.iife` or `.umd` segment. Use `outputOptions.entryFileNames: '[name].global.js'` to preserve old IIFE filenames.
 
@@ -153,6 +165,7 @@ tsdown changes several defaults from tsup. When migrating, explicitly set these 
 | `clean` | `false` | `true` | Set `clean: false` to preserve |
 | `dts` | `false` | Auto-enabled if `types`/`typings` in package.json | Set `dts: false` to preserve |
 | `target` | _(none)_ | Auto-reads from `engines.node` in package.json | Set `target: false` to preserve |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs` | Set `fixedExtension: false` to preserve |
 
 After migration, suggest the user review these — tsdown's defaults are generally better:
 - ESM is the modern standard
@@ -255,10 +268,10 @@ Use this checklist when performing a migration:
 - [ ] Rename tsup.config.* → tsdown.config.*
 - [ ] Update import from 'tsup' to 'tsdown'
 - [ ] Replace tsup/TSUP identifiers with tsdown/TSDOWN
-- [ ] Apply property renames (cjsInterop→cjsDefault, esbuildPlugins→plugins, outExtension→outExtensions, publicDir→copy, bundle→unbundle, removeNodeProtocol→nodeProtocol, injectStyle→css.inject)
+- [ ] Apply property renames (esbuildPlugins→plugins, outExtension→outExtensions, publicDir→copy, bundle→unbundle, removeNodeProtocol→nodeProtocol, injectStyle→css.inject)
 - [ ] Move external/noExternal into deps namespace, replace skipNodeModulesBundle with `deps.neverBundle: true`
 - [ ] Update unplugin imports from /esbuild to /rolldown
-- [ ] Set explicit defaults to preserve tsup behavior (format, clean, dts, target)
+- [ ] Set explicit defaults to preserve tsup behavior (format, clean, dts, target, fixedExtension)
 - [ ] Remove unsupported options (splitting, metafile, swc, etc.)
 - [ ] Update package.json scripts (tsup→tsdown)
 - [ ] Update package.json dependencies (Stage 1: tsdown@0.22.14)

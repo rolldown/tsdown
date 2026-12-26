@@ -548,6 +548,32 @@ describe('deps', () => {
       ).rejects.toThrow('but is not included in')
     })
 
+    test('should check externals imported by absolute path', async (context) => {
+      const files = {
+        'index.ts': `import '/external/lib.js'
+          export const foo: number = 1`,
+      }
+      await expect(() =>
+        testBuild({
+          context,
+          files,
+          options: {
+            deps: { onlyImport: ['cac'] },
+            plugins: [
+              {
+                name: 'external-absolute',
+                resolveId(id) {
+                  if (id === '/external/lib.js') {
+                    return { id, external: 'absolute' }
+                  }
+                },
+              },
+            ],
+          },
+        }),
+      ).rejects.toThrow('/external/lib.js')
+    })
+
     test('should not check CJS output', async (context) => {
       const files = {
         'index.ts': `export * from 'cac'`,

@@ -10,6 +10,8 @@ import type { Logger } from 'tsdown/internal'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
+const RE_URL = /^(?:[a-z]+:)?\/\//i
+
 export interface TransformCssOptions {
   target?: string[]
   lightningcss?: LightningCSSOptions
@@ -104,14 +106,11 @@ export async function bundleWithLightningCSS(
         if (filePath !== filename) {
           deps.push(filePath)
         }
-        let fileCode: string
-        if (code != null && filePath === filename) {
-          fileCode = code
-        } else {
-          // Note: LightningCSS explicitly recommends using `readFileSync` instead
-          // of `readFile` for better performance.
-          fileCode = readFileSync(filePath, 'utf8')
-        }
+        // The supplied source is already preprocessed.
+        if (code != null && filePath === filename) return code
+        // Note: LightningCSS explicitly recommends using `readFileSync` instead
+        // of `readFile` for better performance.
+        const fileCode = readFileSync(filePath, 'utf8')
         const lang = getPreprocessorLang(filePath)
         if (lang) {
           const preprocessed = await compilePreprocessor(
@@ -126,6 +125,7 @@ export async function bundleWithLightningCSS(
         return fileCode
       },
       resolve(specifier: string, from: string) {
+        if (RE_URL.test(specifier)) return { external: specifier }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)
         if (!resolved) {
           options.logger.warn(
@@ -136,6 +136,18 @@ export async function bundleWithLightningCSS(
         return resolved
       },
     },
+  }).catch((err) => {
+    if (err instanceof SyntaxError && 'fileName' in err) {
+      // Rolldown always sets `id` to the module being transformed. Make it
+      // read-only, so that the error points to the file with the syntax error.
+      Object.defineProperty(err, 'id', {
+        value: err.fileName,
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      })
+    }
+    throw err
   })
 
   return {

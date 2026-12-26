@@ -2,6 +2,7 @@
 
 ```cjs
 require("./async-a-109496ee.css");
+Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 require("./shared-385c37a5.css");
 // async-a.ts
 const a = 1;
@@ -21,6 +22,7 @@ exports.a = a;
 ## async-b-716dffc5.cjs
 
 ```cjs
+Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 require("./shared-385c37a5.css");
 // async-b.ts
 const b = 2;

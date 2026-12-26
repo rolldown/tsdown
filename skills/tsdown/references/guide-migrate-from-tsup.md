@@ -54,13 +54,14 @@ pass `--package-manager <name>` or `--no-install`.
 | `clean` | `false` | `true` |
 | `dts` | `false` | Auto-enabled if `types`/`typings` in package.json |
 | `target` | Manual | Auto-read from `engines.node` in package.json |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs`. Set `false` to keep tsup's extensions. |
 
 ### Option Renames
 
 | tsup | tsdown |
 |------|--------|
 | `entryPoints` | `entry` |
-| `cjsInterop` | `cjsDefault` |
+| `cjsInterop` | _(remove)_ |
 | `esbuildPlugins` | `plugins` |
 | `outExtension` | `outExtensions` |
 | `skipNodeModulesBundle` | `deps: { neverBundle: true }` |
@@ -105,6 +106,8 @@ import plugin from 'unplugin-example/rolldown'
 ```
 
 ### Output Filename Differences
+
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
 
 For IIFE builds, `tsdown` emits `[name].iife.js`; `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes extensions or suffixes, but it does not remove `.iife` or `.umd`. Use `outputOptions.entryFileNames: '[name].global.js'` to preserve old IIFE filenames.
 

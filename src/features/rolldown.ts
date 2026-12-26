@@ -148,7 +148,7 @@ async function resolveInputOptions(
         dtsPlugin({
           ...rest,
           dtsOnly: true,
-          cjsDefault,
+          cjsDefault: rest.cjsDefault ?? cjsDefault,
         }),
       )
     }
@@ -290,7 +290,7 @@ async function resolveInputOptions(
       checks,
     },
     config.inputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
 
   return inputOptions
@@ -363,7 +363,7 @@ async function resolveOutputOptions(
       minifyInternalExports: false,
     },
     config.outputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
   return outputOptions
 }

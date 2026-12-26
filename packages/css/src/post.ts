@@ -13,7 +13,7 @@ export function CssPostPlugin(
   >,
   styles: CssStyles,
 ): Plugin {
-  const collectedCSS: string[] = []
+  let entryNames: string[] = []
 
   async function finalizeCss(css: string): Promise<string> {
     if (!config.minify) return css
@@ -32,24 +32,13 @@ export function CssPostPlugin(
   return {
     name: 'tsdown:css-post',
 
-    renderChunk(_code, chunk) {
-      if (styles.size === 0) return
-      if (config.splitting) return
-
-      let chunkCSS = ''
-      for (const id of Object.keys(chunk.modules)) {
-        const code = styles.get(id)
-        if (code) {
-          chunkCSS += code
-        }
-      }
-      if (!chunkCSS) return
-
-      if (chunkCSS.length > 0 && !chunkCSS.endsWith('\n')) {
-        chunkCSS += '\n'
-      }
-
-      collectedCSS.push(chunkCSS)
+    // Rolldown doesn't keep the entry order in the options passed to later
+    // hooks, nor in `bundle`.
+    options({ input }) {
+      entryNames =
+        typeof input === 'object' && !Array.isArray(input)
+          ? Object.keys(input)
+          : []
     },
 
     async generateBundle(outputOptions, bundle) {
@@ -80,8 +69,58 @@ export function CssPostPlugin(
             source: chunkCSS,
           })
         }
-      } else if (collectedCSS.length > 0) {
-        let allCSS = collectedCSS.join('')
+      } else if (styles.size > 0) {
+        const chunks = Object.values(bundle).filter(
+          (chunk) => chunk.type === 'chunk',
+        )
+        // Modules in the output whose CSS is not merged yet
+        const pending = new Set(chunks.flatMap((chunk) => chunk.moduleIds))
+        const visited = new Set<string>()
+        const dynamicImports = new Set<string>()
+        let allCSS = ''
+
+        const addCss = (id: string) => {
+          const code = pending.delete(id) && styles.get(id)
+          if (code) allCSS += code.endsWith('\n') ? code : `${code}\n`
+        }
+
+        // Merge in module import order: static imports come before the module
+        // itself. An explicit stack, as import chains can be arbitrarily deep.
+        const walk = (entryId: string) => {
+          const stack = [entryId]
+          while (stack.length) {
+            const id = stack.at(-1)!
+            const info = this.getModuleInfo(id)
+            if (visited.has(id)) {
+              // All static imports are done
+              stack.pop()
+              addCss(id)
+              for (const imp of info?.dynamicallyImportedIds ?? [])
+                dynamicImports.add(imp)
+            } else {
+              visited.add(id)
+              const imports = info?.importedIds ?? []
+              stack.push(
+                ...imports.filter((imp) => !visited.has(imp)).toReversed(),
+              )
+            }
+          }
+        }
+
+        const entryChunks = chunks.filter((chunk) => chunk.isEntry)
+        // Follow the configured entry order; entries not listed there (e.g.
+        // chunks emitted by plugins) come after.
+        for (const chunk of [
+          ...entryNames.map((name) => entryChunks.find((c) => c.name === name)),
+          ...entryChunks,
+        ]) {
+          if (chunk?.facadeModuleId) walk(chunk.facadeModuleId)
+        }
+        // The set grows while iterating, so nested dynamic imports are included
+        for (const id of dynamicImports) walk(id)
+        // Don't lose the CSS of modules the walk didn't reach
+        for (const id of pending) addCss(id)
+
         if (allCSS) {
           allCSS = await finalizeCss(allCSS)
           this.emitFile({
@@ -91,7 +130,6 @@ export function CssPostPlugin(
             originalFileName: defaultCssBundleName,
           })
         }
-        collectedCSS.length = 0
       }
 
       removePureCssChunks(bundle, styles, outputOptions.format)
