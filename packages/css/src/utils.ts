@@ -56,11 +56,83 @@ const RE_CSS_TOKEN =
 const RE_HOISTED = /@(?:charset|import)\b/i
 const RE_LEADING_AT_RULE = /^(?:\s|\/\*[\s\S]*?\*\/)*@(charset|import|layer)\b/i
 
+const RE_AT_RULE = /^\s*@((?:import|layer)(?![-\w]))?/i
+// `@layer` rules, and `@import` rules with a named layer and no conditions
+const RE_LAYER =
+  /^\s*@(?:layer(?![-\w])([^(){}\\]*)|import\s+(?:url\(\s*\)\s*)?layer\(([^()\\]*)\)\s*)$/i
+const RE_SPACE = /\s+/g
+
+/**
+ * The cascade layers that `css` declares, in order. An `@import` adds a name
+ * with `*` for the layers of its stylesheet, inside of its layer if it's
+ * known. Ends with `*` at a layer without a name to declare it with: an
+ * anonymous layer or one in a conditional rule.
+ */
+function collectLayers(css: string): string[] {
+  const layers: string[] = []
+  // Prefix of the layer names in each open block, if it's not conditional
+  const scopes: (string | undefined)[] = ['']
+  // The start of a rule, with spaces for comments, strings and urls
+  let prelude = ''
+  let start = 0
+  let parens = 0
+  for (const { 0: token, index } of css.matchAll(RE_CSS_TOKEN)) {
+    prelude += css.slice(start, index)
+    start = index + token.length
+    if (token === '(') parens++
+    else if (token === ')' && parens) parens--
+    if (parens || (token !== ';' && token !== '{' && token !== '}')) {
+      prelude += '()\\'.includes(token[0]) ? token : ' '
+      continue
+    }
+
+    const scope = scopes.at(-1)
+    const rule = RE_AT_RULE.exec(prelude)
+    const type = rule?.[1]?.toLowerCase()
+    const match = RE_LAYER.exec(prelude)
+    let name: string | undefined
+    if (match && scope != null && (type === 'layer' || scopes.length === 1)) {
+      const names = (match[1] ?? match[2]).replaceAll(RE_SPACE, '')
+      for (const part of names.split(',')) {
+        if (part) layers.push((name = scope + part))
+      }
+    }
+    if (type === 'import') {
+      if (scopes.length === 1) layers.push(`${name ? `${name}.` : ''}*`)
+    } else if (type && !name) {
+      layers.push('*')
+      break
+    }
+
+    if (token === '{') scopes.push(rule ? name && `${name}.` : scope)
+    else if (token === '}' && scopes.length > 1) scopes.pop()
+    prelude = ''
+  }
+  return layers
+}
+
+// The order of the layers that have the same parent
+function getLayerOrder(layers: string[]): string {
+  const paths = new Set<string>()
+  for (const layer of layers) {
+    for (let end = 0; end !== -1;) {
+      end = layer.indexOf('.', end + 1)
+      paths.add(end === -1 ? layer : layer.slice(0, end))
+    }
+  }
+  const parents = [...paths].map((path) => [
+    path.slice(0, path.lastIndexOf('.') + 1),
+    path,
+  ])
+  return parents.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).join(',')
+}
+
 /**
  * Browsers ignore `@import` after other rules, so move them to the top when
  * the CSS of multiple files is merged. Following Vite's implementation, but
  * the `@layer` statements next to an `@import` are moved with it, as they
- * define the order of its layers.
+ * define the order of its layers. If that changes the order of the layers,
+ * they are declared in the order of `css` before the first `@import`.
  */
 export function hoistImports(css: string): string {
   if (!RE_HOISTED.test(css)) return css
@@ -71,7 +143,13 @@ export function hoistImports(css: string): string {
   // Adjacent `@import` and `@layer` statements
   let statements = ''
   let hasImport = false
+  let importIndex = 0
+  let moved = false
+  // The end of the `@layer` statements at the top of `css`
+  let layerIndex = 0
   const flush = () => {
+    if (!body) layerIndex = hasImport ? importIndex : statements.length
+    else if (hasImport) moved = true
     if (hasImport || !body) head += statements
     else body += statements
     statements = ''
@@ -95,8 +173,11 @@ export function hoistImports(css: string): string {
     if (name === 'charset') {
       charset ||= rule
     } else if (name) {
+      if (name === 'import' && !hasImport) {
+        hasImport = true
+        importIndex = statements.length
+      }
       statements += rule
-      hasImport ||= name === 'import'
     } else {
       flush()
       body += rule
@@ -104,6 +185,33 @@ export function hoistImports(css: string): string {
   }
   flush()
 
+  if (moved) {
+    // Layers before an import, without those that its stylesheet may declare
+    // layers before: all after it, or the layers in its layer
+    const layers: string[] = []
+    const prefixes: string[] = []
+    let count = 0
+    for (const layer of collectLayers(css)) {
+      const index = layer.indexOf('*')
+      if (index !== -1) {
+        prefixes.push(layer.slice(0, index))
+        count = layers.length
+      } else if (
+        !layers.includes(layer) &&
+        prefixes.every((prefix) => !layer.startsWith(prefix))
+      ) {
+        layers.push(layer)
+      }
+    }
+    layers.length = count
+
+    const hoisted = collectLayers(head + body)
+    if (getLayerOrder([...layers, ...hoisted]) !== getLayerOrder(hoisted)) {
+      const leading = collectLayers(head.slice(0, layerIndex))
+      const names = layers.filter((layer) => !leading.includes(layer))
+      head = `${head.slice(0, layerIndex)}@layer ${names.join(', ')};\n${head.slice(layerIndex)}`
+    }
+  }
   return charset + head + body + css.slice(start)
 }
 

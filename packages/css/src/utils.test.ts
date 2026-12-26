@@ -93,6 +93,144 @@ describe('hoistImports with joinCss', () => {
   })
 })
 
+describe('hoistImports layer order', () => {
+  const theme = '@import "pkg/css" layer(theme);\n'
+
+  test.each([
+    [
+      'a named block',
+      ['@layer base { .box { color: red } }\n', theme],
+      `@layer base, theme;\n${theme}@layer base { .box { color: red } }\n`,
+    ],
+    [
+      'a block before an import without a layer',
+      ['@layer base {}\n', '@import "pkg/css";\n', '@layer app {}\n'],
+      '@layer base;\n@import "pkg/css";\n@layer base {}\n@layer app {}\n',
+    ],
+    [
+      'a layer list',
+      ['.a {}\n@layer a, b;\n.b {}\n', theme],
+      `@layer a, b, theme;\n${theme}.a {}\n@layer a, b;\n.b {}\n`,
+    ],
+    [
+      'nested layers',
+      [
+        '.a {}\n@layer app.forms, a.b;\n@layer app { @layer base, forms }\n',
+        theme,
+      ],
+      `@layer app.forms, a.b, app, app.base, theme;\n${theme}.a {}\n@layer app.forms, a.b;\n@layer app { @layer base, forms }\n`,
+    ],
+    [
+      'layers in style rules',
+      ['.a { @layer base { color: red } }\n', theme],
+      `@layer base, theme;\n${theme}.a { @layer base { color: red } }\n`,
+    ],
+    [
+      'layers next to apparent ones in strings and comments',
+      [
+        '/* @layer a; */\n.a { content: "@layer b;" }\n@layer /* c, */ d {}\n',
+        theme,
+      ],
+      `@layer d, theme;\n${theme}/* @layer a; */\n.a { content: "@layer b;" }\n@layer /* c, */ d {}\n`,
+    ],
+    [
+      'layers below `@charset`',
+      ['@charset "utf-8";\n@layer base {}\n', theme],
+      `@charset "utf-8";\n@layer base, theme;\n${theme}@layer base {}\n`,
+    ],
+    [
+      'layers with those of the imports before',
+      [
+        '@layer reset;\n@import "a.css" layer(a);\n@layer base {}\n',
+        '@import url("b.css") layer(a);\n.b {}\n',
+        '@IMPORT url(c;{.css)LAYER(c);@layer/**/app{}',
+        theme,
+      ],
+      `@layer reset;\n@layer a, base, c, app, theme;\n@import "a.css" layer(a);\n@import url("b.css") layer(a);\n@IMPORT url(c;{.css)LAYER(c);${theme}@layer base {}\n.b {}\n@layer/**/app{}\n`,
+    ],
+    [
+      'layers after an import in a block',
+      ['.a { @import "a.css"; }\n@layer base {}\n', theme],
+      `@layer base, theme;\n${theme}.a { @import "a.css"; }\n@layer base {}\n`,
+    ],
+    [
+      'layers before an anonymous layer',
+      ['@layer base {}\n@layer {}\n@layer app {}\n', theme],
+      `@layer base;\n${theme}@layer base {}\n@layer {}\n@layer app {}\n`,
+    ],
+    [
+      'layers before an import without a layer',
+      ['@layer a {}\n', '@import "a.css";\n@layer b {}\n', theme],
+      `@layer a;\n@import "a.css";\n${theme}@layer a {}\n@layer b {}\n`,
+    ],
+    [
+      'sublayers of a layer declared before its import',
+      ['@layer base, theme;\n@layer theme.a {}\n', theme],
+      `@layer base, theme;\n@layer theme.a;\n${theme}@layer theme.a {}\n`,
+    ],
+    [
+      'layers above layer statements with another order',
+      ['@layer base {}\n', `@layer theme, base;\n${theme}`],
+      `@layer base, theme;\n@layer theme, base;\n${theme}@layer base {}\n`,
+    ],
+  ])('declares %s', (_, codes, expected) => {
+    expect(hoistImports(joinCss(codes))).toBe(expected)
+  })
+
+  test.each([
+    [
+      'the layer order declared at the top',
+      [
+        '@layer base, theme;\n@layer base { @layer a {} }\n@layer app {}\n',
+        theme,
+      ],
+      `@layer base, theme;\n${theme}@layer base { @layer a {} }\n@layer app {}\n`,
+    ],
+    [
+      'the layer order declared before the import',
+      ['@layer base { @layer a {} }\n', `@layer base, theme;\n${theme}`],
+      `@layer base, theme;\n${theme}@layer base { @layer a {} }\n`,
+    ],
+    [
+      'layers after an anonymous layer',
+      ['@layer { @layer a {} }\n@layer base {}\n', theme],
+      `${theme}@layer { @layer a {} }\n@layer base {}\n`,
+    ],
+    [
+      'layers in and after conditional rules',
+      ['@media print { @layer print {} }\n@layer base {}\n', theme],
+      `${theme}@media print { @layer print {} }\n@layer base {}\n`,
+    ],
+    [
+      'layers with escapes',
+      ['@layer a\\,b {}\n', theme],
+      `${theme}@layer a\\,b {}\n`,
+    ],
+    [
+      'layers after an import without a layer',
+      ['@import "a.css";\n@layer base {}\n', theme],
+      `@import "a.css";\n${theme}@layer base {}\n`,
+    ],
+    [
+      'layers after an import with an anonymous layer',
+      ['@import "a.css" layer;\n@layer base {}\n', theme],
+      `@import "a.css" layer;\n${theme}@layer base {}\n`,
+    ],
+    [
+      'layers after an import with conditions',
+      ['@import "a.css" layer(a) screen;\n@layer base {}\n', theme],
+      `@import "a.css" layer(a) screen;\n${theme}@layer base {}\n`,
+    ],
+    [
+      'sublayers of an imported layer',
+      ['@import "a.css" layer(base);\n@layer base { @layer a {} }\n', theme],
+      `@import "a.css" layer(base);\n${theme}@layer base { @layer a {} }\n`,
+    ],
+  ])('keeps %s', (_, codes, expected) => {
+    expect(hoistImports(joinCss(codes))).toBe(expected)
+  })
+})
+
 describe('shouldSkipTransform', () => {
   test.each([
     '/a/foo.css',

@@ -1580,6 +1580,26 @@ describe('css', () => {
       },
     )
 
+    test.for([true, false])(
+      'layers keep their order below external imports with minify=%s',
+      async (minify, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'; import './b.css'`,
+            'a.css': `@layer base { .box { color: red } }`,
+            'b.css': `@import "my-lib/css" layer(theme); .b { color: blue }`,
+          },
+          options: {
+            css: { minify, neverBundle: 'my-lib/css' },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@layer base,\s*theme;\s*@import "my-lib\/css" layer\(theme\);\s*@layer base/,
+        )
+      },
+    )
+
     test.for([
       [
         '?inline css',
