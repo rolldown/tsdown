@@ -1,9 +1,6 @@
 import path from 'node:path'
-import {
-  cssChunkDynamicImportRE,
-  escapeRegex,
-  getRelativeImport,
-} from './utils.ts'
+import { parseSync, Visitor, type ESTree } from 'rolldown/utils'
+import { escapeRegex, getRelativeImport } from './utils.ts'
 import type { CssStyles } from './post.ts'
 import type { InternalModuleFormat, OutputAsset, OutputChunk } from 'rolldown'
 
@@ -67,75 +64,87 @@ export function removePureCssChunks(
   styles: CssStyles,
   outputFormat: InternalModuleFormat,
 ): void {
-  const pureCssChunkNames = [...findPureCssChunks(bundle, styles)]
+  const pureCssChunks = findPureCssChunks(bundle, styles)
 
-  if (!pureCssChunkNames.length) return
-
-  const replaceEmptyChunk = getEmptyChunkReplacer(
-    pureCssChunkNames,
-    outputFormat,
-  )
+  if (!pureCssChunks.size) return
 
   for (const chunk of Object.values(bundle)) {
     if (chunk.type !== 'chunk') continue
 
-    let chunkImportsPureCssChunk = false
+    const importedPureCssChunkNames: string[] = []
     chunk.imports = chunk.imports.filter((importFile) => {
-      if (pureCssChunkNames.includes(importFile)) {
-        chunkImportsPureCssChunk = true
+      if (pureCssChunks.has(importFile)) {
+        importedPureCssChunkNames.push(importFile)
         return false
       }
       return true
     })
 
-    if (chunkImportsPureCssChunk) {
-      chunk.code = replaceEmptyChunk(chunk.code)
+    if (importedPureCssChunkNames.length) {
+      chunk.code = getEmptyChunkReplacer(
+        importedPureCssChunkNames,
+        outputFormat,
+        chunk.fileName,
+      )(chunk.code)
     }
 
-    chunk.dynamicImports = chunk.dynamicImports.filter((importFile) => {
-      if (!pureCssChunkNames.includes(importFile)) return true
-      chunk.code = replaceDynamicImport(
-        chunk.code,
-        getRelativeImport(chunk.fileName, importFile),
-        outputFormat,
-      )
-      return false
-    })
+    if (outputFormat === 'es') replaceDynamicCssImports(chunk, pureCssChunks)
   }
 
-  for (const fileName of pureCssChunkNames) {
+  for (const fileName of pureCssChunks) {
     delete bundle[fileName]
     delete bundle[`${fileName}.map`]
   }
 }
 
 /**
- * Replace dynamic imports of a removed pure CSS chunk with an empty module,
- * like Vite. Pads it to the same length to preserve source map offsets.
+ * Replace dynamic imports of removed pure CSS chunks with an empty module of
+ * the same length, preserving source map offsets. Following Vite's
+ * implementation, only ESM output is supported.
+ *
+ * With `getCssFile`, import the CSS file instead (`css.inject`).
  */
-function replaceDynamicImport(
-  code: string,
-  specifier: string,
-  format: InternalModuleFormat,
-): string {
-  const start = format === 'es' ? 'Promise.resolve({' : '({'
-  return code.replaceAll(
-    cssChunkDynamicImportRE(specifier, format),
-    (match) => `${start.padEnd(match.length - 2)}})`,
-  )
+export function replaceDynamicCssImports(
+  chunk: OutputChunk,
+  pureCssChunks: Set<string>,
+  getCssFile?: (chunkFileName: string) => string,
+): void {
+  if (chunk.dynamicImports.every((file) => !pureCssChunks.has(file))) return
+
+  const { code, fileName } = chunk
+  const imports: ESTree.ImportExpression[] = []
+  new Visitor({
+    ImportExpression(node) {
+      imports.push(node)
+    },
+  }).visit(parseSync(fileName, code, { lang: 'jsx' }).program)
+
+  // From the end, so that the positions of the other imports stay valid
+  for (const { start, end, source } of imports.toSorted(
+    (a, b) => b.start - a.start,
+  )) {
+    const url = code.slice(source.start + 1, source.end - 1)
+    const file = path.posix.join(path.posix.dirname(fileName), url)
+    if (!pureCssChunks.has(file)) continue
+
+    chunk.code = getCssFile
+      ? `${chunk.code.slice(0, source.start)}"${getRelativeImport(fileName, getCssFile(file))}"${chunk.code.slice(source.end)}`
+      : `${chunk.code.slice(0, start)}Promise.resolve({${''.padEnd(end - start - 19)}})${chunk.code.slice(end)}`
+  }
 }
 
 /**
  * Create a replacer function that replaces import statements (ESM) or require
  * calls (CJS) for pure CSS chunks with block comments of the same length,
- * preserving source map offsets.
+ * preserving source map offsets. Following Vite's implementation.
  */
-export function getEmptyChunkReplacer(
+function getEmptyChunkReplacer(
   pureCssChunkNames: string[],
   outputFormat: InternalModuleFormat,
+  chunkFileName: string,
 ): (code: string) => string {
   const emptyChunkFiles = pureCssChunkNames
-    .map((file) => escapeRegex(path.basename(file)))
+    .map((file) => escapeRegex(getRelativeImport(chunkFileName, file)))
     .join('|')
 
   // For CJS, a minifier may chain require calls with the comma operator. In
@@ -143,8 +152,8 @@ export function getEmptyChunkReplacer(
   // to terminate the chain.
   const emptyChunkRE = new RegExp(
     outputFormat === 'es'
-      ? String.raw`\bimport\s*["'][^"']*(?:${emptyChunkFiles})["'];`
-      : String.raw`(\b|,\s*)require\(\s*["'\`][^"'\`]*(?:${emptyChunkFiles})["'\`]\)(;|,)`,
+      ? String.raw`\bimport\s*["'](?:${emptyChunkFiles})["'];`
+      : String.raw`(\b|,\s*)require\(\s*["'\`](?:${emptyChunkFiles})["'\`]\)(;|,)`,
     'g',
   )
 

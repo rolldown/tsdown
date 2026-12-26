@@ -46,24 +46,6 @@ export function cssChunkImportRE(
   )
 }
 
-/**
- * Match dynamic imports of a pure CSS chunk in generated code:
- * `import("...")` for ESM output and the `require("...")` in
- * `Promise.resolve().then(() => require("..."))` otherwise.
- */
-export function cssChunkDynamicImportRE(
-  specifier: string,
-  format: InternalModuleFormat,
-): RegExp {
-  // Unlike a static `require()`, a dynamic one is followed by the `)` of `then()`
-  const [callee, end] =
-    format === 'es' ? ['import', ''] : ['require', String.raw`(?=\s*\))`]
-  return new RegExp(
-    String.raw`\b${callee}\(\s*["'\`]${escapeRegex(specifier)}["'\`]\s*\)${end}`,
-    'g',
-  )
-}
-
 export function getRelativeImport(from: string, to: string): string {
   const relativePath = path.posix.relative(path.posix.dirname(from), to)
   return relativePath[0] === '.' ? relativePath : `./${relativePath}`

@@ -2,7 +2,10 @@
 
 ```mjs
 // index.ts
-const load = () => import("./style.css");
+const load = () => import(
+	/* webpackChunkName: "foo" */
+	"./style.css"
+);
 export { load };
 
 ```

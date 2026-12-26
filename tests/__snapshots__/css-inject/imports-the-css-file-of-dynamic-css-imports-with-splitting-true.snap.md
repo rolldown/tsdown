@@ -11,7 +11,10 @@ body {
 
 ```mjs
 // index.ts
-const load = () => import("./foo-db2b8e32.css");
+const load = () => import(
+	/* webpackChunkName: "foo" */
+	"./foo-db2b8e32.css"
+);
 export { load };
 
 ```

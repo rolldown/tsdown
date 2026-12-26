@@ -10,13 +10,13 @@
 ## index.mjs
 
 ```mjs
-import "./static.mjs";
-
 // index.ts
 const load = () => Promise.resolve({    });
 const loadAll = () => Promise.all([Promise.resolve({    }), Promise.resolve({           })]);
+const loadComment = () => Promise.resolve({                                      });
+const text = "😀 import(\"./foo.css.mjs\")";
 
-export { load, loadAll };
+export { load, loadAll, loadComment, text };
 ```
 
 ## nested/bar.css
@@ -26,12 +26,4 @@ export { load, loadAll };
   color: #00f;
 }
 
-```
-
-## static.mjs
-
-```mjs
-/* empty css                */
-
-export {  };
 ```
