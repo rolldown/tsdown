@@ -218,7 +218,7 @@ export function warnOutputConflicts(bundles: TsdownBundle[]): void {
     string,
     { bundle: TsdownBundle; content: string | Uint8Array }
   >()
-  // file -> whether it's an entry, which has no hash in its name
+  // file -> whether its name can have a content hash
   const conflicts = new Map<TsdownBundle, Map<string, boolean>>()
 
   for (const bundle of bundles) {
@@ -235,7 +235,10 @@ export function warnOutputConflicts(bundles: TsdownBundle[]): void {
       ) {
         let files = conflicts.get(bundle)
         if (!files) conflicts.set(bundle, (files = new Map()))
-        files.set(file, chunk.type === 'chunk' && chunk.isEntry)
+        files.set(
+          file,
+          chunk.type === 'chunk' && !chunk.isEntry && !bundle.config.unbundle,
+        )
       }
     }
   }
@@ -248,7 +251,7 @@ export function warnOutputConflicts(bundles: TsdownBundle[]): void {
     logger.warn(
       nameLabel,
       `Multiple configs write different content to the same file:\n${list.join('\n')}\n` +
-        `Use a separate \`outDir\` for each config${[...files.values()].includes(false) ? ", or set `hash: 'content'`" : ''}.`,
+        `Use a separate \`outDir\` for each config${[...files.values()].includes(true) ? ", or set `hash: 'content'`" : ''}.`,
     )
   }
 }

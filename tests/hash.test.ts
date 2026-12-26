@@ -274,4 +274,40 @@ describe('configs sharing an outDir', () => {
       'write different content to the same file:\n  - dist/index.mjs\nUse a separate `outDir` for each config.',
     ).toHaveBeenWarned()
   })
+
+  test.for([
+    ['style.css', 'css: { minify: true }', ''],
+    [
+      'value.mjs',
+      `unbundle: true, define: { __VALUE__: '"one"' }`,
+      `unbundle: true, define: { __VALUE__: '"two"' }`,
+    ],
+  ])(
+    "doesn't suggest a content hash for %s, which has no hash",
+    async ([file, first, second], context) => {
+      await testBuild({
+        context,
+        files: {
+          'index.ts': `import './style.css'\nexport * from './value.ts'`,
+          'value.ts': `export const value: string = __VALUE__`,
+          'style.css': `.a { color: red }`,
+          'tsdown.config.ts': `
+            export default [
+              { entry: 'index.ts', ${first} },
+              { entry: 'index.ts', ${second} },
+            ]
+          `,
+        },
+        options: {
+          entry: undefined,
+          config: 'tsdown.config.ts',
+          logLevel: 'warn',
+        },
+        snapshot: false,
+      })
+      expect(
+        `write different content to the same file:\n  - dist/${file}\nUse a separate \`outDir\` for each config.`,
+      ).toHaveBeenWarned()
+    },
+  )
 })
