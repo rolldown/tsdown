@@ -84,7 +84,7 @@ export interface OutExtensionObject {
 export interface PackageJsonWithPath extends PackageJson {
   packageJsonPath: string;
 }
-export interface PublintOptions extends Omit<Options$1, "pack" | "pkgDir"> {
+export interface PublintOptions extends Omit<Options, "pack" | "pkgDir"> {
   module?: [typeof import("publint"), typeof import("publint/utils")];
 }
 export interface ReportOptions {
@@ -226,7 +226,6 @@ export type CopyOptionsFn = (_: ResolvedConfig) => Awaitable<CopyOptions>;
 export type Format = ModuleFormat;
 export type NoExternalFn = (_: string, _: string | undefined) => boolean | null | undefined | void;
 export type NormalizedFormat = InternalModuleFormat;
-export type Options = UserConfig;
 export type OutExtensionFactory = (_: OutExtensionContext) => OutExtensionObject | undefined;
 export type PackageType = "module" | "commonjs" | undefined;
 export type ResolvedConfig = Overwrite<MarkPartial<Omit<UserConfig, "workspace" | "fromVite" | "logLevel" | "failOnWarn" | "suppressWarnings" | "customLogger" | "envFile" | "envPrefix">, "globalName" | "inputOptions" | "outputOptions" | "minify" | "define" | "alias" | "onSuccess" | "outExtensions" | "hooks" | "copy" | "loader" | "name" | "banner" | "footer" | "checks" | "css">, {
