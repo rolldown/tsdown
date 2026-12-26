@@ -26,6 +26,36 @@ exports[`comprehensive transformation > should transform complex tsup config > w
 ]
 `;
 
+exports[`config imports > adds the type modifier to Options > code 1`] = `
+"import { defineConfig, type Options } from 'tsdown'
+
+export default defineConfig(options => {
+  const common: Partial<Options> = { entry: ['index.ts'], ...options }
+  return common
+})"
+`;
+
+exports[`config imports > adds the type modifier to Options > warnings 1`] = `
+[
+  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, and that \`external\` and \`noExternal\` are moved into \`deps\`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+]
+`;
+
+exports[`config imports > preserves aliases and existing type modifiers > code 1`] = `
+"import type { Options as Config } from 'tsdown'
+import { type Options as Inline } from 'tsdown'
+import { type Options as Alias } from 'tsdown'
+import { Options as Other } from 'other'
+
+export default {
+  format: 'cjs',
+  clean: false,
+  dts: false,
+  target: false,
+  fixedExtension: false,
+}"
+`;
+
 exports[`default values > should add missing tsup defaults > code 1`] = `
 "export default {
   entry: ['src/index.ts'],

@@ -69,6 +69,16 @@ import { defineConfig } from 'tsdown'
 
 Replace all identifiers: `tsup` → `tsdown`, `TSUP` → `TSDOWN`.
 
+tsup's `Options` type is `UserConfig` in tsdown. Rename the import and its usages, and import it as a type: Node.js loads the config natively and fails on type imports without the `type` modifier.
+
+```ts
+// Before
+import { defineConfig, Options } from 'tsup'
+
+// After
+import { defineConfig, type UserConfig } from 'tsdown'
+```
+
 ## Option Mappings
 
 ### Property Renames

@@ -488,6 +488,21 @@ export function transformTsupConfig(
   for (const node of tsupImportStrings) {
     const text = node.text()
     edits.push(node.replace(text.replace('tsup', 'tsdown')))
+
+    if (lang === Lang.JavaScript || text.slice(1, -1) !== 'tsup') continue
+
+    // `Options` needs a `type` modifier: Node.js keeps imports without it when
+    // it strips types, and tsdown has no such export at runtime.
+    const statement = node.parent()!
+    if (statement.children().some((child) => child.is('type'))) continue
+
+    const specifiers = statement.findAll({ rule: { kind: 'import_specifier' } })
+    for (const specifier of specifiers) {
+      const name = specifier.field('name')
+      if (name?.text() !== 'Options' || specifier.child(0)?.is('type')) continue
+
+      edits.push(name.replace('type Options'))
+    }
   }
 
   // Apply all AST-based edits
