@@ -15,7 +15,7 @@ tsdown can generate bundles in multiple formats. Default is ESM.
 | `iife` | Immediately Invoked Function Expression | Browser `<script>` tags |
 | `umd` | Universal Module Definition | AMD, CommonJS, and globals |
 
-**Note:** CJS is in **maintenance-only mode**. Since the ecosystem is transitioning to ESM and Node.js now supports `require(esm)`, tsdown's CJS-specific features (such as `cjsDefault`) are kept for compatibility but will not be further enhanced or optimized. New libraries are encouraged to publish ESM-only.
+**Note:** CJS is in **maintenance-only mode**. Since the ecosystem is transitioning to ESM and Node.js now supports `require(esm)`, tsdown's CJS-specific features are kept for compatibility but will not be further enhanced or optimized. New libraries are encouraged to publish ESM-only.
 
 ## Usage
 
@@ -70,7 +70,7 @@ export default defineConfig({
 })
 ```
 
-This allows different targets, platforms, or other settings per format.
+This allows different targets, platforms, or other settings per format. Each format behaves like a separate config: its options are deep-merged into the top-level config before resolution (e.g. `clean` cleans each format's own `outDir`). Top-level `copy` and `onSuccess` only run for the first format.
 
 ## Common Patterns
 

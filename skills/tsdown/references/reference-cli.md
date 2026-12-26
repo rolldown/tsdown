@@ -388,10 +388,10 @@ tsdown --root .
 
 ### `--fail-on-warn`
 
-Fail on warnings (enabled by default):
+Fail on warnings (disabled by default):
 
 ```bash
-tsdown --no-fail-on-warn  # Disable
+tsdown --fail-on-warn  # Enable
 ```
 
 ## Common Usage Patterns

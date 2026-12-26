@@ -255,14 +255,14 @@ describe('warning options', () => {
     expect(warnings).not.toContainEqual(expect.stringContaining('injectStyle'))
   })
 
-  test('cjsInterop should emit warning', () => {
+  test('cjsInterop should be removed', () => {
     const input = `
       export default {
         cjsInterop: true,
       }
     `
     const { code } = transform(input, 'tsup.config.ts')
-    expect(code).toContain('cjsDefault')
+    expect(code).not.toContain('cjsDefault')
     expect(code).not.toContain('cjsInterop')
   })
 

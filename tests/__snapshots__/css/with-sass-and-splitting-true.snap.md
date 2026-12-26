@@ -2,7 +2,7 @@
 
 ```css
 body {
-  color: blue;
+  color: #00f;
 }
 
 ```

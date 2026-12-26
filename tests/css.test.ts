@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, test, vi, type TestContext } from 'vitest'
+import { describe, expect, test, type TestContext } from 'vitest'
 import { testBuild } from './utils.ts'
 
 describe('css', () => {
@@ -155,7 +155,7 @@ describe('css', () => {
       },
     })
     expect(outputFiles).toEqual(['index.css', 'index.mjs'])
-    expect(snapshot).toContain('#ff0000')
+    expect(snapshot).toContain('color: red')
   })
 
   test('sass preserves data URIs in node_modules', async (context) => {
@@ -595,6 +595,19 @@ describe('css', () => {
       const css = fileMap['entry.css']
       const matches = css.match(/\.shared/g)
       expect(matches).toHaveLength(1)
+    })
+
+    test('syntax error points to the imported file', async (context) => {
+      await expect(
+        testBuild({
+          context,
+          files: {
+            'index.css': `@import './imported.css';`,
+            'imported.css': `body {\n  margin: 0;\n  // not a CSS comment\n  padding: 0;\n}`,
+          },
+          options: { entry: 'index.css' },
+        }),
+      ).rejects.toThrow(/imported\.css:4:13\n/)
     })
   })
 
@@ -1286,6 +1299,50 @@ describe('css', () => {
         expect(fileMap[shared]).toContain(`./${register}`)
       },
     )
+
+    test.for([false, true])(
+      'replaces dynamic css imports with an empty module with minify %s',
+      async (minify, context) => {
+        const { outputFiles, outputDir } = await testBuild({
+          context,
+          files: {
+            'index.ts':
+              `export const load = () => import('./foo.css')\n` +
+              `export const loadAll = () => Promise.all([import('./foo.css'), import('./nested/bar.css')])\n` +
+              `export const loadComment = () => import(/* webpackChunkName: "foo" */ './foo.css')\n` +
+              `export const text = '😀 import("./foo.css.mjs")'`,
+            'foo.css': `.foo { color: red }`,
+            'nested/bar.css': `.bar { color: blue }`,
+          },
+          options: { minify, unbundle: true },
+        })
+        expect(outputFiles).toEqual(['foo.css', 'index.mjs', 'nested/bar.css'])
+        const { load, loadAll, loadComment, text } = await import(
+          path.resolve(outputDir, 'index.mjs')
+        )
+        expect(await load()).toEqual({})
+        expect(await loadAll()).toEqual([{}, {}])
+        expect(await loadComment()).toEqual({})
+        expect(text).toBe('😀 import("./foo.css.mjs")')
+      },
+    )
+
+    test('keeps imports of chunks named like a removed css chunk', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'a.ts': `import './setup'\nimport './my-setup'\nexport const a = 1`,
+          'b.ts': `import './setup'\nexport const b = 2`,
+          'c.ts': `import './my-setup'\nexport const c = 3`,
+          'setup.ts': `import './setup.css'`,
+          'my-setup.ts': `globalThis.setup = true`,
+          'setup.css': `.setup { color: red }`,
+        },
+        options: { entry: ['a.ts', 'b.ts', 'c.ts'], hash: false },
+      })
+      expect(Object.keys(fileMap)).not.toContain('setup.mjs')
+      expect(fileMap['a.mjs']).toContain('import "./my-setup.mjs"')
+    })
   })
 
   describe('external imports', () => {
@@ -1311,6 +1368,24 @@ describe('css', () => {
       )
       expect(fileMap['style.css']).toContain('.local')
     })
+
+    test.for(['css', 'scss'])(
+      'https imports preserved in %s files with lightningcss',
+      async (lang, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            [`style.${lang}`]: `@import url("https://www.example.com/a.css");\n@import url("./b.css");\n.local { color: red }`,
+            'b.css': `.b { color: blue }`,
+          },
+          options: { entry: [`style.${lang}`] },
+        })
+        const css = fileMap['style.css']
+        expect(css).toMatch(/^@import "https:\/\/www\.example\.com\/a\.css";/)
+        expect(css).toContain('.b {')
+        expect(css).not.toContain('b.css')
+      },
+    )
   })
 
   describe('@import url fragments', () => {
@@ -1331,24 +1406,21 @@ describe('css', () => {
     })
 
     // Fails: Lightning CSS treats URL fragments as part of the file path.
-    test.fails(
-      'duplicate imports with different fragments',
-      async (context) => {
-        // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
-        // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
-        const { fileMap } = await testBuild({
-          context,
-          files: {
-            'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
-            'a.css': `.box { background-color: green; }`,
-            'b.css': `.box { background-color: red; }`,
-          },
-          options: { entry: ['style.css'] },
-        })
-        expect(fileMap['style.css']).toContain('green')
-        expect(fileMap['style.css']).toContain('red')
-      },
-    )
+    test.fails('duplicate imports with different fragments', async (context) => {
+      // From esbuild TestCSSAtImportConditionsFromExternalRepo url-fragments/002
+      // https://github.com/evanw/esbuild/blob/v0.27.3/internal/bundler_tests/bundler_css_test.go#L1721
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'style.css': `@import url("./a.css#1"); @import url("./b.css#2"); @import url("./a.css#3");`,
+          'a.css': `.box { background-color: green; }`,
+          'b.css': `.box { background-color: red; }`,
+        },
+        options: { entry: ['style.css'] },
+      })
+      expect(fileMap['style.css']).toContain('green')
+      expect(fileMap['style.css']).toContain('red')
+    })
   })
 
   describe('case insensitivity', () => {
@@ -1794,6 +1866,25 @@ describe('css', () => {
       expect(fileMap['b.mjs']).toContain('import "./style.css"')
     })
 
+    test.for([false, true])(
+      'imports the css file of dynamic css imports with splitting %s',
+      async (splitting, context) => {
+        const { outputFiles, fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `export const load = () => import(/* webpackChunkName: "foo" */ './foo.css')`,
+            'foo.css': `body { color: red }`,
+          },
+          options: { css: { inject: true, splitting } },
+        })
+        expect(outputFiles).toHaveLength(2)
+        const css = outputFiles.find((file) => file.endsWith('.css'))
+        expect(css).toMatch(splitting ? /^foo-.*\.css$/ : /^style\.css$/)
+        expect(fileMap['index.mjs']).toContain(`"./${css}"`)
+        expect(fileMap['index.mjs']).not.toContain('.mjs')
+      },
+    )
+
     test('uses require() for cjs output', async (context) => {
       const { outputFiles, fileMap } = await testBuild({
         context,
@@ -1815,7 +1906,6 @@ describe('css', () => {
     test.for(['iife', 'umd'] as const)(
       'is ignored for %s output',
       async (format, context) => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const { outputFiles, fileMap } = await testBuild({
           context,
           files: {
@@ -1831,12 +1921,9 @@ describe('css', () => {
         })
         expect(outputFiles).toEqual([`index.${format}.js`, 'style.css'])
         expect(fileMap[`index.${format}.js`]).not.toContain('style.css')
-        expect(warn).toHaveBeenCalledWith(
-          expect.stringContaining(
-            `\`css.inject\` is not supported for the \`${format}\` format`,
-          ),
-        )
-        warn.mockRestore()
+        expect(
+          `\`css.inject\` is not supported for the \`${format}\` format`,
+        ).toHaveBeenWarned()
       },
     )
 

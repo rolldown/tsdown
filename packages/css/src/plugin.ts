@@ -17,15 +17,16 @@ import {
   disposeSassCompiler,
   getPreprocessorLangFromId,
 } from './preprocessors.ts'
-import { findPureCssChunks } from './pure-chunk.ts'
+import { findPureCssChunks, replaceDynamicCssImports } from './pure-chunk.ts'
 import {
   CSS_LANGS_RE,
   CSS_MODULE_RE,
   cssChunkImportRE,
   getCleanId,
-  RE_CSS,
+  getRelativeImport,
   RE_CSS_INLINE,
   RE_INLINE,
+  shouldSkipTransform,
   toCssFileName,
 } from './utils.ts'
 import type { CSSModulesConfig } from 'lightningcss'
@@ -45,14 +46,6 @@ interface CssPluginResult {
   pre: Plugin[]
   /** Plugins that run AFTER user plugins (CSS collection & emission) */
   post: Plugin[]
-}
-
-function shouldSkipTransform(id: string, cleanId: string): boolean {
-  const isInline = RE_INLINE.test(id)
-  // Skip CSS files with non-inline queries (e.g. ?raw handled by other plugins),
-  // but allow through virtual CSS from other plugins (e.g. Vue SFC `lang.css`)
-  // where the clean path itself is not a CSS file.
-  return id !== cleanId && !isInline && CSS_LANGS_RE.test(cleanId)
 }
 
 export function CssPlugin(
@@ -304,6 +297,10 @@ export function CssPlugin(
           )
             continue
 
+          if (format === 'es') {
+            replaceDynamicCssImports(chunk, pureCssChunks, getCssFile)
+          }
+
           // Rewrite pure CSS chunk imports in-place to their CSS files. This
           // preserves import order and sourcemap line positions.
           for (const imp of chunk.imports) {
@@ -363,7 +360,6 @@ function resolveCssModulesConfig(
     cssModulesConfig.pattern = '[local]'
   }
 
-  // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
   return Object.keys(cssModulesConfig).length > 0 ? cssModulesConfig : true
 }
 
@@ -395,43 +391,25 @@ async function processWithLightningCSS(
     deps.push(...preResult.deps)
   }
 
-  const isVirtual = id !== cleanId && !RE_INLINE.test(id)
-  if (lang || isVirtual) {
-    const transformed = await transformWithLightningCSS(code, cleanId, {
+  const bundleResult = await bundleWithLightningCSS(
+    cleanId,
+    {
       target: config.css.target,
       lightningcss: config.css.lightningcss,
       minify: config.css.minify,
       cssModules,
+      preprocessorOptions: config.css.preprocessorOptions,
       sourceMap: config.sourceMap,
-    })
-    if (!transformed.hasExternalComposes) return transformed
-    // Bundle from the supplied source so Lightning CSS can resolve cross-file
-    // compositions instead of exporting their raw class names.
+      logger,
+    },
+    code,
+  )
+  deps.push(...bundleResult.deps)
+  return {
+    code: bundleResult.code,
+    map: bundleResult.map,
+    modules: bundleResult.modules,
   }
-
-  if (lang || isVirtual || RE_CSS.test(cleanId)) {
-    const bundleResult = await bundleWithLightningCSS(
-      cleanId,
-      {
-        target: config.css.target,
-        lightningcss: config.css.lightningcss,
-        minify: config.css.minify,
-        cssModules,
-        preprocessorOptions: config.css.preprocessorOptions,
-        sourceMap: config.sourceMap,
-        logger,
-      },
-      code,
-    )
-    deps.push(...bundleResult.deps)
-    return {
-      code: bundleResult.code,
-      map: bundleResult.map,
-      modules: bundleResult.modules,
-    }
-  }
-
-  return { code: '' }
 }
 
 async function processWithPostCSS(
@@ -486,9 +464,4 @@ async function processWithPostCSS(
     map: transformResult.map ?? postcssResult.map,
     modules: postcssResult.modules,
   }
-}
-
-function getRelativeImport(from: string, to: string): string {
-  const relativePath = path.posix.relative(path.posix.dirname(from), to)
-  return relativePath[0] === '.' ? relativePath : `./${relativePath}`
 }

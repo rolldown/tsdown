@@ -9,6 +9,8 @@ import type { Logger } from '../utils/logger.ts'
 import type { StyleText } from '../utils/style.ts'
 import type { Arrayable } from '../utils/types.ts'
 
+const RE_DRIVE_LETTER = /^[a-z]:$/i
+
 export async function resolveEntry(
   logger: Logger,
   entry: UserConfig['entry'],
@@ -106,10 +108,12 @@ async function resolveObjectEntry(
               )
             }
 
+            // `files` are relative to `cwd`, while pattern bases may be
+            // absolute, so resolve both against `cwd` before comparing them
             let valueGlobBase: string | undefined
             for (const pattern of patterns) {
               if (pattern.startsWith('!')) continue
-              const base = picomatch.scan(pattern).base
+              const base = resolveGlobBase(cwd, picomatch.scan(pattern).base)
               if (valueGlobBase === undefined) {
                 valueGlobBase = base
               } else if (valueGlobBase !== base) {
@@ -124,17 +128,18 @@ async function resolveObjectEntry(
               )
             }
 
-            return files
-              .toSorted()
-              .map((file) => [
+            return files.toSorted().map((file) => {
+              const resolved = path.resolve(cwd, file)
+              return [
                 slash(
                   key.replaceAll(
                     '*',
-                    stripExtname(path.relative(valueGlobBase, file)),
+                    stripExtname(path.relative(valueGlobBase, resolved)),
                   ),
                 ),
-                path.resolve(cwd, file),
-              ])
+                resolved,
+              ]
+            })
           },
         ),
       )
@@ -142,6 +147,13 @@ async function resolveObjectEntry(
   )
   const computedRoot = root || lowestCommonAncestor(...Object.values(entry))
   return [entry, computedRoot]
+}
+
+function resolveGlobBase(cwd: string, base: string): string {
+  // `C:/*.ts` scans to base `C:`, which `path.resolve` would treat as the
+  // drive-relative cwd instead of the drive root on Windows
+  if (RE_DRIVE_LETTER.test(base)) base += '/'
+  return path.resolve(cwd, base)
 }
 
 async function resolveArrayEntry(

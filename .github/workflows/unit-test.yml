@@ -23,15 +23,16 @@ jobs:
           fetch-depth: '1'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
 
       - name: Setup node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: lts/*
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: false
 
       - name: Install dependencies
         shell: bash
@@ -56,7 +57,7 @@ jobs:
           - 22
           - 24
           - 26
-          - latest
+          - 27
       fail-fast: false
     runs-on: ${{ matrix.os }}
     steps:
@@ -67,15 +68,16 @@ jobs:
           fetch-depth: '1'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
 
       - name: Setup node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
           package-manager-cache: true
           registry-url: https://registry.npmjs.org
+          allow-alpha: ${{ startsWith((matrix.node-version), '27') }}
 
       - name: Install dependencies
         shell: bash

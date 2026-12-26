@@ -114,6 +114,8 @@ describe('tsdown schema generator', () => {
           spread: unknown
           /** @default [, 1] */
           hole: unknown
+          /** @default \`true\` with the \`'es2015'\` preset */
+          prose: unknown
           /** @deprecated Use literal instead. */
           old: unknown
         }
@@ -133,6 +135,7 @@ describe('tsdown schema generator', () => {
       dynamic: {},
       spread: {},
       hole: {},
+      prose: {},
       old: {
         description: 'Deprecated: Use literal instead.',
         deprecated: true,

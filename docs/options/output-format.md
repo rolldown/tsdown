@@ -30,7 +30,7 @@ tsdown --format iife
 > You can specify multiple formats in a single command to generate outputs for different environments. For example, combining `esm` and `cjs` ensures compatibility with both modern and legacy systems.
 
 > [!NOTE]
-> **CJS is in maintenance-only mode.** Since the ecosystem is transitioning to ESM and Node.js now supports `require(esm)`, `tsdown`'s CJS-specific features (such as [`cjsDefault`](./cjs-default.md)) are kept for compatibility but will not be further enhanced or optimized. New libraries are encouraged to publish ESM-only.
+> **CJS is in maintenance-only mode.** Since the ecosystem is transitioning to ESM and Node.js now supports `require(esm)`, `tsdown`'s CJS-specific features (such as [`module.exports` for default exports](./cjs-default.md)) are kept for compatibility but will not be further enhanced or optimized. New libraries are encouraged to publish ESM-only.
 
 > [!NOTE]
 > IIFE and UMD outputs include the format in their filenames by default, such as `index.iife.js` and `index.umd.js`. If you need a custom full filename pattern, set `outputOptions.entryFileNames`.
@@ -54,3 +54,19 @@ export default defineConfig({
 ```
 
 In this example, the ESM output will target ES2015, while the CJS output will target Node.js 20. This approach gives you fine-grained control over the build process for different module formats.
+
+Each format is built like a separate config: its options are deep-merged into the top-level config before resolution, so derived options follow them. For example, [`clean`](./cleaning.md) cleans each format's own `outDir`:
+
+```ts
+export default defineConfig({
+  entry: ['./src/index.ts'],
+  clean: true,
+  format: {
+    esm: { outDir: 'dist/esm' },
+    cjs: { outDir: 'dist/cjs' },
+  },
+})
+```
+
+> [!NOTE]
+> Top-level `copy` and `onSuccess` only run for the first format.

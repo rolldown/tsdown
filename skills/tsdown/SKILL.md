@@ -79,7 +79,7 @@ export default defineConfig({
 |--------|-------|-----------|
 | Entry points | `entry: ['src/*.ts', '!**/*.test.ts']` | [option-entry](references/option-entry.md) |
 | Output formats | `format: ['esm', 'cjs', 'iife', 'umd']` | [option-output-format](references/option-output-format.md) |
-| Output directory | `outDir: 'dist'`, `outExtensions` | [option-output-directory](references/option-output-directory.md) |
+| Output directory | `outDir: 'dist'`, `outExtensions`, `hash` | [option-output-directory](references/option-output-directory.md) |
 | Type declarations | `dts: true`, `dts: { sourcemap, compilerOptions, vue }` | [option-dts](references/option-dts.md) |
 | Target environment | `target: 'es2020'`, `target: 'esnext'` | [option-target](references/option-target.md) |
 | Platform | `platform: 'node'`, `platform: 'browser'` | [option-platform](references/option-platform.md) |
@@ -107,7 +107,7 @@ export default defineConfig({
 | Feature | Usage | Reference |
 |---------|-------|-----------|
 | Shims | `shims: true` - Add ESM/CJS compatibility | [option-shims](references/option-shims.md) |
-| CJS default | `cjsDefault: true` (default) / `false` | [option-cjs-default](references/option-cjs-default.md) |
+| CJS default | `cjsDefault` (deprecated) | [option-cjs-default](references/option-cjs-default.md) |
 | Package exports | `exports: true` - Generate exports field | [option-package-exports](references/option-package-exports.md) |
 | CSS handling | **[experimental]** `css: { ... }` — full pipeline with preprocessors, Lightning CSS, PostCSS, CSS modules, code splitting; requires `@tsdown/css` | [option-css](references/option-css.md) |
 | CSS modules | `css: { modules: { localsConvention: 'camelCase' } }` — scoped class names for `.module.css` files | [option-css](references/option-css.md) |
@@ -126,7 +126,7 @@ export default defineConfig({
 | Vue | SFC support, JSX | [recipe-vue](references/recipe-vue.md) |
 | Solid | SolidJS JSX transform | [recipe-solid](references/recipe-solid.md) |
 | Svelte | Svelte component libraries (source distribution recommended) | [recipe-svelte](references/recipe-svelte.md) |
-| WASM | WebAssembly modules via `rolldown-plugin-wasm` | [recipe-wasm](references/recipe-wasm.md) |
+| WASM | WebAssembly modules via source phase imports or `rolldown-plugin-wasm` | [recipe-wasm](references/recipe-wasm.md) |
 
 ## Common Patterns
 

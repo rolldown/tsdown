@@ -160,7 +160,7 @@ Enable in `tsconfig.json`:
 
 ### Stage 3 Decorators
 
-**Not currently supported** by tsdown/Rolldown/Oxc.
+Supported when `experimentalDecorators` is not enabled. Compiled when `target` is a specific version (e.g. `es2022`, `node22`), kept as is with `esnext` or `false`. Override with `inputOptions.transform.decorator.lower`.
 
 See [oxc issue #9170](https://github.com/oxc-project/oxc/issues/9170).
 
@@ -214,7 +214,7 @@ See [CSS](option-css.md) for full CSS configuration options.
 1. **Let tsdown auto-detect** from package.json when possible
 2. **Use `false`** for modern-only builds
 3. **Specify multiple targets** for broader compatibility
-4. **Use legacy decorators** with `experimentalDecorators`
+4. **Set `experimentalDecorators`** only for legacy decorators
 5. **Install `@tsdown/css`** for CSS support and syntax lowering
 6. **Test output** in target environments
 

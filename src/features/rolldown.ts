@@ -148,7 +148,7 @@ async function resolveInputOptions(
         dtsPlugin({
           ...rest,
           dtsOnly: true,
-          cjsDefault,
+          cjsDefault: rest.cjsDefault ?? cjsDefault,
         }),
       )
     }
@@ -189,10 +189,6 @@ async function resolveInputOptions(
     plugins.push(ReportPlugin(config, cjsDts, isDualFormat))
   }
 
-  if (watch) {
-    plugins.push(WatchPlugin(configDeps, bundle))
-  }
-
   if (!cjsDts) {
     plugins.push(userPlugins)
   }
@@ -201,6 +197,11 @@ async function resolveInputOptions(
   // (e.g. Vue scoped CSS) are applied before CSS is collected and emitted.
   if (cssPostPlugins) {
     plugins.push(...cssPostPlugins)
+  }
+
+  // Watch plugin must run last so it only tracks chunks that are actually written.
+  if (watch) {
+    plugins.push(WatchPlugin(configDeps, bundle))
   }
 
   const define: TransformOptions['define'] = {
@@ -289,7 +290,7 @@ async function resolveInputOptions(
       checks,
     },
     config.inputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
 
   return inputOptions
@@ -334,12 +335,15 @@ async function resolveOutputOptions(
   const { banner, cjsDefault, footer, minify, outDir, sourcemap, unbundle } =
     config
 
+  let outputOptions: OutputOptions | undefined
   const [entryFileNames, chunkFileNames] = resolveChunkFilename(
     config,
     inputOptions,
     format,
+    cjsDts,
+    () => outputOptions?.hashCharacters,
   )
-  const outputOptions: OutputOptions = await mergeUserOptions(
+  outputOptions = await mergeUserOptions(
     {
       format: cjsDts ? 'es' : format,
       name: config.globalName,
@@ -353,11 +357,13 @@ async function resolveOutputOptions(
       preserveModulesRoot: unbundle ? config.root : undefined,
       postBanner: resolveChunkAddon(banner, format),
       postFooter: resolveChunkAddon(footer, format),
-      // eslint-disable-next-line unicorn/prefer-logical-operator-over-ternary
+      // Lowercase only, safe on case-insensitive file systems.
+      hashCharacters: 'hex',
       codeSplitting: config.exe ? false : undefined,
+      minifyInternalExports: false,
     },
     config.outputOptions,
-    [format, { cjsDts }],
+    [format, { cjsDts, config }],
   )
   return outputOptions
 }

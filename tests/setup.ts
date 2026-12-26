@@ -23,7 +23,7 @@ afterEach(() => {
         return !received.includes(assertedMsg)
       })
     })
-  warn.mockRestore()
+  warn.mockClear()
   if (nonAssertedWarnings.length) {
     throw new Error(
       `test case threw unexpected warnings:\n - ${nonAssertedWarnings.join(

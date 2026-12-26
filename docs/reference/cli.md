@@ -284,7 +284,7 @@ See also [Unbundle](../options/unbundle.md).
 
 ## `--fail-on-warn`
 
-Fail the build when warnings are encountered. Enabled by default.
+Fail the build when warnings are encountered. Disabled by default.
 
 See also [CI Environment](../advanced/ci.md).
 

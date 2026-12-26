@@ -1,4 +1,4 @@
-## a-BwhqGzEK.mjs
+## a-39bd6286.mjs
 
 ```mjs
 // modules/a.ts
@@ -7,7 +7,7 @@ export { a };
 
 ```
 
-## b-V3FomBPn.mjs
+## b-d0db169f.mjs
 
 ```mjs
 // modules/b.ts
@@ -21,8 +21,8 @@ export { b };
 ```mjs
 // index.ts
 const modules = /* #__PURE__ */ Object.assign({
-	"./modules/a.ts": () => import("./a-BwhqGzEK.mjs"),
-	"./modules/b.ts": () => import("./b-V3FomBPn.mjs")
+	"./modules/a.ts": () => import("./a-39bd6286.mjs"),
+	"./modules/b.ts": () => import("./b-d0db169f.mjs")
 });
 export { modules };
 

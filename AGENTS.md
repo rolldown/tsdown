@@ -59,7 +59,7 @@ pnpm lint:fix
 # Type check
 pnpm typecheck
 
-# Format code (Prettier)
+# Format code (Oxfmt)
 pnpm format
 ```
 
@@ -115,7 +115,7 @@ CLI (src/run.ts → src/cli.ts)
    - Resolves entry points (supports globs and negation)
    - Normalizes format arrays and package-based settings
 
-**Config multiplier:** Final configs = (inline) × (root configs) × (workspace packages) × (sub-configs per package)
+**Config multiplier:** Final configs = (inline) × (root configs) × (workspace packages) × (sub-configs per package) × (formats)
 
 ### Hook System
 

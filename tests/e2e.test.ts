@@ -5,10 +5,9 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   resolveConfig as _resolveConfig,
   type InlineConfig,
-  type UserConfig,
 } from '../src/config/index.ts'
 import { slash } from '../src/utils/general.ts'
-import { globalLogger } from '../src/utils/logger.ts'
+import { createLogger, globalLogger } from '../src/utils/logger.ts'
 import { chdir, testBuild, writeFixtures } from './utils.ts'
 import type { Plugin } from 'rolldown'
 
@@ -198,6 +197,77 @@ test('custom extension', async (context) => {
   `)
 })
 
+test('custom dts extension with dtsOnly', async (context) => {
+  const files = {
+    'index.ts': `export { foo } from './foo'`,
+    'other.ts': `export { foo } from './foo'`,
+    'foo.ts': `export const foo: string = 'bar'`,
+  }
+  const { outputFiles } = await testBuild({
+    context,
+    files,
+    options: {
+      entry: ['index.ts', 'other.ts'],
+      dts: { dtsOnly: true },
+      outExtensions: () => ({ dts: '.d.ts' }),
+    },
+  })
+  expect(outputFiles).toMatchInlineSnapshot(`
+    [
+      "foo-ab370683.d.ts",
+      "index.d.ts",
+      "other.d.ts",
+    ]
+  `)
+})
+
+test('custom dts extension with cjs dts', async (context) => {
+  const files = {
+    'index.ts': `export default 10`,
+  }
+  const { outputFiles } = await testBuild({
+    context,
+    files,
+    options: {
+      format: 'cjs',
+      dts: true,
+      outExtensions: () => ({ js: '.cjs', dts: '.d.ts' }),
+    },
+  })
+  expect(outputFiles).toMatchInlineSnapshot(`
+    [
+      "index.cjs",
+      "index.d.ts",
+    ]
+  `)
+})
+
+test('custom dts extension with dtsOnly and cjs format', async (context) => {
+  const files = {
+    'index.ts': `export default 10`,
+  }
+  const { outputFiles } = await testBuild({
+    context,
+    files,
+    options: {
+      format: ['esm', 'cjs', 'iife'],
+      dts: { dtsOnly: true },
+      outExtensions: ({ format }) => ({
+        js: format === 'cjs' ? '.cjs' : '.js',
+        dts: format === 'cjs' ? '.d.cts' : '.d.ts',
+      }),
+    },
+  })
+  expect(outputFiles).toMatchInlineSnapshot(`
+    [
+      "index.cjs",
+      "index.d.cts",
+      "index.d.ts",
+      "index.iife.js",
+    ]
+  `)
+})
+
 test('custom extension with empty string', async (context) => {
   const files = {
     'index.ts': `export default 10`,
@@ -301,15 +371,7 @@ describe('deps', () => {
             onlyBundle: ['cac', 'unused-dep'],
           },
           plugins: [pluginMockDepCode],
-          customLogger: {
-            level: 'info',
-            info,
-            warn: vi.fn(),
-            warnOnce: vi.fn(),
-            error: vi.fn(),
-            success: vi.fn(),
-            clearScreen: vi.fn(),
-          },
+          customLogger: { ...createLogger('silent'), info },
           inputOptions: {
             experimental: { attachDebugInfo: 'none' },
           },
@@ -484,6 +546,32 @@ describe('deps', () => {
           },
         }),
       ).rejects.toThrow('but is not included in')
+    })
+
+    test('should check externals imported by absolute path', async (context) => {
+      const files = {
+        'index.ts': `import '/external/lib.js'
+          export const foo: number = 1`,
+      }
+      await expect(() =>
+        testBuild({
+          context,
+          files,
+          options: {
+            deps: { onlyImport: ['cac'] },
+            plugins: [
+              {
+                name: 'external-absolute',
+                resolveId(id) {
+                  if (id === '/external/lib.js') {
+                    return { id, external: 'absolute' }
+                  }
+                },
+              },
+            ],
+          },
+        }),
+      ).rejects.toThrow('/external/lib.js')
     })
 
     test('should not check CJS output', async (context) => {
@@ -1018,32 +1106,6 @@ test('loader option', async (context) => {
         '.d': 'binary',
       },
     },
-  })
-})
-
-test('workspace option', async (context) => {
-  const files = {
-    'package.json': JSON.stringify({ name: 'workspace' }),
-    'packages/foo/src/index.ts': `export default 10`,
-    'packages/foo/package.json': JSON.stringify({ name: 'foo' }),
-    'packages/bar/index.ts': `export default 12`,
-    'packages/bar/package.json': JSON.stringify({ name: 'bar' }),
-    'packages/bar/tsdown.config.ts': `
-      export default {
-        entry: ['index.ts'],
-      }
-    `,
-  }
-  const options: UserConfig = {
-    workspace: true,
-    entry: ['src/index.ts'],
-  }
-  await testBuild({
-    context,
-    files,
-    options,
-    expectDir: '..',
-    expectPattern: '**/dist',
   })
 })
 

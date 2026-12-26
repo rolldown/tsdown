@@ -10,6 +10,8 @@ import type { Logger } from 'tsdown/internal'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
+const RE_URL = /^(?:[a-z]+:)?\/\//i
+
 export interface TransformCssOptions {
   target?: string[]
   lightningcss?: LightningCSSOptions
@@ -23,7 +25,6 @@ export interface TransformCssResult {
   code: string
   map?: string
   modules?: Record<string, string>
-  hasExternalComposes?: boolean
 }
 
 export interface BundleCssOptions {
@@ -78,9 +79,6 @@ export async function transformWithLightningCSS(
     modules: result.exports
       ? extractLightningCssModuleExports(result.exports)
       : undefined,
-    hasExternalComposes: Object.values(result.exports || {}).some(
-      ({ composes }) => composes.some(({ type }) => type === 'dependency'),
-    ),
   }
 }
 
@@ -127,6 +125,7 @@ export async function bundleWithLightningCSS(
         return fileCode
       },
       resolve(specifier: string, from: string) {
+        if (RE_URL.test(specifier)) return { external: specifier }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)
         if (!resolved) {
           options.logger.warn(
@@ -137,6 +136,18 @@ export async function bundleWithLightningCSS(
         return resolved
       },
     },
+  }).catch((err) => {
+    if (err instanceof SyntaxError && 'fileName' in err) {
+      // Rolldown always sets `id` to the module being transformed. Make it
+      // read-only, so that the error points to the file with the syntax error.
+      Object.defineProperty(err, 'id', {
+        value: err.fileName,
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      })
+    }
+    throw err
   })
 
   return {

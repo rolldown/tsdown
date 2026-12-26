@@ -74,7 +74,7 @@ Some options have been renamed for clarity:
 | tsup                       | tsdown                        | Notes                              |
 | -------------------------- | ----------------------------- | ---------------------------------- |
 | `entryPoints`              | `entry`                       | Also deprecated in tsup itself     |
-| `cjsInterop`               | `cjsDefault`                  | CJS default export handling        |
+| `cjsInterop`               | _(remove)_                    | Default behavior in tsdown         |
 | `esbuildPlugins`           | `plugins`                     | Now uses Rolldown/Unplugin plugins |
 | `outExtension`             | `outExtensions`               | Custom output extensions           |
 | `skipNodeModulesBundle`    | `deps: { neverBundle: true }` | Externalize all dependencies       |

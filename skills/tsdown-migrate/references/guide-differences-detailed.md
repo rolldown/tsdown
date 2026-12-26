@@ -50,7 +50,7 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 | Feature | tsup | tsdown | Change |
 |---------|------|--------|--------|
 | Entry points | `entryPoints` | `entry` | Also deprecated in tsup itself |
-| CJS interop | `cjsInterop` | `cjsDefault` | Property rename |
+| CJS interop | `cjsInterop` | _(remove)_ | Default behavior |
 | Plugins | `esbuildPlugins` | `plugins` | Different plugin format (Rolldown) |
 | Output extensions | `outExtension` | `outExtensions` | Property rename |
 | Copy files | `publicDir` | `copy` | Property rename |

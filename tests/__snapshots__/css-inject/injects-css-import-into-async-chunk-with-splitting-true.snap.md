@@ -1,4 +1,4 @@
-## async-CM3av1ul.css
+## async-4452ef8d.css
 
 ```css
 .async {
@@ -7,10 +7,10 @@
 
 ```
 
-## async-CM3av1ul.mjs
+## async-4452ef8d.mjs
 
 ```mjs
-import "./async-CM3av1ul.css";
+import "./async-4452ef8d.css";
 export {};
 
 ```
@@ -20,7 +20,7 @@ export {};
 ```mjs
 // index.ts
 const main = 1;
-import("./async-CM3av1ul.mjs");
+import("./async-4452ef8d.mjs");
 export { main };
 
 ```

@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import oxfmtConfig from '@sxzz/eslint-config/oxfmt'
 import { toJsonSchema, type JsonSchema } from '@valibot/to-json-schema'
-import prettier from 'prettier'
+import { format } from 'oxfmt'
 import ts from 'typescript'
 import * as v from 'valibot'
 
@@ -130,10 +131,16 @@ export async function generateSchema(
       throw new Error(`Schema is stale: ${resolvedOutputPath}`)
     }
   } else {
-    const formatted = await prettier.format(JSON.stringify(expected), {
-      filepath: resolvedOutputPath,
-    })
-    writeFileSync(resolvedOutputPath, formatted)
+    const { ignorePatterns: _, ...formatOptions } = oxfmtConfig
+    const { code, errors } = await format(
+      resolvedOutputPath,
+      JSON.stringify(expected),
+      formatOptions,
+    )
+    if (errors.length) {
+      throw new Error(`Failed to format schema: ${errors[0].message}`)
+    }
+    writeFileSync(resolvedOutputPath, code)
   }
 }
 
@@ -413,7 +420,7 @@ class TypeConverter {
 
   private isModuleType(type: ts.Type): boolean {
     const symbol = type.getSymbol()
-    return symbol ? Boolean(symbol.flags & ts.SymbolFlags.ValueModule) : false
+    return Boolean(symbol && symbol.flags & ts.SymbolFlags.ValueModule)
   }
 }
 
@@ -425,13 +432,19 @@ function parseLiteralDefault(
 
   const file = ts.createSourceFile(
     '__default.ts',
-    `(${source})`,
+    // The newline keeps a trailing `// comment` from swallowing the paren
+    `(${source}\n)`,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TS,
   )
   const statement = file.statements[0]
   if (!statement || !ts.isExpressionStatement(statement)) return undefined
+  // Prose such as "`true` with the 'es2015' preset" parses with error recovery
+  // into several statements; only accept text that is a single expression.
+  if (file.statements.length !== 1 || statement.end !== file.text.length) {
+    return undefined
+  }
   return parseLiteralExpression(statement.expression)
 }
 
