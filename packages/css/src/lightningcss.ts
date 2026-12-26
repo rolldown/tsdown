@@ -3,13 +3,14 @@ import path from 'node:path'
 import { extractLightningCssModuleExports } from './modules.ts'
 import { compilePreprocessor, getPreprocessorLang } from './preprocessors.ts'
 import { getCssResolver, resolveWithResolver } from './resolve.ts'
-import { hoistNestedImports } from './utils.ts'
 import type { LightningCSSOptions, PreprocessorOptions } from './options.ts'
 import type { CSSModulesConfig, Targets } from 'lightningcss'
 import type { Logger } from 'tsdown/internal'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
+
+const RE_URL = /^(?:[a-z]+:)?\/\//i
 
 export interface TransformCssOptions {
   target?: string[]
@@ -93,7 +94,6 @@ export async function bundleWithLightningCSS(
     (options.target ? esbuildTargetToLightningCSS(options.target) : undefined)
 
   const deps: string[] = []
-  let hasNestedExternal = false
 
   const { bundleAsync } = await import('lightningcss')
   const result = await bundleAsync({
@@ -108,14 +108,11 @@ export async function bundleWithLightningCSS(
         if (filePath !== filename) {
           deps.push(filePath)
         }
-        let fileCode: string
-        if (code != null && filePath === filename) {
-          fileCode = code
-        } else {
-          // Note: LightningCSS explicitly recommends using `readFileSync` instead
-          // of `readFile` for better performance.
-          fileCode = readFileSync(filePath, 'utf8')
-        }
+        // The supplied source is already preprocessed.
+        if (code != null && filePath === filename) return code
+        // Note: LightningCSS explicitly recommends using `readFileSync` instead
+        // of `readFile` for better performance.
+        const fileCode = readFileSync(filePath, 'utf8')
         const lang = getPreprocessorLang(filePath)
         if (lang) {
           const preprocessed = await compilePreprocessor(
@@ -130,8 +127,7 @@ export async function bundleWithLightningCSS(
         return fileCode
       },
       resolve(specifier: string, from: string) {
-        if (options.external?.(specifier, filename)) {
-          if (from !== filename) hasNestedExternal = true
+        if (RE_URL.test(specifier) || options.external?.(specifier, filename)) {
           return { external: specifier }
         }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)
@@ -144,15 +140,24 @@ export async function bundleWithLightningCSS(
         return resolved
       },
     },
+  }).catch((err) => {
+    if (err instanceof SyntaxError && 'fileName' in err) {
+      // Rolldown always sets `id` to the module being transformed. Make it
+      // read-only, so that the error points to the file with the syntax error.
+      Object.defineProperty(err, 'id', {
+        value: err.fileName,
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      })
+    }
+    throw err
   })
 
-  // Lightning CSS can emit a nested external import after a sibling's rules.
-  const css = decoder.decode(result.code)
-  const output = hasNestedExternal ? hoistNestedImports(css) : css
   return {
-    code: output,
+    code: decoder.decode(result.code),
     deps,
-    map: result.map && output === css ? decoder.decode(result.map) : undefined,
+    map: result.map ? decoder.decode(result.map) : undefined,
     modules: result.exports
       ? extractLightningCssModuleExports(result.exports)
       : undefined,

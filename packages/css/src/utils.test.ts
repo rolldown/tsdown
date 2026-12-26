@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   cssChunkImportRE,
-  hoistNestedImports,
+  getCleanId,
+  hoistImports,
   joinCss,
+  shouldSkipTransform,
   toCssFileName,
 } from './utils.ts'
 
@@ -52,23 +54,23 @@ describe('cssChunkImportRE', () => {
   })
 })
 
-describe('hoistNestedImports', () => {
+describe('hoistImports', () => {
   test('keeps the order of imports and layer statements across blocks', () => {
     const head = '@charset "utf-8";@layer a,b;@import "first";'
     const nested = '@layer b,c;@import "second" layer(c);'
     const rules = '@layer a{.a{color:red}}'
-    expect(
-      hoistNestedImports(`${head}${rules}${nested}.b{}@import "third";`),
-    ).toBe(`${head}${nested}@import "third";${rules}.b{}`)
+    expect(hoistImports(`${head}${rules}${nested}.b{}@import "third";`)).toBe(
+      `${head}${nested}@import "third";${rules}.b{}`,
+    )
   })
 
   test('ignores apparent rule boundaries in strings and comments', () => {
     const css = `@import "first";.a{content:"}@import 'text';"}/*! }@import "comment"; */`
-    expect(hoistNestedImports(css)).toBe(css)
+    expect(hoistImports(css)).toBe(css)
   })
 })
 
-describe('joinCss', () => {
+describe('hoistImports with joinCss', () => {
   test.each([
     [
       'imports above the rules of the files before',
@@ -109,7 +111,7 @@ describe('joinCss', () => {
       '@import "a.css";\n@import "b.css";\n.a {}\n.b {}\n',
     ],
   ])('hoists %s', (_, codes, expected) => {
-    expect(joinCss(codes)).toBe(expected)
+    expect(hoistImports(joinCss(codes))).toBe(expected)
   })
 
   test.each([
@@ -120,6 +122,32 @@ describe('joinCss', () => {
     ],
     ['imports in strings', ['.a {}\n', '.b { content: "; @import \'a\';" }\n']],
   ])('keeps %s', (_, codes) => {
-    expect(joinCss(codes)).toBe(codes.join(''))
+    expect(hoistImports(joinCss(codes))).toBe(codes.join(''))
+  })
+})
+
+describe('shouldSkipTransform', () => {
+  test.each([
+    '/a/foo.css',
+    '/a/foo.css?inline',
+    '/a/foo.scss?inline',
+    '/a/Comp.vue?vue&type=style&index=0&lang.css',
+    '/a/Comp.vue?vue&type=style&index=0&lang.scss',
+    '/a/Button.css?vue&type=style&index=0&src=abc&scoped=abc&lang.css',
+    '/a/Button.scss?vue&type=style&index=0&src=true&lang.scss',
+    '/a/B.module.css?vue&type=style&index=0&src=true&lang.module.css',
+  ])('processes %s', (id) => {
+    expect(shouldSkipTransform(id, getCleanId(id))).toBe(false)
+  })
+
+  test.each([
+    '/a/foo.css?raw',
+    '/a/foo.css?url',
+    '/a/foo.css?bytes',
+    '/a/foo.css?worker',
+    '/a/foo.css?v=123',
+    '/a/foo.css?raw&lang.css',
+  ])('skips %s', (id) => {
+    expect(shouldSkipTransform(id, getCleanId(id))).toBe(true)
   })
 })

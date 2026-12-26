@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type { InternalModuleFormat } from 'rolldown'
 
 export const RE_CSS: RegExp = /\.css$/
@@ -8,6 +9,11 @@ export const RE_CSS_INLINE: RegExp =
 
 export const CSS_MODULE_RE: RegExp =
   /\.module\.(?:css|less|sass|scss|styl|stylus)(?:$|\?)/
+
+export const RE_CSS_LANG_TAIL: RegExp = /\.(?:css|less|sass|scss|styl|stylus)$/
+// Vite's `SPECIAL_QUERY_RE` plus `?bytes` from unplugin-raw
+export const RE_SPECIAL_QUERY: RegExp =
+  /[?&](?:raw|url|bytes|worker|sharedworker)\b/
 
 const RE_JS_EXT =
   /(?:\.module)?(?:\.(?:css|less|sass|scss|styl|stylus))?(\.[cm]?js)$/
@@ -21,70 +27,89 @@ export function getCleanId(id: string): string {
   return queryIndex === -1 ? id : id.slice(0, queryIndex)
 }
 
+export function shouldSkipTransform(id: string, cleanId: string): boolean {
+  if (id === cleanId || RE_INLINE.test(id)) return false
+  if (!CSS_LANGS_RE.test(cleanId)) return false
+  if (RE_SPECIAL_QUERY.test(id)) return true
+  // Without a CSS tail (e.g. `&lang.css`) Rolldown doesn't treat the id as CSS either
+  return !RE_CSS_LANG_TAIL.test(id)
+}
+
 export function escapeRegex(str: string): string {
   return str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
-const STRING = String.raw`"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'`
-const COMMENT = String.raw`/\*[^*]*\*+(?:[^/*][^*]*\*+)*/`
-// An at-rule statement ends at a semicolon that's not escaped, in comments, in quotes or in parentheses
-const STATEMENT = String.raw`(?:[^;{}"'(\\/]|/(?!\*)|\\.|${COMMENT}|${STRING}|\((?:[^)"'\\]|\\.|${STRING})*\))*`
-// Leading `@charset`, `@layer` statements and `@import` rules of a stylesheet,
-// the last of which may omit its semicolon
-const RE_IMPORT_PRELUDE = new RegExp(
-  String.raw`^(?:(?:\s|${COMMENT})*@(?:charset|import|layer)\b${STATEMENT}(?:;|$))*\n?`,
-  'i',
-)
-const RE_HAS_IMPORT = new RegExp(
-  String.raw`^(?:\s|${COMMENT}|@(?:charset|layer)\b${STATEMENT};)*@import\b`,
-  'i',
-)
-const RE_MISSING_SEMICOLON = /(?<=[^;\s])\s*$/
-
-// Keep layer statements with the imports that follow them. Ignore delimiters
-// inside strings, comments and nested blocks in Lightning CSS's output.
-const RE_BUNDLE_TOKEN = new RegExp(
-  String.raw`${STRING}|${COMMENT}|\\.|@(?:charset|layer|import)\b${STATEMENT};|[};]\n*|[{()]`,
-  'g',
-)
-
-export function hoistNestedImports(code: string): string {
-  const parts: string[] = []
-  let start = 0
-  let depth = 0
-  for (const match of code.matchAll(RE_BUNDLE_TOKEN)) {
-    const token = match[0][0]
-    if (token === '{' || token === '(') depth++
-    if (token === '}' || token === ')') depth--
-    if (depth || (token !== '}' && token !== ';')) continue
-
-    const end = match.index + match[0].length
-    if (RE_HAS_IMPORT.test(code.slice(end))) {
-      parts.push(code.slice(start, end))
-      start = end
-    }
-  }
-  return start ? joinCss([...parts, code.slice(start)]) : code
-}
+// Delimiters, and tokens that can contain them: comments, strings, unquoted
+// `url()` and escapes
+const RE_CSS_TOKEN =
+  /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\burl\(\s*(?!["'\s])(?:[^)\\]|\\[\s\S])*\)|\\[\s\S]|[{}();]/gi
+const RE_HOISTED = /@(?:charset|import)\b/i
+const RE_LEADING_AT_RULE = /^(?:\s|\/\*[\s\S]*?\*\/)*@(charset|import|layer)\b/i
 
 /**
- * Concatenate the CSS of multiple files. `@import` must precede all other
- * rules, so the leading at-rules of a file that has `@import` are hoisted
- * above the rules of the files before it.
+ * Browsers ignore `@import` after other rules, so move them to the top when
+ * the CSS of multiple files is merged. Following Vite's implementation, but
+ * the `@layer` statements next to an `@import` are moved with it, as they
+ * define the order of its layers.
  */
-export function joinCss(codes: string[]): string {
+export function hoistImports(css: string): string {
+  if (!RE_HOISTED.test(css)) return css
+
+  let charset = ''
   let head = ''
   let body = ''
-  for (const code of codes) {
-    const prelude = RE_IMPORT_PRELUDE.exec(code)![0]
-    if (!body || RE_HAS_IMPORT.test(prelude)) {
-      head += prelude.replace(RE_MISSING_SEMICOLON, ';\n')
-      body += code.slice(prelude.length)
+  // Adjacent `@import` and `@layer` statements
+  let statements = ''
+  let hasImport = false
+  const flush = () => {
+    if (hasImport || !body) head += statements
+    else body += statements
+    statements = ''
+    hasImport = false
+  }
+
+  let start = 0
+  let depth = 0
+  for (const { 0: token, index } of css.matchAll(RE_CSS_TOKEN)) {
+    if (token === '{' || token === '(') depth++
+    else if ((token === '}' || token === ')') && depth) depth--
+    if (depth || (token !== ';' && token !== '}')) continue
+
+    let end = index + 1
+    while (css[end] === '\n') end++
+    const rule = css.slice(start, end)
+    start = end
+
+    const name =
+      token === ';' && RE_LEADING_AT_RULE.exec(rule)?.[1].toLowerCase()
+    if (name === 'charset') {
+      charset ||= rule
+    } else if (name) {
+      statements += rule
+      hasImport ||= name === 'import'
     } else {
-      body += code
+      flush()
+      body += rule
     }
   }
-  return head + body
+  flush()
+
+  return charset + head + body + css.slice(start)
+}
+
+const RE_MISSING_SEMICOLON = /(?<=[^\s;}/])\s*$/
+
+/**
+ * Concatenate the CSS of multiple files. The last statement of a file may omit
+ * its semicolon.
+ */
+export function joinCss(codes: string[]): string {
+  return codes
+    .map((code) => {
+      code = code.replace(RE_MISSING_SEMICOLON, ';\n')
+      return code.endsWith('\n') ? code : `${code}\n`
+    })
+    .join('')
 }
 
 /**
@@ -105,4 +130,9 @@ export function cssChunkImportRE(
   return new RegExp(
     String.raw`(\brequire\(\s*["'\`])[^"'\`]*\/${escaped}(["'\`]\s*\))`,
   )
+}
+
+export function getRelativeImport(from: string, to: string): string {
+  const relativePath = path.posix.relative(path.posix.dirname(from), to)
+  return relativePath[0] === '.' ? relativePath : `./${relativePath}`
 }

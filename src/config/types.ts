@@ -685,6 +685,12 @@ export interface UserConfig {
   //#endregion
 }
 
+/**
+ * Alias of {@linkcode UserConfig} for configs migrated from tsup.
+ * @deprecated Use {@linkcode UserConfig} instead.
+ */
+export type Options = UserConfig
+
 export interface InlineConfig extends UserConfig {
   /**
    * Config file path
