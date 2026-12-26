@@ -92,7 +92,7 @@ packages:
         requested: c5b2d67aa2274e7b5a18224e8171550871fc7e4a
         foundAt: sxzz/workflows/.github/workflows/autofix.yml#jobs.autofix.steps[2].uses
     requested: main
-    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
+    resolved: 4292f8f1f4ec25bf39faa81c430ae3682a25d982
   github:sxzz/workflows/.github/workflows/release-commit.yml:
     source: github
     owner: sxzz
@@ -105,7 +105,7 @@ packages:
         requested: main
         foundAt: sxzz/workflows/.github/workflows/release-commit.yml#jobs.release.steps[0].uses
     requested: main
-    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
+    resolved: 4292f8f1f4ec25bf39faa81c430ae3682a25d982
   github:sxzz/workflows/.github/workflows/release.yml:
     source: github
     owner: sxzz
@@ -118,7 +118,7 @@ packages:
         requested: main
         foundAt: sxzz/workflows/.github/workflows/release.yml#jobs.release.steps[0].uses
     requested: main
-    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
+    resolved: 4292f8f1f4ec25bf39faa81c430ae3682a25d982
   github:sxzz/workflows/.github/workflows/unit-test.yml:
     source: github
     owner: sxzz
@@ -131,7 +131,7 @@ packages:
         requested: main
         foundAt: sxzz/workflows/.github/workflows/unit-test.yml#jobs.lint.steps[0].uses
     requested: main
-    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
+    resolved: 4292f8f1f4ec25bf39faa81c430ae3682a25d982
   github:sxzz/workflows/setup-js:
     source: github
     owner: sxzz
@@ -150,4 +150,4 @@ packages:
         requested: 8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         foundAt: sxzz/workflows/setup-js#runs.steps[2].uses
     requested: main
-    resolved: 19612e6e321d316969f4231a8da63a0020f47c60
+    resolved: 4292f8f1f4ec25bf39faa81c430ae3682a25d982
