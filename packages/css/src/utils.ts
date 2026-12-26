@@ -39,6 +39,17 @@ export function escapeRegex(str: string): string {
   return str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
 }
 
+export function matchSpecifier(
+  specifier: string,
+  patterns: (string | RegExp)[] = [],
+): boolean {
+  return patterns.some((pattern) => {
+    if (typeof pattern === 'string') return pattern === specifier
+    pattern.lastIndex = 0
+    return pattern.test(specifier)
+  })
+}
+
 // Delimiters, and tokens that can contain them: comments, strings, unquoted
 // `url()` and escapes
 const RE_CSS_TOKEN =

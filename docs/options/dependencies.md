@@ -124,8 +124,6 @@ export default defineConfig({
 
 In this example, `lodash` and all packages under the `@my-scope` namespace will be treated as external.
 
-Explicit patterns also keep a matching [CSS `@import`](./css.md#external-import) external.
-
 #### Externalizing All Dependencies
 
 Set `neverBundle` to `true` to externalize **all** dependencies:

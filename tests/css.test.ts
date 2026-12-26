@@ -1504,7 +1504,7 @@ describe('css', () => {
     )
 
     test.for(['lightningcss', 'postcss'] as const)(
-      'imports matching deps.neverBundle stay external with %s',
+      'imports matching css.neverBundle stay external with %s',
       async (transformer, context) => {
         const { fileMap } = await testBuild({
           context,
@@ -1521,8 +1521,10 @@ describe('css', () => {
             }),
           },
           options: {
-            deps: { neverBundle: ['my-lib/css', /^my-lib\/css\//] },
-            css: { transformer },
+            css: {
+              transformer,
+              neverBundle: ['my-lib/css', /^my-lib\/css\//],
+            },
           },
         })
         expect(fileMap['style.css']).toMatch(
@@ -1545,8 +1547,7 @@ describe('css', () => {
             'c.css': `@layer reset, theme; @import "my-lib/css"; .c { color: blue }`,
           },
           options: {
-            deps: { neverBundle: ['my-lib/css'] },
-            css: { minify },
+            css: { minify, neverBundle: 'my-lib/css' },
           },
         })
         expect(fileMap['style.css']).toMatch(
@@ -1555,33 +1556,20 @@ describe('css', () => {
       },
     )
 
-    test('deps.neverBundle as a function', async (context) => {
-      const { fileMap } = await testBuild({
-        context,
-        files: {
-          'index.ts': `import './style.css'`,
-          'style.css': `@import "my-lib/css";\n.main { color: red }`,
-        },
-        options: {
-          deps: {
-            neverBundle: (id, importer) =>
-              id === 'my-lib/css' && !!importer?.endsWith('style.css'),
-          },
-        },
-      })
-      expect(fileMap['style.css']).toContain('@import "my-lib/css";')
-    })
-
     test.for([
       [
         '?inline css',
         `import css from './style.css?inline'; console.log(css)`,
-        /^my-lib\//,
+        { css: { neverBundle: /^my-lib\// } },
       ],
-      ['neverBundle: true', `import './style.css'`, true],
+      [
+        'deps.neverBundle',
+        `import './style.css'`,
+        { deps: { neverBundle: /^my-lib\// } },
+      ],
     ] as const)(
       'imports are still inlined with %s',
-      async ([, code, neverBundle], context) => {
+      async ([, code, options], context) => {
         const { snapshot } = await testBuild({
           context,
           files: {
@@ -1593,7 +1581,7 @@ describe('css', () => {
               exports: { './css': './style.css' },
             }),
           },
-          options: { deps: { neverBundle } },
+          options,
         })
         expect(snapshot).toContain('.lib')
         expect(snapshot).not.toContain('@import')

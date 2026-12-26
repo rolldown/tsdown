@@ -46,13 +46,13 @@ CSS `@import` statements are automatically resolved and inlined into the output.
 
 All imported CSS is bundled into a single output file with `@import` statements removed.
 
-#### External `@import`
+#### Keeping `@import` (`css.neverBundle`) {#css-neverbundle}
 
-CSS imported from a package is inlined too, even when the package is listed in `dependencies` or `peerDependencies`. To keep such an `@import` in the output and let the consumer resolve it, match it with [`deps.neverBundle`](./dependencies.md#deps-neverbundle):
+CSS imported from a package is inlined too, even when the package is listed in `dependencies` or `peerDependencies`. To keep such an `@import` in the output and let the consumer resolve it, match it with `css.neverBundle`:
 
 ```ts
 export default defineConfig({
-  deps: {
+  css: {
     neverBundle: [/^swiper\/css/],
   },
 })
@@ -72,7 +72,8 @@ export default defineConfig({
 Here `./theme.css` is inlined, while both `swiper/css` imports stay at the top of the emitted CSS. If `./theme.css` also imports a matching package stylesheet, that import moves above the bundled style rules too, even with `css.minify` enabled.
 
 - Patterns are matched against the specifier as written in the `@import`. A string has to match it exactly, so use a regular expression to cover subpaths.
-- Only explicit patterns apply: `neverBundle: true` has no effect on CSS.
+- In CSS, `@import 'base.css'` can also mean a local file. Write `./base.css` if a broad pattern would match it.
+- [`deps.neverBundle`](./dependencies.md#deps-neverbundle) has no effect on CSS.
 - With the `lightningcss` transformer, external imports must be placed before inlined ones in the same file. An external import in a file that's inlined under a media query or `layer()` loses that condition, and `composes ... from` a matching specifier is an error.
 - Patterns are ignored for [`?inline`](#inline-css-inline) CSS.
 
@@ -548,16 +549,17 @@ All three are declared as optional peer dependencies of `@tsdown/css` and only l
 
 ## Options Reference
 
-| Option                    | Type                          | Default                        | Description                                                 |
-| ------------------------- | ----------------------------- | ------------------------------ | ----------------------------------------------------------- |
-| `css`                     | `object \| false`             | `{}`                           | CSS options, or `false` to disable built-in CSS handling    |
-| `css.transformer`         | `'postcss' \| 'lightningcss'` | `'lightningcss'`               | CSS processing pipeline                                     |
-| `css.splitting`           | `boolean`                     | `false` (`true` if `unbundle`) | Enable CSS code splitting per chunk                         |
-| `css.fileName`            | `string`                      | `'style.css'`                  | File name for the merged CSS file (when `splitting: false`) |
-| `css.minify`              | `boolean`                     | `false`                        | Enable CSS minification                                     |
-| `css.modules`             | `object \| false`             | `{}`                           | CSS modules configuration, or `false` to disable            |
-| `css.target`              | `string \| string[] \| false` | _from `target`_                | CSS-specific syntax lowering target                         |
-| `css.postcss`             | `string \| object`            | —                              | PostCSS config path or inline options                       |
-| `css.preprocessorOptions` | `object`                      | —                              | Options for CSS preprocessors                               |
-| `css.inject`              | `boolean`                     | `false`                        | Keep CSS import statements in JS output (no DOM injection)  |
-| `css.lightningcss`        | `object`                      | —                              | Options passed to Lightning CSS for syntax lowering         |
+| Option                    | Type                                       | Default                        | Description                                                 |
+| ------------------------- | ------------------------------------------ | ------------------------------ | ----------------------------------------------------------- |
+| `css`                     | `object \| false`                          | `{}`                           | CSS options, or `false` to disable built-in CSS handling    |
+| `css.transformer`         | `'postcss' \| 'lightningcss'`              | `'lightningcss'`               | CSS processing pipeline                                     |
+| `css.splitting`           | `boolean`                                  | `false` (`true` if `unbundle`) | Enable CSS code splitting per chunk                         |
+| `css.fileName`            | `string`                                   | `'style.css'`                  | File name for the merged CSS file (when `splitting: false`) |
+| `css.minify`              | `boolean`                                  | `false`                        | Enable CSS minification                                     |
+| `css.modules`             | `object \| false`                          | `{}`                           | CSS modules configuration, or `false` to disable            |
+| `css.target`              | `string \| string[] \| false`              | _from `target`_                | CSS-specific syntax lowering target                         |
+| `css.postcss`             | `string \| object`                         | —                              | PostCSS config path or inline options                       |
+| `css.preprocessorOptions` | `object`                                   | —                              | Options for CSS preprocessors                               |
+| `css.inject`              | `boolean`                                  | `false`                        | Keep CSS import statements in JS output (no DOM injection)  |
+| `css.lightningcss`        | `object`                                   | —                              | Options passed to Lightning CSS for syntax lowering         |
+| `css.neverBundle`         | `string \| RegExp \| (string \| RegExp)[]` | —                              | `@import` specifiers to keep instead of inlining            |

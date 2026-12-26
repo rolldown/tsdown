@@ -1,5 +1,10 @@
 import { importWithError } from 'tsdown/internal'
-import type { CSSModulesOptions, PostCSSOptions } from './options.ts'
+import { matchSpecifier } from './utils.ts'
+import type {
+  CSSModulesOptions,
+  PostCSSOptions,
+  ResolvedCssOptions,
+} from './options.ts'
 
 interface PostCSSConfigResult {
   options: Record<string, any>
@@ -72,7 +77,7 @@ export async function processWithPostCSS(
   injectImport?: boolean,
   modulesOptions?: PostCSSModulesOptions,
   sourceMap?: boolean,
-  external?: (specifier: string, importer: string) => boolean,
+  neverBundle?: ResolvedCssOptions['neverBundle'],
 ): Promise<PostCSSProcessResult> {
   const config = await resolvePostCSSConfig(postcssOption, cwd)
 
@@ -104,7 +109,7 @@ export async function processWithPostCSS(
     const postcssImport: any = await importWithError('postcss-import')
     plugins.push(
       (postcssImport.default ?? postcssImport)({
-        filter: (specifier: string) => !external?.(specifier, filename),
+        filter: (specifier: string) => !matchSpecifier(specifier, neverBundle),
       }),
     )
   }

@@ -124,8 +124,6 @@ export default defineConfig({
 
 在此示例中，`lodash` 和所有 `@my-scope` 命名空间下的包都将被视为外部依赖。
 
-显式指定的模式同样会让匹配的 [CSS `@import`](./css.md#外部-import) 保持外部化。
-
 #### 外部化所有依赖
 
 将 `neverBundle` 设置为 `true` 可以将**所有**依赖外部化：

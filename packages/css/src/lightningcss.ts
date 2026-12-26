@@ -3,7 +3,12 @@ import path from 'node:path'
 import { extractLightningCssModuleExports } from './modules.ts'
 import { compilePreprocessor, getPreprocessorLang } from './preprocessors.ts'
 import { getCssResolver, resolveWithResolver } from './resolve.ts'
-import type { LightningCSSOptions, PreprocessorOptions } from './options.ts'
+import { matchSpecifier } from './utils.ts'
+import type {
+  LightningCSSOptions,
+  PreprocessorOptions,
+  ResolvedCssOptions,
+} from './options.ts'
 import type { CSSModulesConfig, Targets } from 'lightningcss'
 import type { Logger } from 'tsdown/internal'
 
@@ -35,8 +40,7 @@ export interface BundleCssOptions {
   preprocessorOptions?: PreprocessorOptions
   sourceMap?: boolean
   logger: Logger
-  /** Keep the `@import` of a specifier as is instead of inlining it. */
-  external?: (specifier: string, importer: string) => boolean
+  neverBundle?: ResolvedCssOptions['neverBundle']
 }
 
 export interface BundleCssResult {
@@ -127,7 +131,10 @@ export async function bundleWithLightningCSS(
         return fileCode
       },
       resolve(specifier: string, from: string) {
-        if (RE_URL.test(specifier) || options.external?.(specifier, filename)) {
+        if (
+          RE_URL.test(specifier) ||
+          matchSpecifier(specifier, options.neverBundle)
+        ) {
           return { external: specifier }
         }
         const resolved = resolveWithResolver(getCssResolver(), specifier, from)

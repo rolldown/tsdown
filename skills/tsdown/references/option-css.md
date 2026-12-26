@@ -28,7 +28,7 @@ Output: `index.mjs` + `index.css`
 
 ### `@import` Inlining
 
-CSS `@import` statements are resolved and inlined automatically. No separate output files produced. An `@import` matching an explicit `deps.neverBundle` pattern is kept as written instead.
+CSS `@import` statements are resolved and inlined automatically. No separate output files produced. To keep an `@import` in the output, e.g. for a peer dependency, match its specifier with `css.neverBundle: [/^swiper\/css/]`.
 
 ### Inline CSS (`?inline`)
 
@@ -310,6 +310,7 @@ All declared as optional peer dependencies of `@tsdown/css`.
 | `css.minify` | `boolean` | `false` | CSS minification |
 | `css.modules` | `object \| false` | `{}` | CSS modules config, or `false` to disable |
 | `css.inject` | `boolean` | `false` | Preserve CSS imports in JS output |
+| `css.neverBundle` | `string \| RegExp \| (string \| RegExp)[]` | — | `@import` specifiers to keep instead of inlining |
 | `css.target` | `string \| string[] \| false` | _from `target`_ | CSS-specific lowering target |
 | `css.postcss` | `string \| object` | — | PostCSS config path or inline options |
 | `css.preprocessorOptions` | `object` | — | Preprocessor options |

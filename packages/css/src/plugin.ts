@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { toArray, type Logger } from 'tsdown/internal'
 import {
   bundleWithLightningCSS,
   transformWithLightningCSS,
@@ -34,13 +33,13 @@ import {
 import type { CSSModulesConfig } from 'lightningcss'
 import type { InternalModuleFormat, Plugin } from 'rolldown'
 import type { ResolvedConfig } from 'tsdown'
+import type { Logger } from 'tsdown/internal'
 
 interface CssPluginConfig {
   css: ResolvedCssOptions
   cwd: string
   target?: string[]
   sourceMap: boolean
-  external?: (specifier: string, importer: string) => boolean
 }
 
 interface CssPluginResult {
@@ -63,7 +62,6 @@ export function CssPlugin(
     cwd: config.cwd,
     target: config.target,
     sourceMap: Boolean(config.sourcemap),
-    external: resolveExternal(config.deps.neverBundle),
   }
   const styles: CssStyles = new Map()
   const modulesMap = new Map<string, Record<string, string>>()
@@ -340,34 +338,12 @@ interface ProcessResult {
   modules?: Record<string, string>
 }
 
-/**
- * Explicit `deps.neverBundle` patterns also keep CSS `@import` external.
- * `true` is skipped: a bare specifier in CSS may be a relative path.
- */
-function resolveExternal(
-  neverBundle: ResolvedConfig['deps']['neverBundle'],
-): CssPluginConfig['external'] {
-  if (neverBundle == null || neverBundle === true) return
-  if (typeof neverBundle === 'function') {
-    return (specifier, importer) => !!neverBundle(specifier, importer, false)
-  }
-  const patterns = toArray(neverBundle)
-  return (specifier) =>
-    patterns.some((pattern) => {
-      if (pattern instanceof RegExp) {
-        pattern.lastIndex = 0
-        return pattern.test(specifier)
-      }
-      return pattern === specifier
-    })
-}
-
 // `?inline` CSS is exported as a string, so its `@import` are always inlined
-function getExternal(
+function getNeverBundle(
   id: string,
   config: CssPluginConfig,
-): CssPluginConfig['external'] {
-  return RE_INLINE.test(id) ? undefined : config.external
+): ResolvedCssOptions['neverBundle'] {
+  return RE_INLINE.test(id) ? [] : config.css.neverBundle
 }
 
 function resolveCssModulesConfig(
@@ -434,7 +410,7 @@ async function processWithLightningCSS(
       preprocessorOptions: config.css.preprocessorOptions,
       sourceMap: config.sourceMap,
       logger,
-      external: getExternal(id, config),
+      neverBundle: getNeverBundle(id, config),
     },
     code,
   )
@@ -479,7 +455,7 @@ async function processWithPostCSS(
     needInlineImport,
     isModule ? { isModule: true, config: modulesConfig } : undefined,
     config.sourceMap,
-    getExternal(id, config),
+    getNeverBundle(id, config),
   )
   code = postcssResult.code
   deps.push(...postcssResult.deps)

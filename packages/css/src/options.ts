@@ -164,6 +164,16 @@ export interface CssOptions {
    * @see https://vite.dev/config/shared-options#css-transformer
    */
   transformer?: 'postcss' | 'lightningcss'
+
+  /**
+   * Keep `@import` rules in the output instead of inlining them, if their
+   * specifier matches. Strings have to match the whole specifier as written.
+   *
+   * It doesn't apply to `?inline` CSS.
+   *
+   * @example [/^swiper\/css/]
+   */
+  neverBundle?: string | RegExp | (string | RegExp)[]
 }
 
 export type PostCSSOptions =
@@ -216,7 +226,7 @@ export type ResolvedCssOptions = Overwrite<
     Required<CssOptions>,
     'preprocessorOptions' | 'lightningcss' | 'postcss' | 'modules'
   >,
-  { target?: string[] }
+  { target?: string[]; neverBundle: (string | RegExp)[] }
 >
 
 export const defaultCssBundleName = 'style.css'
@@ -246,5 +256,6 @@ export function resolveCssOptions(
     preprocessorOptions: options.preprocessorOptions,
     lightningcss: options.lightningcss,
     postcss: options.postcss,
+    neverBundle: toArray(options.neverBundle),
   }
 }

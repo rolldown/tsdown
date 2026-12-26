@@ -15,6 +15,7 @@ describe('resolveCssOptions', () => {
       preprocessorOptions: undefined,
       lightningcss: undefined,
       postcss: undefined,
+      neverBundle: [],
     })
   })
 
@@ -78,6 +79,7 @@ describe('resolveCssOptions', () => {
       preprocessorOptions: { scss: { additionalData: '$x: 1;' } },
       lightningcss: { drafts: { customMedia: true } },
       postcss: { plugins: [] },
+      neverBundle: /^pkg\//,
     })
     expect(result).toEqual({
       transformer: 'postcss',
@@ -90,6 +92,7 @@ describe('resolveCssOptions', () => {
       preprocessorOptions: { scss: { additionalData: '$x: 1;' } },
       lightningcss: { drafts: { customMedia: true } },
       postcss: { plugins: [] },
+      neverBundle: [/^pkg\//],
     })
   })
 })
