@@ -596,6 +596,19 @@ describe('css', () => {
       const matches = css.match(/\.shared/g)
       expect(matches).toHaveLength(1)
     })
+
+    test('syntax error points to the imported file', async (context) => {
+      await expect(
+        testBuild({
+          context,
+          files: {
+            'index.css': `@import './imported.css';`,
+            'imported.css': `body {\n  margin: 0;\n  // not a CSS comment\n  padding: 0;\n}`,
+          },
+          options: { entry: 'index.css' },
+        }),
+      ).rejects.toThrow(/imported\.css:4:13\n/)
+    })
   })
 
   describe('@import duplicates', () => {
