@@ -1,5 +1,9 @@
 import path from 'node:path'
-import { escapeRegex } from './utils.ts'
+import {
+  cssChunkDynamicImportRE,
+  escapeRegex,
+  getRelativeImport,
+} from './utils.ts'
 import type { CssStyles } from './post.ts'
 import type { InternalModuleFormat, OutputAsset, OutputChunk } from 'rolldown'
 
@@ -87,12 +91,38 @@ export function removePureCssChunks(
     if (chunkImportsPureCssChunk) {
       chunk.code = replaceEmptyChunk(chunk.code)
     }
+
+    chunk.dynamicImports = chunk.dynamicImports.filter((importFile) => {
+      if (!pureCssChunkNames.includes(importFile)) return true
+      chunk.code = replaceDynamicImport(
+        chunk.code,
+        getRelativeImport(chunk.fileName, importFile),
+        outputFormat,
+      )
+      return false
+    })
   }
 
   for (const fileName of pureCssChunkNames) {
     delete bundle[fileName]
     delete bundle[`${fileName}.map`]
   }
+}
+
+/**
+ * Replace dynamic imports of a removed pure CSS chunk with an empty module,
+ * like Vite. Pads it to the same length to preserve source map offsets.
+ */
+function replaceDynamicImport(
+  code: string,
+  specifier: string,
+  format: InternalModuleFormat,
+): string {
+  const start = format === 'es' ? 'Promise.resolve({' : '({'
+  return code.replaceAll(
+    cssChunkDynamicImportRE(specifier, format),
+    (match) => `${start.padEnd(match.length - 2)}})`,
+  )
 }
 
 /**

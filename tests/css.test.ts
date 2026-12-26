@@ -1286,6 +1286,38 @@ describe('css', () => {
         expect(fileMap[shared]).toContain(`./${register}`)
       },
     )
+
+    test.for([
+      ['esm', false],
+      ['esm', true],
+      ['cjs', false],
+      ['cjs', true],
+    ] as const)(
+      'replaces dynamic css imports with an empty module in %s with minify %s',
+      async ([format, minify], context) => {
+        const { outputFiles, outputDir } = await testBuild({
+          context,
+          files: {
+            'index.ts':
+              `import './static'\n` +
+              `export const load = () => import('./foo.css')\n` +
+              `export const loadAll = () => Promise.all([import('./foo.css'), import('./nested/bar.css')])`,
+            'static.ts': `import './nested/bar.css'`,
+            'foo.css': `.foo { color: red }`,
+            'nested/bar.css': `.bar { color: blue }`,
+          },
+          options: { format, minify, unbundle: true, css: { splitting: true } },
+        })
+        const js = format === 'esm' ? 'index.mjs' : 'index.cjs'
+        expect(outputFiles.filter((file) => file.includes('css'))).toEqual([
+          'foo.css',
+          'nested/bar.css',
+        ])
+        const { load, loadAll } = await import(path.resolve(outputDir, js))
+        expect(await load()).toEqual({})
+        expect(await loadAll()).toEqual([{}, {}])
+      },
+    )
   })
 
   describe('external imports', () => {
@@ -1790,6 +1822,32 @@ describe('css', () => {
       expect(fileMap['a.mjs']).toContain('import "./style.css"')
       expect(fileMap['b.mjs']).toContain('import "./style.css"')
     })
+
+    test.for([
+      ['esm', false],
+      ['esm', true],
+      ['cjs', false],
+      ['cjs', true],
+    ] as const)(
+      'imports the css file of dynamic css imports in %s with splitting %s',
+      async ([format, splitting], context) => {
+        const { outputFiles, fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `export const load = () => import('./foo.css')`,
+            'foo.css': `body { color: red }`,
+          },
+          options: { format, css: { inject: true, splitting } },
+        })
+        const js = format === 'esm' ? 'index.mjs' : 'index.cjs'
+        expect(outputFiles).toHaveLength(2)
+        const css = outputFiles.find((file) => file !== js)
+        expect(css).toMatch(splitting ? /^foo-.*\.css$/ : /^style\.css$/)
+        expect(fileMap[js]).toContain(
+          `${format === 'esm' ? 'import' : 'require'}("./${css}")`,
+        )
+      },
+    )
 
     test('uses require() for cjs output', async (context) => {
       const { outputFiles, fileMap } = await testBuild({
