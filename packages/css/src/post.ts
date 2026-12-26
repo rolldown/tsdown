@@ -42,6 +42,13 @@ export function CssPostPlugin(
           : []
     },
 
+    // The CSS file is named after its chunk, whose code does not contain the
+    // CSS. Without this, a content hash stays the same when only CSS changes.
+    augmentChunkHash(chunk) {
+      if (!config.splitting) return
+      return chunk.moduleIds.map((id) => styles.get(id) ?? '').join('')
+    },
+
     async generateBundle(outputOptions, bundle) {
       if (config.splitting) {
         // Emit CSS assets in generateBundle where chunk fileNames are resolved

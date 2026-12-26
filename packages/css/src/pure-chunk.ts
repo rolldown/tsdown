@@ -2,19 +2,22 @@ import path from 'node:path'
 import { parseSync, Visitor, type ESTree } from 'rolldown/utils'
 import { escapeRegex, getRelativeImport } from './utils.ts'
 import type { CssStyles } from './post.ts'
-import type { InternalModuleFormat, OutputAsset, OutputChunk } from 'rolldown'
+import type {
+  InternalModuleFormat,
+  OutputAsset,
+  OutputChunk,
+  RenderedChunk,
+} from 'rolldown'
 
 /**
  * Find "pure CSS chunks" — JS chunks that exist only because they imported
  * CSS files. Following Vite's implementation.
  */
 export function findPureCssChunks(
-  bundle: Record<string, OutputChunk | OutputAsset>,
+  allChunks: RenderedChunk[],
   styles: CssStyles,
 ): Set<string> {
-  const chunks = Object.values(bundle).filter(
-    (chunk) => chunk.type === 'chunk' && !chunk.exports.length,
-  ) as OutputChunk[]
+  const chunks = allChunks.filter((chunk) => !chunk.exports.length)
   const pureCssChunks = new Set<string>()
 
   // Strict: all modules in the chunk are CSS
@@ -64,13 +67,12 @@ export function removePureCssChunks(
   styles: CssStyles,
   outputFormat: InternalModuleFormat,
 ): void {
-  const pureCssChunks = findPureCssChunks(bundle, styles)
+  const chunks = Object.values(bundle).filter((chunk) => chunk.type === 'chunk')
+  const pureCssChunks = findPureCssChunks(chunks, styles)
 
   if (!pureCssChunks.size) return
 
-  for (const chunk of Object.values(bundle)) {
-    if (chunk.type !== 'chunk') continue
-
+  for (const chunk of chunks) {
     const importedPureCssChunkNames: string[] = []
     chunk.imports = chunk.imports.filter((importFile) => {
       if (pureCssChunks.has(importFile)) {
@@ -97,39 +99,75 @@ export function removePureCssChunks(
   }
 }
 
+export interface ChunkImport {
+  type: 'ImportDeclaration' | 'ImportExpression' | 'CallExpression'
+  start: number
+  end: number
+  source: { start: number; end: number }
+  /** File name of the imported chunk */
+  file: string
+}
+
+/**
+ * Find the `import`, `import()` and `require()` of the given chunks in the
+ * code of another chunk.
+ */
+export function findChunkImports(
+  code: string,
+  {
+    fileName,
+    imports,
+    dynamicImports,
+  }: Pick<RenderedChunk, 'fileName' | 'imports' | 'dynamicImports'>,
+  targets: Set<string>,
+): ChunkImport[] {
+  if ([...imports, ...dynamicImports].every((file) => !targets.has(file)))
+    return []
+
+  const found: ChunkImport[] = []
+  const add = (
+    { type, start, end }: Omit<ChunkImport, 'source' | 'file'>,
+    source: ESTree.Node,
+  ) => {
+    // The quotes may be a template literal in minified code
+    const url = code.slice(source.start + 1, source.end - 1)
+    if (url[0] !== '.') return
+    const file = path.posix.join(path.posix.dirname(fileName), url)
+    if (targets.has(file)) found.push({ type, start, end, source, file })
+  }
+  new Visitor({
+    ImportDeclaration: (node) => add(node, node.source),
+    ImportExpression: (node) => add(node, node.source),
+    CallExpression(node) {
+      const { callee, arguments: args } = node
+      if (
+        callee.type === 'Identifier' &&
+        callee.name === 'require' &&
+        args.length === 1
+      )
+        add(node, args[0])
+    },
+  }).visit(parseSync(fileName, code, { lang: 'jsx' }).program)
+  return found
+}
+
 /**
  * Replace dynamic imports of removed pure CSS chunks with an empty module of
  * the same length, preserving source map offsets. Following Vite's
  * implementation, only ESM output is supported.
- *
- * With `getCssFile`, import the CSS file instead (`css.inject`).
  */
-export function replaceDynamicCssImports(
+function replaceDynamicCssImports(
   chunk: OutputChunk,
   pureCssChunks: Set<string>,
-  getCssFile?: (chunkFileName: string) => string,
 ): void {
-  if (chunk.dynamicImports.every((file) => !pureCssChunks.has(file))) return
-
-  const { code, fileName } = chunk
-  const imports: ESTree.ImportExpression[] = []
-  new Visitor({
-    ImportExpression(node) {
-      imports.push(node)
-    },
-  }).visit(parseSync(fileName, code, { lang: 'jsx' }).program)
-
   // From the end, so that the positions of the other imports stay valid
-  for (const { start, end, source } of imports.toSorted(
-    (a, b) => b.start - a.start,
-  )) {
-    const url = code.slice(source.start + 1, source.end - 1)
-    const file = path.posix.join(path.posix.dirname(fileName), url)
-    if (!pureCssChunks.has(file)) continue
-
-    chunk.code = getCssFile
-      ? `${chunk.code.slice(0, source.start)}"${getRelativeImport(fileName, getCssFile(file))}"${chunk.code.slice(source.end)}`
-      : `${chunk.code.slice(0, start)}Promise.resolve({${''.padEnd(end - start - 19)}})${chunk.code.slice(end)}`
+  for (const { type, start, end } of findChunkImports(
+    chunk.code,
+    chunk,
+    pureCssChunks,
+  ).toReversed()) {
+    if (type !== 'ImportExpression') continue
+    chunk.code = `${chunk.code.slice(0, start)}Promise.resolve({${''.padEnd(end - start - 19)}})${chunk.code.slice(end)}`
   }
 }
 
