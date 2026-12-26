@@ -17,12 +17,13 @@ import {
   disposeSassCompiler,
   getPreprocessorLangFromId,
 } from './preprocessors.ts'
-import { findPureCssChunks } from './pure-chunk.ts'
+import { findPureCssChunks, replaceDynamicCssImports } from './pure-chunk.ts'
 import {
   CSS_LANGS_RE,
   CSS_MODULE_RE,
   cssChunkImportRE,
   getCleanId,
+  getRelativeImport,
   RE_CSS,
   RE_CSS_INLINE,
   RE_INLINE,
@@ -297,6 +298,10 @@ export function CssPlugin(
           )
             continue
 
+          if (format === 'es') {
+            replaceDynamicCssImports(chunk, pureCssChunks, getCssFile)
+          }
+
           // Rewrite pure CSS chunk imports in-place to their CSS files. This
           // preserves import order and sourcemap line positions.
           for (const imp of chunk.imports) {
@@ -478,9 +483,4 @@ async function processWithPostCSS(
     map: transformResult.map ?? postcssResult.map,
     modules: postcssResult.modules,
   }
-}
-
-function getRelativeImport(from: string, to: string): string {
-  const relativePath = path.posix.relative(path.posix.dirname(from), to)
-  return relativePath[0] === '.' ? relativePath : `./${relativePath}`
 }

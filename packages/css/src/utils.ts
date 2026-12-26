@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type { InternalModuleFormat } from 'rolldown'
 
 export const RE_CSS: RegExp = /\.css$/
@@ -56,4 +57,9 @@ export function cssChunkImportRE(
   return new RegExp(
     String.raw`(\brequire\(\s*["'\`])[^"'\`]*\/${escaped}(["'\`]\s*\))`,
   )
+}
+
+export function getRelativeImport(from: string, to: string): string {
+  const relativePath = path.posix.relative(path.posix.dirname(from), to)
+  return relativePath[0] === '.' ? relativePath : `./${relativePath}`
 }
