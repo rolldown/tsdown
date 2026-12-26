@@ -135,6 +135,29 @@ describe('option transformations', () => {
     expect(code).not.toContain('outExtension()')
   })
 
+  test.each([
+    [
+      'comparison',
+      `outExtension: ({ format }) => ({ js: format === 'esm' ? '.mjs' : '.cjs' })`,
+      `format === 'es' ?`,
+    ],
+    [
+      'switch case',
+      `outExtension({ format }) { switch (format) { case "esm": return { js: '.mjs' } } }`,
+      `case "es":`,
+    ],
+  ])(
+    'outExtension should check the es format in a %s',
+    (_shape, option, expected) => {
+      const { code } = transformTsupConfig(
+        `export default { format: ['esm', 'cjs'], ${option} }`,
+        'tsup.config.ts',
+      )
+      expect(code).toContain(expected)
+      expect(code).toContain("format: ['esm', 'cjs']")
+    },
+  )
+
   test('removeNodeProtocol should transform to nodeProtocol: "strip"', () => {
     const input = `
       export default {
@@ -222,6 +245,78 @@ describe('deps namespace migrations', () => {
     expect(code).not.toContain('skipNodeModulesBundle')
     expect(code).not.toContain('neverBundle')
   })
+
+  test('moves dependency options in literal array items and warns about a variable', () => {
+    const input = `
+      import { defineConfig } from 'tsup'
+
+      const noExternal = ['second']
+      const settings = { external: ['unrelated'], clean: true }
+
+      export default defineConfig([
+        { entry: 'first.ts', 'external': ['first'], skipNodeModulesBundle: false },
+        {
+          entry: 'second.ts',
+          noExternal,
+          skipNodeModulesBundle: true,
+          format: ['esm', 'cjs'],
+          fixedExtension: true,
+        },
+        settings,
+      ])
+    `
+    transform(input, 'tsup.config.ts', 1)
+  })
+
+  test.each([
+    ['arrow result', 'export default () => ({ external: ["one"] })'],
+    [
+      'final return',
+      'export default defineConfig(() => { prep(); return [{ external: ["one"] }] })',
+    ],
+    [
+      'config with satisfies',
+      'export default defineConfig({ external: ["one"] } satisfies Options)',
+    ],
+  ])('moves external and adds defaults in %s', (_shape, input) => {
+    const { code } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toContain('neverBundle: ["one"]')
+    expect(code).toContain('fixedExtension: false')
+    expect(code).not.toContain('external:')
+  })
+
+  test('inserts the comma before a trailing method comment', () => {
+    const input = dedent`
+      export default defineConfig(() => ({
+        outExtension() {
+          return { js: '.cjs' }
+        } // keep in sync with package.json
+      }))
+    `
+    const { code } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toContain(
+      "}, // keep in sync with package.json\n  format: 'cjs',",
+    )
+  })
+
+  test('preserves dependency options in a returned variable', () => {
+    const input =
+      'export default defineConfig(() => { const config = { external: [], noExternal: [] }; return config })'
+    const { code, warnings } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toBe(input)
+    expect(warnings).toEqual([expect.stringContaining('fixedExtension: false')])
+    expect(warnings[0]).toContain('tsdown.dev/guide/migrate-from-tsup')
+  })
+
+  test('only adds fixedExtension to an object with a spread', () => {
+    const input =
+      'export default defineConfig({ ...shared, external: [], noExternal: [] })'
+    const { code, warnings } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toContain('...shared, external: [], noExternal: []')
+    expect(code).toContain('fixedExtension: false')
+    expect(code).not.toMatch(/\b(format|clean|dts|target|deps):/)
+    expect(warnings).toEqual([expect.stringContaining('fixedExtension: false')])
+  })
 })
 
 describe('warning options', () => {
@@ -298,7 +393,7 @@ describe('warning options', () => {
 })
 
 describe('default values', () => {
-  test('should add format, clean, dts and target defaults when not present', () => {
+  test('should add missing tsup defaults', () => {
     const input = `
       export default {
         entry: ['src/index.ts'],
@@ -309,17 +404,30 @@ describe('default values', () => {
     expect(code).toContain('clean: false')
     expect(code).toContain('dts: false')
     expect(code).toContain('target: false')
+    expect(code).toContain('fixedExtension: false')
   })
 
-  test('should not add format when present', () => {
+  test('should keep explicit format and fixedExtension', () => {
     const input = `
       export default {
         format: ['esm', 'cjs'],
+        fixedExtension: true,
       }
     `
     const { code } = transform(input, 'tsup.config.ts')
     expect(code).contains("format: ['esm', 'cjs']")
     expect(code).not.toContain("format: 'cjs'")
+    expect(code).toContain('fixedExtension: true')
+    expect(code).not.toContain('fixedExtension: false')
+  })
+
+  test('adds defaults after the last property and its line comment', () => {
+    const input =
+      "export default {\r\n  outDir: 'lib' // keep this directory\r\n}\r\n"
+    const { code } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toContain("outDir: 'lib', // keep this directory\r\n")
+    expect(code).toContain("  format: 'cjs',\r\n")
+    expect(code).not.toMatch(/(?<!\r)\n/)
   })
 })
 

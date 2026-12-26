@@ -21,6 +21,7 @@ Comprehensive comparison of tsdown and tsup for understanding migration impact a
 | `clean` | `false` | `true` | Output dir cleaned before build — may surprise users |
 | `dts` | `false` | Auto if `types`/`typings` in package.json | Types generated automatically — usually desired |
 | `target` | _(none)_ | Reads `engines.node` from package.json | Compilation target auto-detected — usually desired |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs` | Output extensions can change — set `fixedExtension: false` to keep tsup's |
 
 ### Dependency Handling Defaults (tsdown v0.23+)
 
@@ -71,6 +72,8 @@ None of the old names in this table are recognized by tsdown v0.23+. The compati
 | Inline deps | `noExternal` | `deps.alwaysBundle` | Moved to deps namespace |
 
 ### Output Filename Differences
+
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
 
 For IIFE builds, `tsdown` emits `[name].iife.js`; `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes extensions or suffixes, but it does not remove `.iife` or `.umd`. Use `outputOptions.entryFileNames` for full filename patterns.
 

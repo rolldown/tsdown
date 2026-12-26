@@ -11,6 +11,7 @@ export interface TransformResult {
 }
 
 const RE_TS = /\.[cm]?ts$/
+const RE_INDENT = /^[ \t]*/
 
 // Warning messages for unsupported options
 const WARNING_MESSAGES: Record<string, string> = {
@@ -38,6 +39,162 @@ const PROPERTY_RENAMES: Record<string, string> = {
 const DEPS_NAMESPACE_RENAMES: Record<string, string> = {
   external: 'neverBundle',
   noExternal: 'alwaysBundle',
+}
+
+const TSUP_DEFAULTS: Record<string, string> = {
+  format: "'cjs'",
+  clean: 'false',
+  dts: 'false',
+  target: 'false',
+  fixedExtension: 'false',
+}
+
+function namedChildren(node: SgNode | null): SgNode[] {
+  return node?.namedChildren().filter((child) => !child.is('comment')) ?? []
+}
+
+function getConfigObjects(node: SgNode | null): (SgNode | null)[] {
+  if (!node) return [null]
+
+  switch (node.kind()) {
+    case 'object':
+      return [node]
+    case 'array':
+      return namedChildren(node).flatMap(getConfigObjects)
+    case 'parenthesized_expression':
+    case 'as_expression':
+    case 'satisfies_expression':
+      return getConfigObjects(namedChildren(node)[0] ?? null)
+    case 'call_expression':
+      return node.field('function')?.text() === 'defineConfig'
+        ? getConfigObjects(namedChildren(node.field('arguments'))[0] ?? null)
+        : [null]
+    case 'arrow_function': {
+      const body = node.field('body')
+      if (!body?.is('statement_block')) return getConfigObjects(body)
+      const statement = namedChildren(body).at(-1)
+      return statement?.is('return_statement')
+        ? getConfigObjects(namedChildren(statement)[0] ?? null)
+        : [null]
+    }
+    default:
+      return [null]
+  }
+}
+
+function followingComma(node: SgNode): SgNode | undefined {
+  const next = node.nextAll().find((child) => !child.is('comment'))
+  if (next?.is(',')) return next
+}
+
+function removeProperty(node: SgNode, code: string, edits: Edit[]): void {
+  const { start, end } = node.range()
+  const comma = followingComma(node)
+  const endPos = comma?.range().end.index ?? end.index
+  const lineStart = code.lastIndexOf('\n', start.index - 1) + 1
+  const lineEnd = code.indexOf('\n', endPos)
+  const before = code.slice(lineStart, start.index).trimEnd()
+
+  if (!before && lineEnd !== -1 && !code.slice(endPos, lineEnd).trim()) {
+    edits.push({ startPos: lineStart, endPos: lineEnd + 1, insertedText: '' })
+    return
+  }
+  edits.push({
+    startPos: before ? lineStart + before.length : start.index,
+    endPos,
+    insertedText: '',
+  })
+}
+
+function migrateConfigObject(
+  object: SgNode,
+  code: string,
+  edits: Edit[],
+): boolean {
+  const children = object.children()
+  const hasSpread = children.some((child) => child.is('spread_element'))
+  const options = new Map<string, SgNode>()
+  for (const child of children) {
+    const key =
+      child.field('key') ??
+      child.field('name') ??
+      (child.is('shorthand_property_identifier') ? child : null)
+    if (key)
+      options.set(
+        key.is('string') ? key.text().slice(1, -1) : key.text(),
+        child,
+      )
+  }
+
+  const closePos = children.at(-1)!.range().start.index
+  const closeLineStart = code.lastIndexOf('\n', closePos - 1) + 1
+  const beforeClose = code.slice(closeLineStart, closePos)
+  const closeIndent = RE_INDENT.exec(beforeClose)![0]
+  const propertyIndent = `${closeIndent}  `
+  const eol = code.includes('\r\n') ? '\r\n' : '\n'
+  const additions: string[] = []
+  const removed: SgNode[] = []
+
+  if (!hasSpread) {
+    const deps = new Map<string, string>()
+    for (const [oldName, newName] of Object.entries(DEPS_NAMESPACE_RENAMES)) {
+      const property = options.get(oldName)
+      if (!property) continue
+      const value = property.is('shorthand_property_identifier')
+        ? property.text()
+        : property.field('value')?.text()
+      if (value === undefined) continue
+      deps.set(newName, value)
+      removed.push(property)
+    }
+
+    const skip = options.get('skipNodeModulesBundle')
+    if (skip) {
+      const value = skip.field('value')?.kind()
+      if (value === 'true') deps.set('neverBundle', 'true')
+      if (value === 'true' || value === 'false') removed.push(skip)
+    }
+
+    if (deps.size) {
+      const indent = `${eol}${propertyIndent}  `
+      const entries = Array.from(deps, ([key, value]) => `${key}: ${value}`)
+      additions.push(
+        `deps: {${indent}${entries.join(`,${indent}`)},${eol}${propertyIndent}}`,
+      )
+    }
+  }
+
+  for (const [name, value] of Object.entries(TSUP_DEFAULTS)) {
+    if (!options.has(name) && (!hasSpread || name === 'fixedExtension')) {
+      additions.push(`${name}: ${value}`)
+    }
+  }
+  for (const property of removed) removeProperty(property, code, edits)
+  if (!additions.length) return !hasSpread
+
+  const last = children.findLast(
+    (child) =>
+      child.isNamed() &&
+      !child.is('comment') &&
+      removed.every((property) => property.id() !== child.id()),
+  )
+  if (last && !followingComma(last)) {
+    let token = last
+    while (token.children().length) {
+      token = token.children().findLast((child) => !child.is('comment'))!
+    }
+    const end = token.range().end.index
+    edits.push({ startPos: end, endPos: end, insertedText: ',' })
+  }
+
+  const text = additions.join(`,${eol}${propertyIndent}`)
+  const lineContent = beforeClose.trimEnd()
+  edits.push({
+    startPos: closeLineStart + lineContent.length,
+    endPos: closePos,
+    insertedText: `${lineContent ? eol : ''}${propertyIndent}${text},${eol}${closeIndent}`,
+  })
+  return !hasSpread
 }
 
 /**
@@ -133,6 +290,36 @@ export function transformTsupConfig(
     }
   }
 
+  // tsdown passes `es` instead of `esm` as the format to `outExtensions`
+  const esmFormats = root.findAll({
+    rule: {
+      kind: 'string_fragment',
+      regex: '^esm$',
+      inside: {
+        kind: 'string',
+        inside: {
+          any: [{ kind: 'binary_expression' }, { kind: 'switch_case' }],
+          inside: {
+            stopBy: 'end',
+            any: [
+              {
+                kind: 'pair',
+                has: { field: 'key', regex: '^outExtension$' },
+              },
+              {
+                kind: 'method_definition',
+                has: { field: 'name', regex: '^outExtension$' },
+              },
+            ],
+          },
+        },
+      },
+    },
+  })
+  for (const node of esmFormats) {
+    edits.push(node.replace('es'))
+  }
+
   // 4. Transform bundle: true -> remove the entire pair
   const bundleTruePairs = root.findAll({
     rule: {
@@ -155,13 +342,13 @@ export function transformTsupConfig(
     },
   })
   for (const node of bundleTruePairs) {
-    edits.push(node.replace(''))
+    removeProperty(node, code, edits)
   }
 
   // cjsInterop is the default behavior in tsdown
   const cjsInteropPair = findPropertyPair('cjsInterop')
   if (cjsInteropPair) {
-    edits.push(cjsInteropPair.replace(''))
+    removeProperty(cjsInteropPair, code, edits)
   }
 
   // 5. Transform bundle: false -> unbundle: true
@@ -261,39 +448,7 @@ export function transformTsupConfig(
     },
   })
   for (const node of injectStyleFalsePairs) {
-    edits.push(node.replace(''))
-  }
-
-  // 8. Move properties into deps namespace
-  const depsProperties: { name: string; value: string }[] = []
-  for (const [oldName, newName] of Object.entries(DEPS_NAMESPACE_RENAMES)) {
-    const pair = findPropertyPair(oldName)
-    if (pair) {
-      const valueNode = pair.field('value')
-      if (valueNode) {
-        depsProperties.push({ name: newName, value: valueNode.text() })
-      }
-      edits.push(pair.replace(''))
-    }
-  }
-
-  // 8.1. Transform skipNodeModulesBundle -> deps.neverBundle: true
-  const skipNodeModulesBundlePair = findPropertyPair('skipNodeModulesBundle')
-  if (skipNodeModulesBundlePair) {
-    const value = skipNodeModulesBundlePair.field('value')?.kind()
-    if (value === 'true' || value === 'false') {
-      if (value === 'true') {
-        // `neverBundle: true` externalizes everything, so it subsumes any
-        // patterns collected from `external`
-        const neverBundle = depsProperties.find((p) => p.name === 'neverBundle')
-        if (neverBundle) {
-          neverBundle.value = 'true'
-        } else {
-          depsProperties.push({ name: 'neverBundle', value: 'true' })
-        }
-      }
-      edits.push(skipNodeModulesBundlePair.replace(''))
-    }
+    removeProperty(node, code, edits)
   }
 
   // 8. Transform tsup/TSUP identifiers
@@ -338,106 +493,32 @@ export function transformTsupConfig(
   // Apply all AST-based edits
   code = root.commitEdits(edits)
 
-  // Phase 2: Re-parse and check for default values
+  // Apply dependency and default-value migrations to each exported config object.
   ast = parse(lang, code)
   root = ast.root()
-
-  // Helper using relational rule for checking options
-  const hasOption = (optionName: string): boolean => {
-    return (
-      root.find({
-        rule: {
-          kind: 'pair',
-          has: {
-            field: 'key',
-            kind: 'property_identifier',
-            regex: `^${optionName}$`,
-          },
-        },
-      }) !== null
+  const defaultExport = root
+    .children()
+    .find(
+      (node) =>
+        node.is('export_statement') &&
+        node.children().some((child) => child.is('default')),
+    )
+  const configEdits: Edit[] = []
+  let incomplete = false
+  for (const object of getConfigObjects(
+    defaultExport?.field('value') ?? null,
+  )) {
+    if (!object || !migrateConfigObject(object, code, configEdits)) {
+      incomplete = true
+    }
+  }
+  if (incomplete) {
+    warnings.push(
+      "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including `fixedExtension: false` to keep tsup's file names, and that `external` and `noExternal` are moved into `deps`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
     )
   }
 
-  // Find the config object - either direct object or wrapped in defineConfig()
-  const exportDefaultDirect = root.find('export default { $$$OPTS }')
-  const exportDefaultDefineConfig = root.find(
-    'export default defineConfig({ $$$OPTS })',
-  )
-
-  // Determine which config object to use
-  let configObjectNode: SgNode | null = null
-  if (exportDefaultDirect) {
-    configObjectNode = exportDefaultDirect.find({
-      rule: {
-        kind: 'object',
-        inside: {
-          kind: 'export_statement',
-        },
-      },
-    })
-  } else if (exportDefaultDefineConfig) {
-    // For defineConfig, find the object inside the call expression
-    configObjectNode = exportDefaultDefineConfig.find({
-      rule: {
-        kind: 'object',
-        inside: {
-          kind: 'arguments',
-        },
-      },
-    })
-  }
-
-  const missingDefaults: string[] = []
-  if (configObjectNode) {
-    if (depsProperties.length > 0) {
-      const depsEntries = depsProperties
-        .map((p) => `${p.name}: ${p.value}`)
-        .join(',\n    ')
-      missingDefaults.push(`deps: {\n    ${depsEntries},\n  }`)
-    }
-
-    if (!hasOption('format')) missingDefaults.push("format: 'cjs'")
-    if (!hasOption('clean')) missingDefaults.push('clean: false')
-    if (!hasOption('dts')) missingDefaults.push('dts: false')
-    if (!hasOption('target')) missingDefaults.push('target: false')
-  }
-
-  // Add default values using AST edit
-  if (missingDefaults.length > 0 && configObjectNode) {
-    const children = configObjectNode.children()
-    const closeBrace = children.find((c) => c.text() === '}')
-    if (closeBrace) {
-      const additionsStr = missingDefaults.join(',\n  ')
-      const lastChild = children.findLast((c) => c.kind() === 'pair')
-      const needsComma = lastChild && !lastChild.text().endsWith(',')
-
-      const insertText = needsComma
-        ? `,\n  ${additionsStr},\n`
-        : `\n  ${additionsStr},\n`
-
-      const edit: Edit = {
-        startPos: closeBrace.range().start.index,
-        endPos: closeBrace.range().start.index,
-        insertedText: insertText,
-      }
-      code = root.commitEdits([edit])
-    }
-  }
-
-  // Final cleanup: remove empty lines and fix formatting
-  code = code
-    // Remove consecutive commas with whitespace between
-    .replaceAll(/,\s*,/g, ',')
-    // Remove standalone comma lines
-    .replaceAll(/\n\s*,\s*\n/g, '\n')
-    // Fix comma at start of line after content
-    .replaceAll(/([^\s,])\n\s*,/g, '$1,')
-    // Remove multiple empty lines
-    .replaceAll(/\n[ \t]*\n[ \t]*\n/g, '\n\n')
-    // Fix opening brace followed by comma
-    .replaceAll(/\{[ \t]*\n[ \t]*,/g, '{\n')
-
-  return { code, warnings }
+  return { code: root.commitEdits(configEdits), warnings }
 }
 
 const TSUP_FILES = [

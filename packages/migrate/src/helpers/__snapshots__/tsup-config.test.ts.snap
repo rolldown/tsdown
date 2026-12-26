@@ -15,6 +15,7 @@ export default defineConfig({
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 })"
 `;
 
@@ -25,19 +26,21 @@ exports[`comprehensive transformation > should transform complex tsup config > w
 ]
 `;
 
-exports[`default values > should add format, clean, dts and target defaults when not present > code 1`] = `
+exports[`default values > should add missing tsup defaults > code 1`] = `
 "export default {
   entry: ['src/index.ts'],
   format: 'cjs',
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
-exports[`default values > should not add format when present > code 1`] = `
+exports[`default values > should keep explicit format and fixedExtension > code 1`] = `
 "export default {
   format: ['esm', 'cjs'],
+  fixedExtension: true,
   clean: false,
   dts: false,
   target: false,
@@ -53,7 +56,47 @@ exports[`deps namespace migrations > external should move to deps.neverBundle > 
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
+`;
+
+exports[`deps namespace migrations > moves dependency options in literal array items and warns about a variable > code 1`] = `
+"import { defineConfig } from 'tsdown'
+
+const noExternal = ['second']
+const settings = { external: ['unrelated'], clean: true }
+
+export default defineConfig([
+  { entry: 'first.ts',
+    deps: {
+      neverBundle: ['first'],
+    },
+    format: 'cjs',
+    clean: false,
+    dts: false,
+    target: false,
+    fixedExtension: false,
+  },
+  {
+    entry: 'second.ts',
+    format: ['esm', 'cjs'],
+    fixedExtension: true,
+    deps: {
+      alwaysBundle: noExternal,
+      neverBundle: true,
+    },
+    clean: false,
+    dts: false,
+    target: false,
+  },
+  settings,
+])"
+`;
+
+exports[`deps namespace migrations > moves dependency options in literal array items and warns about a variable > warnings 1`] = `
+[
+  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, and that \`external\` and \`noExternal\` are moved into \`deps\`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+]
 `;
 
 exports[`deps namespace migrations > multiple deps options should merge into single deps object > code 1`] = `
@@ -66,6 +109,7 @@ exports[`deps namespace migrations > multiple deps options should merge into sin
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -78,6 +122,7 @@ exports[`deps namespace migrations > noExternal should move to deps.alwaysBundle
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -90,6 +135,7 @@ exports[`deps namespace migrations > skipNodeModulesBundle should move to deps.n
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -102,6 +148,7 @@ exports[`deps namespace migrations > skipNodeModulesBundle should subsume extern
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -111,6 +158,7 @@ exports[`deps namespace migrations > skipNodeModulesBundle: false should be remo
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -121,6 +169,7 @@ exports[`option transformations > bundle: false should transform to unbundle: tr
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -131,6 +180,7 @@ exports[`option transformations > bundle: true should be removed > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -141,6 +191,7 @@ exports[`option transformations > entryPoints should transform to entry > code 1
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -153,6 +204,7 @@ exports[`option transformations > outExtension method should transform to outExt
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -163,6 +215,7 @@ exports[`option transformations > outExtension property should transform to outE
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -173,6 +226,7 @@ exports[`option transformations > publicDir should transform to copy > code 1`] 
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -183,6 +237,7 @@ exports[`option transformations > removeNodeProtocol should transform to nodePro
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -193,6 +248,7 @@ exports[`option transformations > splitting should emit warning > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -209,6 +265,7 @@ exports[`plugin migrations > esbuildPlugins should transform to plugins > code 1
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -219,6 +276,7 @@ exports[`plugin migrations > plugins option should emit warning (experimental in
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -238,6 +296,7 @@ export default {
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -247,6 +306,7 @@ exports[`warning options > cjsInterop should be removed > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -257,6 +317,7 @@ exports[`warning options > experimentalDts should emit warning > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -272,6 +333,7 @@ exports[`warning options > injectStyle: false should be removed > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -282,6 +344,7 @@ exports[`warning options > injectStyle: true should be transformed to css: { inj
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -292,6 +355,7 @@ exports[`warning options > legacyOutput should emit warning > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -308,6 +372,7 @@ exports[`warning options > metafile should emit warning (use Vite DevTools) > co
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 
@@ -324,6 +389,7 @@ exports[`warning options > swc should emit warning (use oxc) > code 1`] = `
   clean: false,
   dts: false,
   target: false,
+  fixedExtension: false,
 }"
 `;
 

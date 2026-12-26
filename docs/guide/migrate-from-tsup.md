@@ -60,12 +60,13 @@ While `tsdown` aims to be highly compatible with `tsup`, there are some differen
 
 ### Default Values
 
-| Option   | tsup     | tsdown                                                             |
-| -------- | -------- | ------------------------------------------------------------------ |
-| `format` | `'cjs'`  | `'esm'`                                                            |
-| `clean`  | `false`  | `true` (cleans `outDir` before each build)                         |
-| `dts`    | `false`  | Auto-enabled if `package.json` contains `types` or `typings` field |
-| `target` | _(none)_ | Auto-reads from `engines.node` in `package.json`                   |
+| Option           | tsup                                                    | tsdown                                                                                                                                      |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`         | `'cjs'`                                                 | `'esm'`                                                                                                                                     |
+| `clean`          | `false`                                                 | `true` (cleans `outDir` before each build)                                                                                                  |
+| `dts`            | `false`                                                 | Auto-enabled if `package.json` contains `types` or `typings` field                                                                          |
+| `target`         | _(none)_                                                | Auto-reads from `engines.node` in `package.json`                                                                                            |
+| `fixedExtension` | _(none)_, extensions depend on `type` in `package.json` | `true` when `platform` is `'node'` (the default): ESM and CJS files always end in `.mjs` and `.cjs`. Set `false` to keep tsup's extensions. |
 
 ### Option Renames
 
@@ -97,6 +98,8 @@ The following tsup options still work in tsdown for backward compatibility, but 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 
 ### Output Filename Differences
+
+`outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
 
 For IIFE builds, `tsdown` emits names like `[name].iife.js`, while `tsup` commonly emitted `[name].global.js`. `outExtensions` customizes output extensions or suffixes, but it does not remove the built-in `.iife` or `.umd` segment. To preserve older full filename patterns, use Rolldown output options:
 
