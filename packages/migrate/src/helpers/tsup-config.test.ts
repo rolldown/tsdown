@@ -343,14 +343,72 @@ describe('deps namespace migrations', () => {
     expect(warnings[0]).toContain('tsdown.dev/guide/migrate-from-tsup')
   })
 
-  test('only adds fixedExtension to an object with a spread', () => {
-    const input =
-      'export default defineConfig({ ...shared, external: [], noExternal: [] })'
-    const { code, warnings } = transformTsupConfig(input, 'tsup.config.ts')
-    expect(code).toContain('...shared, external: [], noExternal: []')
-    expect(code).toContain('fixedExtension: false')
-    expect(code).not.toMatch(/\b(format|clean|dts|target|deps):/)
-    expect(warnings).toEqual([expect.stringContaining('fixedExtension: false')])
+  test.each([
+    { shared: {}, format: 'cjs' },
+    { shared: { format: 'esm' }, format: 'esm' },
+  ])(
+    'preserves $format output with shared options',
+    async ({ shared, format }) => {
+      const input = dedent`
+        let shared = ${JSON.stringify(shared)}
+        export default { dts: true, ...shared, external: [], noExternal: [] }
+      `
+      const { code, warnings } = transformTsupConfig(input, 'tsup.config.js')
+      expect(code).toContain('export default { ...Object.freeze({')
+      const { default: config } = await import(
+        `data:text/javascript,${encodeURIComponent(code)}`
+      )
+      expect(config).toEqual({
+        format,
+        clean: false,
+        dts: true,
+        target: false,
+        fixedExtension: false,
+        external: [],
+        noExternal: [],
+      })
+      expect(code).not.toContain('dts: false')
+      expect(warnings).toEqual([
+        expect.stringContaining('fixedExtension: false'),
+      ])
+    },
+  )
+
+  test('writes typed defaults before a multiline spread', () => {
+    const input = dedent`
+      import { defineConfig } from 'tsup'
+      const common = { entry: ['src/index.ts'] }
+      export default defineConfig({
+        ...common,
+        dts: true,
+      })
+    `
+    const { code } = transformTsupConfig(input, 'tsup.config.ts')
+    expect(code).toContain(dedent`
+      export default defineConfig({
+        ...({ format: 'cjs', clean: false, target: false, fixedExtension: false } as const),
+        ...common,
+        dts: true,
+      })
+    `)
+  })
+
+  test('writes defaults on a new line after the opening brace', () => {
+    const input = dedent`
+      export default { // Shared defaults
+        // @ts-expect-error
+        ...common,
+      }
+    `.replaceAll('\n', '\r\n')
+    const { code } = transformTsupConfig(input, 'tsup.config.ts')
+    const expected = dedent`
+      export default {
+        ...({ format: 'cjs', clean: false, dts: false, target: false, fixedExtension: false } as const), // Shared defaults
+        // @ts-expect-error
+        ...common,
+      }
+    `.replaceAll('\n', '\r\n')
+    expect(code).toBe(expected)
   })
 })
 

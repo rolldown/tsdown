@@ -110,6 +110,7 @@ function migrateConfigObject(
   object: SgNode,
   code: string,
   edits: Edit[],
+  lang: Lang,
 ): boolean {
   const children = object.children()
   const hasSpread = children.some((child) => child.is('spread_element'))
@@ -165,12 +166,26 @@ function migrateConfigObject(
   }
 
   for (const [name, value] of Object.entries(TSUP_DEFAULTS)) {
-    if (!options.has(name) && (!hasSpread || name === 'fixedExtension')) {
-      additions.push(`${name}: ${value}`)
-    }
+    if (!options.has(name)) additions.push(`${name}: ${value}`)
   }
   for (const property of removed) removeProperty(property, code, edits)
   if (!additions.length) return !hasSpread
+
+  if (hasSpread) {
+    const startPos = children[0]!.range().end.index
+    const firstPos = namedChildren(object)[0]!.range().start.index
+    const firstLineStart = code.lastIndexOf('\n', firstPos - 1) + 1
+    const indent = RE_INDENT.exec(code.slice(firstLineStart, firstPos))![0]
+    const prefix = firstLineStart > startPos ? `${eol}${indent}` : ' '
+    const defaults = `{ ${additions.join(', ')} }`
+    const spread =
+      lang === Lang.JavaScript
+        ? `Object.freeze(${defaults})`
+        : `(${defaults} as const)`
+    const insertedText = `${prefix}...${spread},`
+    edits.push({ startPos, endPos: startPos, insertedText })
+    return false
+  }
 
   const last = children.findLast(
     (child) =>
@@ -194,7 +209,7 @@ function migrateConfigObject(
     endPos: closePos,
     insertedText: `${lineContent ? eol : ''}${propertyIndent}${text},${eol}${closeIndent}`,
   })
-  return !hasSpread
+  return true
 }
 
 /**
@@ -523,7 +538,7 @@ export function transformTsupConfig(
   for (const object of getConfigObjects(
     defaultExport?.field('value') ?? null,
   )) {
-    if (!object || !migrateConfigObject(object, code, configEdits)) {
+    if (!object || !migrateConfigObject(object, code, configEdits, lang)) {
       incomplete = true
     }
   }
