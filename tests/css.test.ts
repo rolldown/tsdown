@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises'
+import { SourceMap } from 'node:module'
 import path from 'node:path'
 import { describe, expect, test, type TestContext } from 'vitest'
 import { testBuild } from './utils.ts'
@@ -1451,6 +1452,29 @@ describe('css', () => {
       expect(Object.keys(fileMap)).not.toContain('setup.mjs')
       expect(fileMap['a.mjs']).toContain('import "./my-setup.mjs"')
     })
+
+    test('content hash changes with css', async (context) => {
+      const build = async (color: string) => {
+        const { outputDir } = await testBuild({
+          context,
+          files: {
+            'index.ts': `export const load = () => import('./async')`,
+            'async.ts': `import './async.css'\nexport const a = 1`,
+            'async.css': `.a { color: ${color} }`,
+          },
+          options: { hash: 'content', css: { splitting: true } },
+          snapshot: false,
+        })
+        const files = await readdir(outputDir)
+        return files.filter((file) => file.startsWith('async-')).toSorted()
+      }
+      const red = await build('red')
+      const blue = await build('blue')
+      expect(red).toHaveLength(2)
+      expect(blue).toHaveLength(2)
+      expect(red.filter((file) => blue.includes(file))).toEqual([])
+      expect(await build('red')).toEqual(red)
+    })
   })
 
   describe('external imports', () => {
@@ -2114,6 +2138,79 @@ describe('css', () => {
         expect(css).toMatch(splitting ? /^foo-.*\.css$/ : /^style\.css$/)
         expect(fileMap['index.mjs']).toContain(`"./${css}"`)
         expect(fileMap['index.mjs']).not.toContain('.mjs')
+      },
+    )
+
+    test.for([false, true])(
+      'keeps sourcemaps aligned with minify %s',
+      async (minify, context) => {
+        const lib = `import './shared.css'\nexport function lib() { import('./async.css'); throw new Error('lib') }`
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            // Imports a shared chunk that only has CSS, and has its own CSS
+            'a.ts': lib,
+            'b.ts': `import './shared.css'\nexport const b = 2`,
+            'c.ts': `import './c.css'\n${lib}`,
+            'shared.css': `.shared { color: red }`,
+            'c.css': `.c { color: blue }`,
+            'async.css': `.async { color: green }`,
+          },
+          options: {
+            entry: ['a.ts', 'b.ts', 'c.ts'],
+            minify,
+            sourcemap: true,
+            css: { inject: true },
+          },
+        })
+        for (const [name, line] of [
+          ['a', 1],
+          ['c', 2],
+        ] as const) {
+          const lines = fileMap[`${name}.mjs`].split('\n')
+          expect(lines[0]).toMatch(/import\s*["']\.\/style\.css["']/)
+          // The error message comes after all rewritten imports
+          const row = lines.findIndex((text) => text.includes('Error('))
+          const column = lines[row].indexOf('Error(') + 'Error('.length
+          const map = new SourceMap(JSON.parse(fileMap[`${name}.mjs.map`]))
+          expect(map.findEntry(row, column)).toMatchObject({
+            originalSource: `../${name}.ts`,
+            originalLine: line,
+            originalColumn: lib.split('\n', 2)[1].indexOf(`'lib'`),
+          })
+        }
+      },
+    )
+
+    test.for([
+      ['only other css chunks', ''],
+      ['its own css too', `\nimport './own.css'`],
+    ])(
+      'imports every css file of a css-only chunk that has %s',
+      async ([, ownCss], context) => {
+        const { outputFiles, fileMap } = await testBuild({
+          context,
+          files: {
+            'a.ts': `import './wrapper'\nexport const a = 1`,
+            'b.ts': `import './wrapper'\nexport const b = 2`,
+            'c.ts': `import './shared.css'\nexport const c = 3`,
+            'wrapper.ts': `import './shared.css'${ownCss}`,
+            'shared.css': `.shared { color: red }`,
+            'own.css': `.own { color: blue }`,
+          },
+          options: {
+            entry: ['a.ts', 'b.ts', 'c.ts'],
+            css: { inject: true, splitting: true },
+          },
+        })
+        const imports = Array.from(
+          fileMap['a.mjs'].matchAll(/import "\.\/(.+)"/g),
+          (match) => match[1],
+        )
+        expect(imports.map((file) => file.replace(/-.*/, ''))).toEqual(
+          ownCss ? ['shared', 'wrapper'] : ['shared'],
+        )
+        expect(outputFiles).toEqual(expect.arrayContaining(imports))
       },
     )
 

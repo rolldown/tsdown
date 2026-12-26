@@ -1,5 +1,4 @@
 import path from 'node:path'
-import type { InternalModuleFormat } from 'rolldown'
 
 export const RE_CSS: RegExp = /\.css$/
 export const RE_INLINE: RegExp = /[?&]inline\b/
@@ -121,26 +120,6 @@ export function joinCss(codes: string[]): string {
       return code.endsWith('\n') ? code : `${code}\n`
     })
     .join('')
-}
-
-/**
- * Match the module request of a pure CSS chunk in generated code, capturing
- * the parts around the path:
- * `import "..."` for ESM output and `require("...")` otherwise, consistent
- * with `getEmptyChunkReplacer`. Minifiers may emit template literals in
- * `require()` calls.
- */
-export function cssChunkImportRE(
-  fileName: string,
-  format: InternalModuleFormat,
-): RegExp {
-  const escaped = escapeRegex(fileName)
-  if (format === 'es') {
-    return new RegExp(String.raw`(\bimport\s*["'])[^"']*\/${escaped}(["'];)`)
-  }
-  return new RegExp(
-    String.raw`(\brequire\(\s*["'\`])[^"'\`]*\/${escaped}(["'\`]\s*\))`,
-  )
 }
 
 export function getRelativeImport(from: string, to: string): string {

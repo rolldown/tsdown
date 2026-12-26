@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises'
-import path from 'node:path'
+import {
+  RolldownMagicString,
+  type InternalModuleFormat,
+  type Plugin,
+  type RenderedChunk,
+} from 'rolldown'
 import {
   bundleWithLightningCSS,
   transformWithLightningCSS,
@@ -17,11 +22,10 @@ import {
   disposeSassCompiler,
   getPreprocessorLangFromId,
 } from './preprocessors.ts'
-import { findPureCssChunks, replaceDynamicCssImports } from './pure-chunk.ts'
+import { findChunkImports, findPureCssChunks } from './pure-chunk.ts'
 import {
   CSS_LANGS_RE,
   CSS_MODULE_RE,
-  cssChunkImportRE,
   getCleanId,
   getRelativeImport,
   hoistImports,
@@ -31,7 +35,6 @@ import {
   toCssFileName,
 } from './utils.ts'
 import type { CSSModulesConfig } from 'lightningcss'
-import type { InternalModuleFormat, Plugin } from 'rolldown'
 import type { ResolvedConfig } from 'tsdown'
 import type { Logger } from 'tsdown/internal'
 
@@ -256,17 +259,36 @@ export function CssPlugin(
   }
 
   if (inject) {
-    const getCssFile = (chunkFileName: string) =>
-      cssConfig.css.splitting
-        ? toCssFileName(chunkFileName)
-        : cssConfig.css.fileName
     let outputFormat: InternalModuleFormat
+    let pureCssChunks: Set<string> | undefined
+
+    // CSS files to import instead of a pure CSS chunk, in execution order. The
+    // chunk may import other pure CSS chunks, which are removed as well.
+    const getCssFiles = (
+      fileName: string,
+      chunks: Record<string, RenderedChunk>,
+      visited = new Set<string>(),
+    ): string[] => {
+      if (!cssConfig.css.splitting) return [cssConfig.css.fileName]
+      const chunk = chunks[fileName]
+      if (!chunk || visited.has(fileName)) return []
+      visited.add(fileName)
+
+      const files = chunk.imports.flatMap((imp) =>
+        getCssFiles(imp, chunks, visited),
+      )
+      if (chunk.moduleIds.some((id) => styles.has(id))) {
+        files.push(toCssFileName(fileName))
+      }
+      return files
+    }
 
     const injectPlugin: Plugin = {
       name: '@tsdown/css:inject',
 
       renderStart({ format }) {
         outputFormat = format
+        pureCssChunks = undefined
       },
 
       // Rolldown places `intro` after the shebang and directives (e.g.
@@ -275,50 +297,61 @@ export function CssPlugin(
         if (chunk.moduleIds.every((id) => !styles.has(id))) return ''
         const importPath = getRelativeImport(
           chunk.fileName,
-          getCssFile(chunk.fileName),
+          cssConfig.css.splitting
+            ? toCssFileName(chunk.fileName)
+            : cssConfig.css.fileName,
         )
         return outputFormat === 'es'
           ? `import '${importPath}';`
           : `require('${importPath}');`
       },
 
-      // Runs BEFORE CssPostPlugin so it can see pure CSS chunks before they
-      // are removed, and rewrite their imports to CSS asset paths.
-      generateBundle({ format }, bundle) {
-        const pureCssChunks = findPureCssChunks(bundle, styles)
+      // Rewrite imports of pure CSS chunks in-place to their CSS files, which
+      // preserves import order. This must happen before minification:
+      // `generateBundle` cannot update the sourcemap anymore.
+      renderChunk(code, chunk, _, { chunks }) {
+        pureCssChunks ??= findPureCssChunks(Object.values(chunks), styles)
+        if (pureCssChunks.has(chunk.fileName)) return
+        // Without splitting, all CSS lives in one file, which a chunk with
+        // its own CSS already imports via `intro`.
+        if (
+          !cssConfig.css.splitting &&
+          chunk.moduleIds.some((id) => styles.has(id))
+        )
+          return
 
-        for (const chunk of Object.values(bundle)) {
-          if (chunk.type !== 'chunk') continue
-          if (pureCssChunks.has(chunk.fileName)) continue
-          // Without splitting, all CSS lives in one file, which a chunk with
-          // its own CSS already imports via `intro`.
-          if (
-            !cssConfig.css.splitting &&
-            chunk.moduleIds.some((id) => styles.has(id))
-          )
+        const magicString = new RolldownMagicString(code)
+        const toPath = (cssFile: string) =>
+          JSON.stringify(getRelativeImport(chunk.fileName, cssFile))
+        const injected = new Set<string>()
+        for (const { type, start, end, source, file } of findChunkImports(
+          code,
+          chunk,
+          pureCssChunks,
+        )) {
+          const cssFiles = getCssFiles(file, chunks)
+
+          if (type === 'ImportExpression' || !chunk.imports.includes(file)) {
+            // Only chunks with a single CSS file are imported dynamically.
+            // Keep comments such as `webpackChunkName`.
+            magicString.overwrite(source.start, source.end, toPath(cssFiles[0]))
             continue
-
-          if (format === 'es') {
-            replaceDynamicCssImports(chunk, pureCssChunks, getCssFile)
           }
 
-          // Rewrite pure CSS chunk imports in-place to their CSS files. This
-          // preserves import order and sourcemap line positions.
-          for (const imp of chunk.imports) {
-            if (!pureCssChunks.has(imp)) continue
-            const importPath = getRelativeImport(
-              chunk.fileName,
-              getCssFile(imp),
-            )
-            chunk.code = chunk.code.replace(
-              cssChunkImportRE(path.basename(imp), format),
-              `$1${importPath}$2`,
-            )
-            // One import of the single CSS file is enough; CssPostPlugin
-            // removes the remaining imports of pure CSS chunks.
-            if (!cssConfig.css.splitting) break
-          }
+          // One import of each CSS file is enough; CssPostPlugin removes the
+          // remaining imports of pure CSS chunks.
+          const newFiles = cssFiles.filter((cssFile) => !injected.has(cssFile))
+          if (!newFiles.length) continue
+          for (const cssFile of newFiles) injected.add(cssFile)
+          magicString.overwrite(
+            start,
+            end,
+            type === 'ImportDeclaration'
+              ? newFiles.map((f) => `import ${toPath(f)};`).join('\n')
+              : newFiles.map((f) => `require(${toPath(f)})`).join(', '),
+          )
         }
+        if (magicString.hasChanged()) return { code: magicString }
       },
     }
     postPlugins.push(injectPlugin)
