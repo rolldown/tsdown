@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { formatWithOptions } from 'node:util'
+import { formatWithOptions, isDeepStrictEqual } from 'node:util'
 import { createDebug } from 'obug'
 import { x } from 'tinyexec'
 import { fsRemove } from '../../utils/fs.ts'
@@ -149,17 +149,28 @@ function dedupeConfigs<K extends 'publint' | 'attw' | 'exports'>(
   const filtered = configs.filter((config) => config[key])
   if (!filtered.length) return []
 
-  const seen = new Set<any>()
-  const results = filtered.filter((config) => {
-    if (!Object.keys(config[key]).length) {
-      return false
+  const seen = new Set<ResolvedConfig[K]>()
+  const results: ResolvedConfig[] = []
+  for (const config of filtered) {
+    const options = config[key]
+    if (seen.has(options) || !Object.keys(options).length) continue
+    seen.add(options)
+
+    if (
+      key === 'exports' &&
+      results.some(
+        ({ exports }) =>
+          exports &&
+          config.exports &&
+          // Deep equality ignores key order, but an earlier `default` shadows `import`.
+          exports.customExports === config.exports.customExports &&
+          isDeepStrictEqual(exports, config.exports),
+      )
+    ) {
+      continue
     }
-    if (seen.has(config[key])) {
-      return false
-    }
-    seen.add(config[key])
-    return true
-  })
+    results.push(config)
+  }
 
   if (results.length === 0) {
     return [filtered[0]]
