@@ -92,6 +92,44 @@ export default defineConfig({
 
 CSS 文件名默认为 `style.css`，可通过 `css.fileName` 自定义。
 
+## 副作用
+
+`package.json` 的 `sideEffects` 字段告诉打包工具：哪些文件即使没有任何导出被使用，也必须保留。其他文件在未被使用时可以被移除。手写这个列表很容易出错，因为输出文件名、格式或共享 chunk 变化后，列表就会失效。您可以通过 `exports.sideEffects` 让 `tsdown` 自动生成：
+
+```ts
+export default defineConfig({
+  entry: ['src/index.ts', 'src/register.ts'],
+  exports: {
+    sideEffects: ['src/install.ts'],
+  },
+})
+```
+
+如果 `src/register.ts` 导入了 `src/install.ts`，则会生成：
+
+```json [package.json]
+{
+  "sideEffects": ["./dist/register.mjs"]
+}
+```
+
+- `string[]`：源文件或 glob 模式，相对于 `cwd`，不必是入口文件。请列出包含副作用代码的文件；导入它的文件会自动处理。
+- `false`：没有文件具有副作用。
+- 未设置：该字段和构建行为都保持不变。
+
+如果导入一个文件会改变该文件之外的内容，例如设置全局变量或注册插件，它就具有副作用。仅由模块自身使用的状态（例如缓存或 logger）不算副作用。
+
+该选项也作用于 `tsdown` 自身的构建，用于移除输出文件之间多余的导入。未列出的源文件会被视为没有副作用。
+
+> [!WARNING]
+> 如果一个文件只是为了副作用而被导入（`import './install'`），而您没有列出它，它的代码就会从产物中移除。通过 `import()` 加载的文件会保留。
+
+如果将 `treeshake.moduleSideEffects` 设为 `true`（默认值）以外的值，构建时将以它为准，`exports.sideEffects` 只用于生成该字段。
+
+CSS 不需要列出：构建时会保留 CSS，并且所有生成的 CSS 文件都会写入该字段，即使设置为 `false`。但启用 `css.inject` 时，如果使用方的打包工具跳过了唯一导入某个 CSS 文件的文件（例如只重新导出其他文件的入口），该 CSS 仍会被移除。如需保留，请列出导入该 CSS 的源文件，例如 `src/index.ts`。
+
+启用 `exports.devExports` 时，源文件也会被列出，因为 `publishConfig` 无法覆盖 `sideEffects`。
+
 ## 自定义导出
 
 如果您需要对生成的导出字段进行更细致的控制，可以通过 `exports.customExports` 提供一个对象或自定义函数：

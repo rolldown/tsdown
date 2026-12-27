@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { createDebug } from 'obug'
+import { shareSideEffects } from '../features/pkg/side-effects.ts'
 import { isInCI } from '../utils/ci.ts'
 import { createConcurrencyExecutor } from '../utils/general.ts'
 import { globalLogger } from '../utils/logger.ts'
@@ -71,6 +72,7 @@ export async function resolveConfig(
     )
   ).flat()
   debug('resolved configs %O', configs)
+  shareSideEffects(configs)
 
   if (configs.length === 0) {
     throw new Error('No valid configuration found.')

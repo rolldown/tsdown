@@ -55,6 +55,7 @@ export interface ExportsOptions {
   inlinedDependencies?: boolean;
   extensions?: boolean;
   bin?: boolean | string | Record<string, string>;
+  sideEffects?: false | string[];
 }
 export interface InlineConfig extends UserConfig {
   config?: boolean | string;

@@ -3,6 +3,7 @@ import { RE_CSS, RE_DTS, RE_NODE_MODULES } from 'rolldown-plugin-dts/internal'
 import { stripExtname } from '../../utils/fs.ts'
 import { matchPattern, slash, typeAssert } from '../../utils/general.ts'
 import { writeJsonFile } from '../../utils/json.ts'
+import { generateSideEffects, getSideEffects } from './side-effects.ts'
 import type { ResolvedConfig } from '../../config/types.ts'
 import type { ChunksByFormat, RolldownCodeChunk } from '../../utils/chunks.ts'
 import type { Logger } from '../../utils/logger.ts'
@@ -195,6 +196,33 @@ export interface ExportsOptions {
    * @see {@link https://docs.npmjs.com/cli/v11/configuring-npm/package-json#bin | npm documentation for the `bin` field}
    */
   bin?: boolean | string | Record<string, string>
+
+  /**
+   * Declare which source files have side effects. Generates the `sideEffects`
+   * field in `package.json` and removes unneeded imports from the build.
+   *
+   * - *Unset* (default): The field and the build are left as they are.
+   * - `false` or `[]`: No source file has side effects.
+   * - `string[]`: Source files or glob patterns (relative to `cwd`) that have
+   *   side effects. Files that import them are handled automatically. Warns
+   *   for each pattern without a match.
+   *
+   * All other source files are treated as free of side effects: if a file is
+   * only imported for its side effects, the import and its code are removed.
+   * `treeshake.moduleSideEffects` takes precedence in the build, unless it's
+   * `true` (the default).
+   *
+   * Emitted CSS files are always listed in the field. With
+   * {@link ExportsOptions.devExports}, the source files are listed too.
+   *
+   * @example
+   * ```ts
+   * {
+   *   sideEffects: ['src/install.ts', 'src/polyfills/*.ts']
+   * }
+   * ```
+   */
+  sideEffects?: false | string[]
 }
 
 export async function writeExports(
@@ -207,11 +235,18 @@ export async function writeExports(
   const { pkg } = options
   const { publishExports, publishBin, bin, ...generated } =
     await generateExports(pkg, chunks, options, inlinedDeps)
+  const sideEffects = await generateSideEffects(
+    pkg,
+    chunks,
+    options,
+    getSideEffects(options),
+  )
 
   const updatedPkg = {
     ...pkg,
     ...generated,
     ...(bin === undefined ? {} : { bin }),
+    ...(sideEffects === undefined ? {} : { sideEffects }),
     packageJsonPath: undefined,
   }
 

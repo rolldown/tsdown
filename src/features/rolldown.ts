@@ -25,6 +25,7 @@ import { warnCjsPlatform } from './cjs.ts'
 import { DepsPlugin } from './deps.ts'
 import { NodeProtocolPlugin } from './node-protocol.ts'
 import { resolveChunkAddon, resolveChunkFilename } from './output.ts'
+import { getSideEffects, SideEffectsPlugin } from './pkg/side-effects.ts'
 import { ReportPlugin } from './report.ts'
 import { ShebangPlugin } from './shebang.ts'
 import { ShimsPlugin } from './shims.ts'
@@ -292,6 +293,20 @@ async function resolveInputOptions(
     config.inputOptions,
     [format, { cjsDts, config }],
   )
+
+  const sideEffects = getSideEffects(config)
+  if (sideEffects && config.pkg && !cjsDts) {
+    // Checked after merging, as the user's `inputOptions` can set it too.
+    // `true` is Rolldown's default, which reads the generated field.
+    const { treeshake } = inputOptions
+    const { moduleSideEffects = true } =
+      typeof treeshake === 'object' ? treeshake : {}
+    // Runs first, so that other plugins can still change the values
+    inputOptions.plugins = [
+      SideEffectsPlugin(config, sideEffects, moduleSideEffects === true),
+      inputOptions.plugins,
+    ]
+  }
 
   return inputOptions
 }

@@ -10,6 +10,7 @@ import { resolveDepsConfig } from '../features/deps.ts'
 import { resolveEntry } from '../features/entry.ts'
 import { validateSea } from '../features/exe.ts'
 import { hasExportsTypes } from '../features/pkg/exports.ts'
+import { setSideEffects } from '../features/pkg/side-effects.ts'
 import { flattenPlugins } from '../features/plugin.ts'
 import { resolveTarget } from '../features/target.ts'
 import { resolveTsconfig } from '../features/tsconfig.ts'
@@ -205,6 +206,8 @@ async function resolveFormatConfig(
 
   publint = resolveFeatureOption(publint, {})
   attw = resolveFeatureOption(attw, {})
+  const sideEffects =
+    typeof exports === 'object' ? exports.sideEffects : undefined
   exports = resolveFeatureOption(exports, {})
   unused = resolveFeatureOption(unused, {})
   report = resolveFeatureOption(report, {})
@@ -390,6 +393,8 @@ async function resolveFormatConfig(
       format: normalizeFormat(fmt),
     }
   })
+
+  setSideEffects(resolvedConfigs, sideEffects)
 
   // Dispatch `tsdownConfigResolved` hook. Re-flatten from the final plugin
   // list so plugins added during `tsdownConfig` (via fromVite or in-place
