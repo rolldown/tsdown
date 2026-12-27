@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import process from 'node:process'
 import { exec } from 'tinyexec'
 import { describe, expect, test } from 'vitest'
 import { getTestDir, testBuild } from './utils.ts'
@@ -271,6 +272,38 @@ button {
     expect(outputFiles).toContain('style.css')
     expect(fileMap['style.css']).toContain('.mod_btn')
     expect(fileMap['index.mjs']).toContain('mod_btn')
+  })
+
+  test('#942 keeps split entries independent', async (context) => {
+    const { outputDir } = await testBuild({
+      context,
+      files: {
+        'a.ts': `
+          import adapter from './adapter.cjs'
+          export { load } from './shared'
+          console.log(adapter)
+        `,
+        'adapter.cjs': `module.exports = 'entry a loaded'`,
+        'b.ts': `export { load } from './shared'`,
+        'shared.ts': `export const load = () => import('./content')`,
+        'content.ts': `export const value = 'content'`,
+        'c.ts': `import { value } from './content'; console.log(value)`,
+      },
+      options: {
+        entry: ['a.ts', 'b.ts', 'c.ts'],
+        platform: 'neutral',
+        fixedExtension: true,
+      },
+      snapshot: false,
+    })
+    const { stdout } = await exec(
+      process.execPath,
+      [path.join(outputDir, 'c.mjs')],
+      {
+        throwOnError: true,
+      },
+    )
+    expect(stdout.trim()).toBe('content')
   })
 
   test('#1133 composes CSS modules from Vue single-file components', async (context) => {
