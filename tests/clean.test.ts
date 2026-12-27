@@ -1,9 +1,11 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { build } from '../src/index.ts'
 import { fsExists } from '../src/utils/fs.ts'
+import { slash } from '../src/utils/general.ts'
 import { chdir, getTestDir, testBuild, writeFixtures } from './utils.ts'
+import type { UserConfig } from '../src/config/index.ts'
 
 describe('clean', () => {
   test('should clean dist directory by default', async (context) => {
@@ -17,6 +19,7 @@ describe('clean', () => {
     await mkdir(distPath, { recursive: true })
     await writeFile(path.join(distPath, 'old-file.js'), 'old content')
     await writeFile(path.join(distPath, 'old-file.d.ts'), 'old types')
+    await writeFile(path.join(distPath, 'package.json'), '{}')
 
     // Run build with cleanup enabled
     await testBuild({
@@ -36,6 +39,7 @@ describe('clean', () => {
     const oldTypesExists = await fsExists(path.join(distPath, 'old-file.d.ts'))
     expect(oldFileExists).toBe(false)
     expect(oldTypesExists).toBe(false)
+    expect(await fsExists(path.join(distPath, 'package.json'))).toBe(false)
   })
 
   test('should not clean when clean is false', async (context) => {
@@ -158,6 +162,94 @@ describe('clean', () => {
         },
       }),
     ).rejects.toThrow('Cannot clean the current working directory')
+  })
+
+  test.for([
+    ['single format', { clean: ['**/*'] }],
+    [
+      'multiple formats',
+      {
+        format: {
+          esm: { clean: ['dist/old.js'] },
+          cjs: { clean: ['package.json'] },
+        },
+      },
+    ],
+  ] satisfies Array<[string, UserConfig]>)(
+    'keeps project files when clean matches package.json (%s)',
+    async ([, options], context) => {
+      const files = {
+        'src/index.ts': 'export const hello = "world"',
+        'package.json': '{"name":"clean-guard-fixture","type":"module"}',
+        '.git/HEAD': 'ref: refs/heads/main\n',
+        'dist/old.js': 'old content',
+      }
+
+      await expect(
+        testBuild({
+          context,
+          files,
+          options: { entry: 'src/index.ts', ...options },
+          snapshot: false,
+        }),
+      ).rejects.toThrow("this would delete the project's package.json.")
+
+      const testDir = getTestDir(context.task)
+      for (const [file, content] of Object.entries(files)) {
+        expect(await readFile(path.join(testDir, file), 'utf8')).toBe(content)
+      }
+    },
+  )
+
+  test.for([
+    ['a folder enclosing the project', { clean: ['..'] }, '.'],
+    [
+      'the project as its own output directory',
+      { outDir: '.', clean: ['**/*'] },
+      'project/package.json',
+    ],
+  ] satisfies Array<[string, UserConfig, string]>)(
+    'keeps project files when cleanup selects %s',
+    async ([, options, target], context) => {
+      const files = {
+        'project/index.ts': 'export const hello = "world"',
+        'project/package.json': '{"type":"module"}',
+        'project/.git/HEAD': 'ref: refs/heads/main\n',
+        'project/dist/stale.js': 'old output',
+        'keep.txt': 'outside the project',
+      }
+      const testDir = getTestDir(context.task)
+      const cleanPath = slash(path.join(testDir, target))
+
+      await expect(
+        testBuild({ context, cwd: 'project', files, options, snapshot: false }),
+      ).rejects.toThrow(
+        `Cannot clean "${cleanPath}": this would delete the project's package.json. Clean patterns are matched from the project root: "dist/**/*" matches the files in dist, "**/*" the whole project.`,
+      )
+
+      for (const [file, content] of Object.entries(files)) {
+        expect(await readFile(path.join(testDir, file), 'utf8')).toBe(content)
+      }
+    },
+  )
+
+  test('cleans a package directory beside package.json', async (context) => {
+    const manifest = '{"type":"module"}'
+    const { testDir } = await testBuild({
+      context,
+      cwd: 'project',
+      files: {
+        'project/index.ts': 'export const first = true',
+        'project/package.json': manifest,
+        'project/package/old.js': 'old output',
+      },
+      options: { clean: ['package'] },
+      snapshot: false,
+    })
+    expect(await fsExists(path.join(testDir, 'project/package'))).toBe(false)
+    expect(
+      await readFile(path.join(testDir, 'project/package.json'), 'utf8'),
+    ).toBe(manifest)
   })
 
   test('should clean nested directories', async (context) => {
