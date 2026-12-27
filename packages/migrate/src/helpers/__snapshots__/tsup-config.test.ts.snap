@@ -37,7 +37,7 @@ export default defineConfig(options => {
 
 exports[`config imports > adds the type modifier to Options > warnings 1`] = `
 [
-  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, and that \`external\` and \`noExternal\` are moved into \`deps\`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, that \`external\` and \`noExternal\` are moved into \`deps\`, and that patterns in a \`clean\` list start with the output folder. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
 ]
 `;
 
@@ -125,7 +125,7 @@ export default defineConfig([
 
 exports[`deps namespace migrations > moves dependency options in literal array items and warns about a variable > warnings 1`] = `
 [
-  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, and that \`external\` and \`noExternal\` are moved into \`deps\`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+  "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including \`fixedExtension: false\` to keep tsup's file names, that \`external\` and \`noExternal\` are moved into \`deps\`, and that patterns in a \`clean\` list start with the output folder. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
 ]
 `;
 

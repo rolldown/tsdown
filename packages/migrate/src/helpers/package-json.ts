@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import consola from 'consola'
 import { createPatch } from 'diff'
 import { detectIndentation } from '../../../../src/utils/json.ts'
-import { outputDiff, renameKey } from '../utils.ts'
+import { cleanListWarning, outputDiff, RE_CLEAN, renameKey } from '../utils.ts'
 
 // Migrated projects are pinned to the last v0.22.x release, which still
 // accepts deprecated tsup-compatible options (with warnings). Users should
@@ -51,7 +51,14 @@ export async function migratePackageJson(dryRun?: boolean): Promise<boolean> {
   if (pkg.tsup) {
     consola.info('Migrating `tsup` field in package.json to `tsdown`.')
     found = true
+    const tsupOptions: { clean?: unknown } | { clean?: unknown }[] = pkg.tsup
     pkg = renameKey(pkg, 'tsup', 'tsdown')
+    for (const config of [tsupOptions].flat()) {
+      if (pkg.tsdown !== tsupOptions || !Array.isArray(config?.clean)) continue
+      const clean = config.clean.every((v) => RE_CLEAN.test(JSON.stringify(v)))
+      if (!clean) consola.warn(cleanListWarning(JSON.stringify(config.clean)))
+      config.clean = clean
+    }
   }
 
   if (!found) {

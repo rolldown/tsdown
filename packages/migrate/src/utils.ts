@@ -29,3 +29,7 @@ export function outputDiff(text: string): void {
     console.info(color(line))
   }
 }
+
+export const RE_CLEAN: RegExp = /^(['"])(?!!|\.\.)(?:(?!\1)[^\\])*\1$/
+export const cleanListWarning = (list?: string): string =>
+  `${list === undefined ? 'If `clean` can be a list here, check it before you build.' : `Replaced \`clean: ${list}\` with \`clean: false\`.`} tsup matches patterns in \`outDir\`. tsdown matches from \`cwd\`, which defaults to the project directory, so a list can delete source files. To use a list in tsdown, include the output folder in the patterns, for example \`['dist/**/*', '!dist/styles.css']\`.`
