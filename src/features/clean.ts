@@ -33,9 +33,15 @@ export async function cleanOutDir(configs: ResolvedConfig[]): Promise<void> {
     })
 
     const normalizedOutDir = config.outDir.replace(RE_LAST_SLASH, '')
+    const manifest = config.pkg && `${slash(config.pkg.packageJsonPath)}/`
     for (const file of files) {
       const normalizedFile = file.replace(RE_LAST_SLASH, '')
       if (normalizedFile !== normalizedOutDir) {
+        if (manifest?.startsWith(`${normalizedFile}/`)) {
+          throw new Error(
+            `Cannot clean "${normalizedFile}": this would delete the project's package.json. Clean patterns are matched from the project root: "dist/**/*" matches the files in dist, "**/*" the whole project.`,
+          )
+        }
         removes.add(file)
       }
     }
