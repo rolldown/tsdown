@@ -10,6 +10,7 @@ import { resolveDepsConfig } from '../features/deps.ts'
 import { resolveEntry } from '../features/entry.ts'
 import { validateSea } from '../features/exe.ts'
 import { hasExportsTypes } from '../features/pkg/exports.ts'
+import { resolveSideEffects } from '../features/pkg/side-effects.ts'
 import { flattenPlugins } from '../features/plugin.ts'
 import { resolveTarget } from '../features/target.ts'
 import { resolveTsconfig } from '../features/tsconfig.ts'
@@ -205,6 +206,7 @@ async function resolveFormatConfig(
 
   publint = resolveFeatureOption(publint, {})
   attw = resolveFeatureOption(attw, {})
+  const sideEffects = resolveSideEffects(exports, cwd, pkg)
   exports = resolveFeatureOption(exports, {})
   unused = resolveFeatureOption(unused, {})
   report = resolveFeatureOption(report, {})
@@ -361,6 +363,7 @@ async function resolveFormatConfig(
     root: resolvedRoot,
     runBuild,
     shims,
+    sideEffects,
     sourcemap,
     target,
     treeshake,

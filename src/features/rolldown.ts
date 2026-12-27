@@ -25,6 +25,7 @@ import { warnCjsPlatform } from './cjs.ts'
 import { DepsPlugin } from './deps.ts'
 import { NodeProtocolPlugin } from './node-protocol.ts'
 import { resolveChunkAddon, resolveChunkFilename } from './output.ts'
+import { SideEffectsPlugin } from './pkg/side-effects.ts'
 import { ReportPlugin } from './report.ts'
 import { ShebangPlugin } from './shebang.ts'
 import { ShimsPlugin } from './shims.ts'
@@ -116,6 +117,11 @@ async function resolveInputOptions(
   const isSuppressed = createSuppressWarnings(logger.options?.suppressWarnings)
 
   const plugins: RolldownPluginOption = []
+
+  // Runs first, so that other plugins can still change `moduleSideEffects`
+  if (config.sideEffects && config.pkg && !cjsDts) {
+    plugins.push(SideEffectsPlugin(config.sideEffects, config.pkg, bundle))
+  }
 
   if (nodeProtocol) {
     plugins.push(NodeProtocolPlugin(nodeProtocol))

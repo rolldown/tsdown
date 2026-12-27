@@ -189,6 +189,41 @@ export default defineConfig({
 }
 ```
 
+## Side Effects
+
+Generate `package.json#sideEffects` from source files so consumers' bundlers know which files to keep when their exports are unused:
+
+```ts
+export default defineConfig({
+  entry: ['src/index.ts', 'src/register.ts'],
+  exports: {
+    sideEffects: ['src/install.ts'],
+  },
+})
+```
+
+If `src/register.ts` imports `src/install.ts`:
+
+**Generated:**
+```json
+{
+  "sideEffects": ["./dist/register.mjs"]
+}
+```
+
+| Value | Behavior |
+| --- | --- |
+| _(not set)_ | Leaves the `sideEffects` field and the build unchanged. |
+| `false` | No source file has side effects. |
+| `string[]` | Source files or globs relative to `cwd` (need not be entries). Warns if a pattern has no match. |
+
+- **Output mapping:** Converts listed source files to ESM and CJS outputs that contain or statically import them (including hashed shared chunks), plus all emitted CSS files (even with `false`). List only the file with the side effect (e.g. sets a global, registers a plugin), not importers or internal-only state (e.g. a cache or logger).
+- **Build effect:** Unlisted source files are treated as side-effect-free during tsdown's own build, stripping unneeded imports like `import './chunk.mjs'`. Dependencies are not affected.
+- **Warning:** A file imported only for side effects (`import './install'`) is removed from the output if not listed. Dynamic `import()` targets and CSS are kept.
+- **`treeshake.moduleSideEffects`:** Any value other than `true` (default) takes precedence in the build; `exports.sideEffects` then only generates the `package.json` field.
+- **`css.inject`:** A consumer's bundler can still drop a CSS file if it skips the only file importing it (e.g. a re-export-only entry). List the source file that imports the CSS (e.g. `src/index.ts`) to keep it.
+- **`exports.devExports`:** Source files are also listed in `sideEffects`, because `publishConfig` cannot override `sideEffects`.
+
 ## Custom Exports
 
 Add custom export mappings:
