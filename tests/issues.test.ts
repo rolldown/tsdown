@@ -329,6 +329,7 @@ $color: red;
     expect(js).toContain('mod_btn mod_reset')
     expect(js).toContain('mod_plain mod_reset')
     expect(css).toMatch(/\.mod_reset\s*\{\s*border: 0;/)
+    expect(css.match(/\.mod_reset\b/g)).toHaveLength(1)
   })
 
   test.for(['lightningcss', 'postcss'] as const)(
