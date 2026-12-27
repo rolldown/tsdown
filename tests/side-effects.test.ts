@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, test, vi, type TestContext } from 'vitest'
 import { build, type InlineConfig, type UserConfig } from '../src/index.ts'
+import { slash } from '../src/utils/general.ts'
 import { createLogger } from '../src/utils/logger.ts'
 import { writeFixtures } from './utils.ts'
 import type { RolldownChunk } from '../src/utils/chunks.ts'
@@ -202,7 +203,7 @@ describe('exports.sideEffects', () => {
         expect(code.includes(`.css'`) || code.includes(`.css"`)).toBe(true)
         expect(await readSideEffects()).toEqual(
           pickCss(first)
-            .map(([file]) => `./${path.relative(testDir, file)}`)
+            .map(([file]) => `./${slash(path.relative(testDir, file))}`)
             .toSorted(),
         )
         expect(await run({ ...options, exports: { sideEffects } })).toEqual(
