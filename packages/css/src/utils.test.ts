@@ -23,17 +23,57 @@ describe('toCssFileName', () => {
 
 describe('hoistImports', () => {
   test('keeps the order of imports and layer statements across blocks', () => {
-    const head = '@charset "utf-8";@layer a,b;@import "first";'
-    const nested = '@layer b,c;@import "second" layer(c);'
+    const head = '@charset "utf-8";@layer a,b;'
+    const nested = '@layer b,c;'
+    const imports = ['@import "first";', '@import "second" layer(c);']
     const rules = '@layer a{.a{color:red}}'
-    expect(hoistImports(`${head}${rules}${nested}.b{}@import "third";`)).toBe(
-      `${head}${nested}@import "third";${rules}.b{}`,
-    )
+    expect(
+      hoistImports(
+        `${head}${imports[0]}${rules}${nested}${imports[1]}.b{}@import "third";`,
+      ),
+    ).toBe(`${head}${nested}${imports.join('')}@import "third";${rules}.b{}`)
   })
 
   test('ignores apparent rule boundaries in strings and comments', () => {
     const css = `@import "first";.a{content:"}@import 'text';"}/*! }@import "comment"; */`
     expect(hoistImports(css)).toBe(css)
+  })
+
+  test.each([
+    ['@import "x" layer(a);', 'a'],
+    [`@import 'x' layer(a);`, 'a'],
+    ['@import url(x) layer(a);', 'a'],
+    ['@import url( "x" ) layer( a );', 'a'],
+    [`@import url('x')layer(a);`, 'a'],
+    ['@IMPORT URL(x) LAYER(A);', 'A'],
+    ['@import "x" layer(a.b) supports(display: grid) print;', 'a.b'],
+    [String.raw`@import "x" layer(a\));`, String.raw`a\)`],
+    ['/* @import "y" layer(b); */ @import "x" layer(a);', 'a'],
+    ['@import/* ) */"x"/* layer(b) */layer(/* ) */a/* b */)/* c */;', 'a'],
+    ['@import "layer(b)" layer(a);', 'a'],
+    [String.raw`@import url(x?layer\(b\)) layer(a);`, 'a'],
+  ])('declares the layer of %s', (rule, layer) => {
+    expect(hoistImports(`${rule}@layer z;@import "last";`)).toBe(
+      `@layer ${layer};\n@layer z;${rule}@import "last";`,
+    )
+  })
+
+  test.each([
+    '@import "x";',
+    '@import "x" layer;',
+    '@import "x" layer print;',
+    '@import "x" layer( );',
+    '@import "x layer(b)";',
+    `@import 'x" layer(b)';`,
+    '@import url("x layer(b)");',
+    String.raw`@import url(layer\(b\));`,
+    '@import "x" /* layer(b) */;',
+    '/* "x" layer(b) */ @import "x";',
+    '@import "x" supports(selector(layer(b)));',
+  ])('declares no layer for %s', (rule) => {
+    expect(hoistImports(`${rule}@layer z;@import "last";`)).toBe(
+      `@layer z;${rule}@import "last";`,
+    )
   })
 })
 
@@ -60,6 +100,31 @@ describe('hoistImports with joinCss', () => {
       '@layer a, b;\n@import "a.css" layer(b);\n.a {}\n.b {}\n',
     ],
     [
+      'imports above the `@layer` statements between them',
+      [
+        '@import "a.css" layer(a);\n.a {}\n',
+        '@layer reset, b;\n@import "b.css" layer(b);\n.b {}\n',
+      ],
+      '@layer a;\n@layer reset, b;\n@import "a.css" layer(a);\n@import "b.css" layer(b);\n.a {}\n.b {}\n',
+    ],
+    [
+      'multiple `@layer` statements in the order of the layers',
+      [
+        '@import "a.css" layer(a);\n@import "b.css" layer(b);\n@import "a2.css" layer(a);\n',
+        '@layer c;\n@layer d;\n@import "e.css" layer(e);\n',
+        '@layer f;\n@import "g.css" layer(g);\n',
+      ],
+      '@layer a, b;\n@layer c;\n@layer d;\n@layer e;\n@layer f;\n@import "a.css" layer(a);\n@import "b.css" layer(b);\n@import "a2.css" layer(a);\n@import "e.css" layer(e);\n@import "g.css" layer(g);\n',
+    ],
+    [
+      'imports but not the `@layer` statements after the last one',
+      [
+        '@import "a.css" layer(a);\n@layer b;\n.a {}\n',
+        '@import "c.css" layer(b);\n@layer d;\n.b {}\n@layer e;\n',
+      ],
+      '@layer a;\n@layer b;\n@import "a.css" layer(a);\n@import "c.css" layer(b);\n@layer d;\n.a {}\n.b {}\n@layer e;\n',
+    ],
+    [
       'imports with semicolons in quotes and `url()`',
       ['.a {}\n', '@import url(a\\);b);\n@import "a;b";\n.b {}\n'],
       '@import url(a\\);b);\n@import "a;b";\n.a {}\n.b {}\n',
@@ -79,6 +144,7 @@ describe('hoistImports with joinCss', () => {
     ],
   ])('hoists %s', (_, codes, expected) => {
     expect(hoistImports(joinCss(codes))).toBe(expected)
+    expect(hoistImports(expected)).toBe(expected)
   })
 
   test.each([

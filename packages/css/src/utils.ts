@@ -55,6 +55,46 @@ const RE_CSS_TOKEN =
   /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\burl\(\s*(?!["'\s])(?:[^)\\]|\\[\s\S])*\)|\\[\s\S]|[{}();]/gi
 const RE_HOISTED = /@(?:charset|import)\b/i
 const RE_LEADING_AT_RULE = /^(?:\s|\/\*[\s\S]*?\*\/)*@(charset|import|layer)\b/i
+const RE_COMMENT_OR_TEXT = /^(?:\/\*|["']|url\()/i
+// Expects `maskText` output
+const RE_IMPORT_LAYER =
+  /^\s*@import\s*(?:""|url\(\s*""\s*\))\s*layer\(\s*((?:[^\s)\\]|\\.)+)\s*\)/i
+
+/** Blank out comments, strings and URLs, as they can contain any syntax. */
+function maskText(rule: string): string {
+  return rule.replaceAll(RE_CSS_TOKEN, (token) => {
+    if (!RE_COMMENT_OR_TEXT.test(token)) return token
+    return token[0] === '/' ? ' ' : '""'
+  })
+}
+
+/**
+ * An `@import` after an `@import` and a `@layer` statement is invalid, so move
+ * the `@layer` statements before the first `@import`. The first occurrence of a
+ * layer defines its order, so declare the layers of the skipped imports first.
+ */
+function joinStatements(rules: string[]): string {
+  let layers = ''
+  let imports = ''
+  let pending = ''
+  const skipped = new Set<string>()
+  for (const rule of rules) {
+    if (RE_LEADING_AT_RULE.exec(rule)![1].toLowerCase() === 'layer') {
+      pending += rule
+      continue
+    }
+    if (pending) {
+      if (skipped.size) layers += `@layer ${[...skipped].join(', ')};\n`
+      layers += pending
+      pending = ''
+      skipped.clear()
+    }
+    imports += rule
+    const layer = RE_IMPORT_LAYER.exec(maskText(rule))?.[1]
+    if (layer) skipped.add(layer)
+  }
+  return layers + imports + pending
+}
 
 /**
  * Browsers ignore `@import` after other rules, so move them to the top when
@@ -66,15 +106,15 @@ export function hoistImports(css: string): string {
   if (!RE_HOISTED.test(css)) return css
 
   let charset = ''
-  let head = ''
+  const head: string[] = []
   let body = ''
   // Adjacent `@import` and `@layer` statements
-  let statements = ''
+  let statements: string[] = []
   let hasImport = false
   const flush = () => {
-    if (hasImport || !body) head += statements
-    else body += statements
-    statements = ''
+    if (hasImport || !body) head.push(...statements)
+    else body += statements.join('')
+    statements = []
     hasImport = false
   }
 
@@ -95,7 +135,7 @@ export function hoistImports(css: string): string {
     if (name === 'charset') {
       charset ||= rule
     } else if (name) {
-      statements += rule
+      statements.push(rule)
       hasImport ||= name === 'import'
     } else {
       flush()
@@ -104,7 +144,7 @@ export function hoistImports(css: string): string {
   }
   flush()
 
-  return charset + head + body + css.slice(start)
+  return charset + joinStatements(head) + body + css.slice(start)
 }
 
 const RE_MISSING_SEMICOLON = /(?<=[^\s;}/])\s*$/

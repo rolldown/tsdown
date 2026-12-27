@@ -1580,6 +1580,26 @@ describe('css', () => {
       },
     )
 
+    test.for([true, false])(
+      'external imports are not separated by layer statements with minify=%s',
+      async (minify, context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: {
+            'index.ts': `import './a.css'; import './b.css'`,
+            'a.css': `@import "my-lib/a.css" layer(a);\n.a { color: red }`,
+            'b.css': `@layer reset, b;\n@import "my-lib/b.css" layer(b);\n.b { color: red }`,
+          },
+          options: {
+            css: { minify, neverBundle: /^my-lib\// },
+          },
+        })
+        expect(fileMap['style.css']).toMatch(
+          /^@layer a[;,]\s*(?:@layer )?reset,\s*b;\s*@import "my-lib\/a\.css" layer\(a\);\s*@import "my-lib\/b\.css" layer\(b\);\s*\.a/,
+        )
+      },
+    )
+
     test.for([
       [
         '?inline css',
