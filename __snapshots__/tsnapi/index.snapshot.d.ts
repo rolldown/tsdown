@@ -119,6 +119,7 @@ export interface TsdownBundle extends AsyncDisposable {
   chunks: RolldownChunk[];
   config: ResolvedConfig;
   inlinedDeps: Map<string, Set<string>>;
+  sideEffectSources: string[];
 }
 export interface TsdownHandle {
   bundles: TsdownBundle[];
@@ -252,6 +253,7 @@ export type ResolvedConfig = Overwrite<MarkPartial<Omit<UserConfig, "workspace" 
   report: false | ReportOptions;
   tsconfig: false | string;
   exports: false | ExportsOptions;
+  sideEffects?: string[];
   devtools: false | DevtoolsOptions;
   publint: false | PublintOptions;
   attw: false | AttwOptions;

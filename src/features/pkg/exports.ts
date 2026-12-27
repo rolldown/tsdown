@@ -3,7 +3,7 @@ import { RE_CSS, RE_DTS, RE_NODE_MODULES } from 'rolldown-plugin-dts/internal'
 import { stripExtname } from '../../utils/fs.ts'
 import { matchPattern, slash, typeAssert } from '../../utils/general.ts'
 import { writeJsonFile } from '../../utils/json.ts'
-import { generateSideEffects, getSideEffects } from './side-effects.ts'
+import { generateSideEffects } from './side-effects.ts'
 import type { ResolvedConfig } from '../../config/types.ts'
 import type { ChunksByFormat, RolldownCodeChunk } from '../../utils/chunks.ts'
 import type { Logger } from '../../utils/logger.ts'
@@ -229,6 +229,7 @@ export async function writeExports(
   options: ResolvedConfig,
   chunks: ChunksByFormat,
   inlinedDeps?: Record<string, string | string[]>,
+  sideEffectSources?: string[],
 ): Promise<void> {
   typeAssert(options.pkg)
 
@@ -239,7 +240,7 @@ export async function writeExports(
     pkg,
     chunks,
     options,
-    getSideEffects(options),
+    sideEffectSources,
   )
 
   const updatedPkg = {

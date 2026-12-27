@@ -788,6 +788,13 @@ export type ResolvedConfig = Overwrite<
     report: false | ReportOptions
     tsconfig: false | string
     exports: false | ExportsOptions
+    /**
+     * Patterns of `exports.sideEffects`, relative to the package root and
+     * shared by all configs of the package. Separate from `exports`, which is
+     * `false` if it's disabled in the current environment (e.g. `ci-only`),
+     * while the build must stay the same.
+     */
+    sideEffects?: string[]
     devtools: false | DevtoolsOptions
     publint: false | PublintOptions
     attw: false | AttwOptions

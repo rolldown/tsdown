@@ -8,6 +8,8 @@ export interface TsdownBundle extends AsyncDisposable {
   chunks: RolldownChunk[]
   config: ResolvedConfig
   inlinedDeps: Map<string, Set<string>>
+  /** Source files with side effects, for `exports.devExports` */
+  sideEffectSources: string[]
 }
 export interface TsdownHandle {
   bundles: TsdownBundle[]

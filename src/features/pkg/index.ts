@@ -87,7 +87,12 @@ export async function bundleDone(
       chunks[bundle.config.format]!.push(...bundle.chunks)
     }
 
-    await writeExports(exportsConfigs[0], chunks, inlinedDeps)
+    await writeExports(
+      exportsConfigs[0],
+      chunks,
+      inlinedDeps,
+      exportsBundles.flatMap((bundle) => bundle.sideEffectSources),
+    )
   }
 
   const publintConfigs = dedupeConfigs(configs, 'publint')

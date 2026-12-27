@@ -204,6 +204,7 @@ async function buildSingle(
     chunks,
     config,
     inlinedDeps: new Map(),
+    sideEffectSources: [],
     async [Symbol.asyncDispose]() {
       debouncedPostBuild.cancel()
       ab?.abort()

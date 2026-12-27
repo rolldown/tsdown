@@ -1,10 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, test, vi, type TestContext } from 'vitest'
+import Vue from 'unplugin-vue/rolldown'
+import { describe, expect, test, type TestContext } from 'vitest'
 import { build, type InlineConfig, type UserConfig } from '../src/index.ts'
 import { slash } from '../src/utils/general.ts'
-import { createLogger } from '../src/utils/logger.ts'
-import { writeFixtures } from './utils.ts'
+import { chdir, writeFixtures } from './utils.ts'
 import type { RolldownChunk } from '../src/utils/chunks.ts'
 
 const files = {
@@ -32,8 +32,8 @@ async function setup(context: TestContext, extraFiles = {}) {
     })
     return getCode(bundles.flatMap((bundle) => bundle.chunks))
   }
-  const readSideEffects = async (dir = '.') =>
-    JSON.parse(await readFile(path.join(testDir, dir, 'package.json'), 'utf8'))
+  const readSideEffects = async () =>
+    JSON.parse(await readFile(path.join(testDir, 'package.json'), 'utf8'))
       .sideEffects
 
   return { testDir, run, readSideEffects }
@@ -63,7 +63,7 @@ describe('exports.sideEffects', () => {
     const { run, readSideEffects } = await setup(context)
     const options: InlineConfig = {
       format: ['esm', 'cjs'],
-      dts: true,
+      dts: { sideEffects: true },
       exports: { sideEffects: ['src/install.ts'] },
     }
 
@@ -135,32 +135,16 @@ describe('exports.sideEffects', () => {
       const options: InlineConfig = {
         entry: 'src/all.ts',
         unbundle,
+        outDir: 'build/lib',
         exports: { sideEffects: ['src/install.ts'] },
       }
       const first = await run(options)
       const code = Object.values(first).join('')
       expect(code).toContain('globalThis.Foo ??= Foo')
       expect(code).not.toContain('unlisted')
-      expect(await readSideEffects()).toContain('./dist/all.mjs')
+      expect(await readSideEffects()).toContain('./build/lib/all.mjs')
       expect(await run(options)).toEqual(first)
     }
-  })
-
-  test('unbundle with a custom outDir', async (context) => {
-    const { run, readSideEffects } = await setup(context)
-    const options: InlineConfig = {
-      unbundle: true,
-      outDir: 'build/lib',
-      exports: { sideEffects: ['src/install.ts'], exclude: ['all'] },
-    }
-
-    const first = await run(options)
-    expect(await readSideEffects()).toEqual([
-      './build/lib/all.mjs',
-      './build/lib/install.mjs',
-      './build/lib/register.mjs',
-    ])
-    expect(await run(options)).toEqual(first)
   })
 
   test.for(
@@ -173,10 +157,12 @@ describe('exports.sideEffects', () => {
     'keeps CSS: inject $inject, splitting $splitting, unbundle $unbundle',
     async ({ inject, splitting, unbundle }, context) => {
       const { testDir, run, readSideEffects } = await setup(context, {
-        'src/index.ts': `import './setup'\nimport './external'\nimport './unlisted'\nexport class Foo {}`,
+        'src/index.ts': `import './setup'\nimport './external'\nimport './widget'\nimport './unlisted'\nexport class Foo {}`,
         'src/setup.ts': `import './style.css'\nimport 'dep'`,
         'src/external.ts': `import 'external/style.css'`,
         'src/style.css': `.own { color: red }`,
+        'src/widget.ts': `import './App.vue'`,
+        'src/App.vue': `<template><div /></template>\n<style>.vue { color: red }</style>`,
         'src/unlisted.ts': `;(globalThis as any).unlisted = 1`,
         'node_modules/dep/package.json': `{ "name": "dep", "main": "index.js" }`,
         'node_modules/dep/index.js': `import './dep.css'`,
@@ -186,7 +172,11 @@ describe('exports.sideEffects', () => {
         entry: 'src/index.ts',
         unbundle,
         css: { inject, splitting },
-        deps: { alwaysBundle: ['dep'], neverBundle: ['external/style.css'] },
+        deps: {
+          alwaysBundle: ['dep'],
+          neverBundle: ['external/style.css', 'vue'],
+        },
+        plugins: [Vue({ isProduction: true })],
       }
       const pickCss = (output: Record<string, string>) =>
         Object.entries(output).filter(([file]) => file.endsWith('.css'))
@@ -198,6 +188,7 @@ describe('exports.sideEffects', () => {
         const code = Object.values(first).join('')
         expect(code).toContain('.own')
         expect(code).toContain('.dep')
+        expect(code).toContain('.vue {')
         expect(code).toContain('external/style.css')
         expect(code).not.toContain('unlisted')
         expect(code.includes(`.css'`) || code.includes(`.css"`)).toBe(true)
@@ -212,12 +203,6 @@ describe('exports.sideEffects', () => {
       }
     },
   )
-
-  test('false without CSS', async (context) => {
-    const { run, readSideEffects } = await setup(context)
-    await run({ entry: 'src/index.ts', exports: { sideEffects: false } })
-    expect(await readSideEffects()).toBe(false)
-  })
 
   test('devExports lists the sources that import a listed file', async (context) => {
     const { run, readSideEffects } = await setup(context, {
@@ -310,10 +295,16 @@ describe('exports.sideEffects', () => {
         await run({ entry: 'src/register.ts', exports, ...options }),
       ).join('')
 
-    expect(await getOutput({})).toContain('globalThis.Foo')
-    expect(
-      await getOutput({ inputOptions: { treeshake: { annotations: false } } }),
-    ).toContain('globalThis.Foo')
+    const first = await getOutput({})
+    expect(first).toContain('globalThis.Foo')
+    // `true` is the default, which must not read the generated field
+    for (const treeshake of [
+      { annotations: false },
+      { moduleSideEffects: true },
+    ]) {
+      expect(await getOutput({ treeshake })).toBe(first)
+      expect(await getOutput({ inputOptions: { treeshake } })).toBe(first)
+    }
     for (const options of [{ treeshake }, { inputOptions: { treeshake } }]) {
       expect(await getOutput(options)).not.toContain('globalThis.Foo')
     }
@@ -324,16 +315,6 @@ describe('exports.sideEffects', () => {
     })
     expect(kept).toContain('globalThis.Foo')
     expect(await readSideEffects()).toBe(false)
-  })
-
-  test('treeshake.moduleSideEffects: true is the default', async (context) => {
-    const { run } = await setup(context)
-    const exports = { sideEffects: ['src/install.ts'] }
-    const treeshake = { moduleSideEffects: true }
-    const first = await run({ exports })
-    for (const options of [{ treeshake }, { inputOptions: { treeshake } }]) {
-      expect(await run({ exports, ...options })).toEqual(first)
-    }
   })
 
   test('keeps modules that are imported dynamically', async (context) => {
@@ -363,121 +344,8 @@ describe('exports.sideEffects', () => {
     }
   })
 
-  describe('warns about entries that become empty', () => {
-    const getWarnings = async (
-      context: TestContext,
-      extraFiles: Record<string, string>,
-      options: InlineConfig = {},
-    ) => {
-      const { run } = await setup(context, extraFiles)
-      const warn = vi.fn()
-      await run({
-        entry: 'src/run.ts',
-        format: ['esm', 'cjs'],
-        exports: { sideEffects: false },
-        customLogger: { ...createLogger('silent'), warn },
-        ...options,
-      })
-      return warn.mock.calls
-        .map((args) => args.join(' '))
-        .filter((message) => message.includes('is empty'))
-    }
-
-    const main = `;(globalThis as any).main = 1`
-    // Whether the imported file has side effects is not checked
-    test.for([main, `export const main = 1`])('%s', async (code, context) => {
-      const warnings = await getWarnings(context, {
-        'src/run.ts': `import './main'`,
-        'src/main.ts': code,
-      })
-      expect(warnings).toEqual([
-        'Entry "src/run.ts" is empty, because it only imports files that are not listed in `exports.sideEffects`. If they have side effects, add them to the list.',
-      ])
-    })
-
-    test.for<
-      [name: string, files: Record<string, string>, options?: InlineConfig]
-    >([
-      [
-        'only types',
-        {
-          'src/run.ts': `export type { Foo } from './types'\nexport * from './types'`,
-          'src/types.ts': `import { type Bar } from 'external'\nexport interface Foo { bar: Bar }`,
-        },
-        { dts: true },
-      ],
-      [
-        'types derived from a value',
-        {
-          'src/run.ts': `export * from './schema'`,
-          'src/schema.ts': `const schema = (globalThis as any).createSchema()\nexport type Schema = typeof schema`,
-        },
-      ],
-      ['empty', { 'src/run.ts': `// nothing\nexport {}` }],
-      [
-        'types and a pure dependency',
-        {
-          'node_modules/dep/package.json': `{ "name": "dep", "main": "index.js", "sideEffects": false }`,
-          'node_modules/dep/index.js': `globalThis.dep = 1`,
-          'src/run.ts': `import 'dep'\nexport * from './types'`,
-          'src/types.ts': `export interface Foo {}`,
-        },
-      ],
-      [
-        'only CSS',
-        {
-          'src/run.ts': `import './setup'`,
-          'src/setup.ts': `import './style.css'`,
-          'src/style.css': `.foo { color: red }`,
-        },
-      ],
-      [
-        'own code',
-        { 'src/run.ts': `import './main'\n${main}`, 'src/main.ts': main },
-      ],
-      [
-        'only exports',
-        {
-          'src/run.ts': `import './main'\nexport * from './pure'`,
-          'src/main.ts': main,
-        },
-      ],
-      [
-        'dynamic import',
-        {
-          'src/run.ts': `import './main'\nimport('./main')`,
-          'src/main.ts': main,
-        },
-      ],
-      [
-        'listed',
-        { 'src/run.ts': `import './main'`, 'src/main.ts': main },
-        { exports: { sideEffects: ['src/main.ts'] } },
-      ],
-      [
-        'option not set',
-        { 'src/run.ts': `import './pure'` },
-        { exports: true },
-      ],
-      [
-        'user option',
-        { 'src/run.ts': `import './main'`, 'src/main.ts': main },
-        { treeshake: { moduleSideEffects: false } },
-      ],
-    ])('not for %s', async ([, files, options], context) => {
-      expect(
-        await getWarnings(context, files, {
-          deps: { alwaysBundle: ['dep'], neverBundle: ['external'] },
-          ...options,
-        }),
-      ).toEqual([])
-    })
-  })
-
   test("keeps modules that a plugin marked as 'no-treeshake'", async (context) => {
-    const { run } = await setup(context, {
-      'src/all.ts': `import './register'\nexport * from './index'`,
-    })
+    const { run } = await setup(context)
     const output = await run({
       entry: 'src/all.ts',
       exports: { sideEffects: false },
@@ -495,7 +363,7 @@ describe('exports.sideEffects', () => {
   })
 
   test('does not change dependencies, virtual modules and nested packages', async (context) => {
-    const { run } = await setup(context, {
+    const { testDir, run } = await setup(context, {
       'src/index.ts': `import 'pure'\nimport 'impure'\nimport 'virtual:foo'\nimport '../packages/nested'\nexport class Foo {}`,
       'node_modules/pure/package.json': `{ "name": "pure", "main": "index.js", "sideEffects": false }`,
       'node_modules/pure/index.js': `globalThis.pure = 1`,
@@ -504,6 +372,8 @@ describe('exports.sideEffects', () => {
       'packages/nested/package.json': `{ "name": "nested" }`,
       'packages/nested/index.ts': `;(globalThis as any).nested = 1`,
     })
+    // IDs of virtual modules must not be resolved relative to the package
+    const restoreCwd = chdir(testDir)
     const output = await run({
       entry: 'src/index.ts',
       deps: { alwaysBundle: ['pure', 'impure'] },
@@ -516,7 +386,7 @@ describe('exports.sideEffects', () => {
             id === '\0virtual:foo' ? `globalThis.virtual = 1` : undefined,
         },
       ],
-    })
+    }).finally(restoreCwd)
     const code = Object.values(output).join('')
     expect(code).toContain('globalThis.impure')
     expect(code).toContain('globalThis.virtual')

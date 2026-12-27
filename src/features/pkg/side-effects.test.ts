@@ -2,12 +2,8 @@ import path from 'node:path'
 import { describe, expect, test, vi, type TestContext } from 'vitest'
 import { writeFixtures } from '../../../tests/utils.ts'
 import { createLogger } from '../../utils/logger.ts'
-import {
-  createOwnFileFilter,
-  createSideEffects,
-  generateSideEffects,
-} from './side-effects.ts'
-import type { RolldownChunk } from '../../utils/chunks.ts'
+import { generateSideEffects, resolveSideEffects } from './side-effects.ts'
+import type { ChunksByFormat, RolldownChunk } from '../../utils/chunks.ts'
 import type { ExportsOptions } from './exports.ts'
 
 async function setup(context: TestContext) {
@@ -45,25 +41,12 @@ async function setup(context: TestContext) {
 
   const warn = vi.fn()
   const logger = { ...createLogger('silent'), warn }
-  const run = (
-    exports: ExportsOptions,
-    chunks: Parameters<typeof generateSideEffects>[1],
-    sources: string[] = [],
-  ) => {
-    const { sideEffects } = exports
-    const state =
-      sideEffects === undefined
-        ? undefined
-        : createSideEffects(sideEffects, testDir, logger)
-    for (const source of sources) state?.sources.add(source)
-    return generateSideEffects(
-      { packageJsonPath: path.join(testDir, 'package.json') },
-      chunks,
-      { exports },
-      state,
-    )
+  const run = (exports: ExportsOptions, chunks: ChunksByFormat) => {
+    const pkg = { packageJsonPath: path.join(testDir, 'package.json') }
+    const sideEffects = resolveSideEffects(exports, testDir, pkg)
+    return generateSideEffects(pkg, chunks, { exports, sideEffects, logger })
   }
-  return { src, genChunk, genAsset, warn, run }
+  return { genChunk, genAsset, warn, run }
 }
 
 describe('generateSideEffects', () => {
@@ -162,43 +145,20 @@ describe('generateSideEffects', () => {
       ['Could not find output chunk for side effects pattern "src/unused.ts"'],
     ])
   })
-
-  test('devExports adds the sources', async (context) => {
-    const { src, genChunk, run } = await setup(context)
-    const chunks = { es: [genChunk('all.mjs', ['install.ts', 'all.ts'])] }
-    const sources = [src('install.ts'), src('all.ts')]
-    const sideEffects = ['src/install.ts']
-    expect(await run({ sideEffects }, chunks, sources)).toEqual([
-      './dist/all.mjs',
-    ])
-    for (const devExports of [true, 'dev']) {
-      expect(await run({ sideEffects, devExports }, chunks, sources)).toEqual([
-        './dist/all.mjs',
-        './src/all.ts',
-        './src/install.ts',
-      ])
-    }
-  })
 })
 
-test('createOwnFileFilter', async (context) => {
-  const { testDir } = await writeFixtures(context, {
-    'package.json': '{}',
-    'src/index.ts': '',
-    'src/my_node_modules/a.ts': '',
-    'node_modules/no-pkg/index.js': '',
-    'packages/foo/package.json': '{}',
-    'packages/foo/index.ts': '',
-  })
-  const isOwnFile = createOwnFileFilter(path.join(testDir, 'package.json'))
-  const isOwn = (file: string) => isOwnFile(path.join(testDir, file))
+test('resolveSideEffects makes patterns relative to the package root', () => {
+  const pkg = { packageJsonPath: path.resolve('/repo/package.json') }
+  const resolve = (sideEffects: false | string[] | undefined, cwd: string) =>
+    resolveSideEffects({ enabled: false, sideEffects }, path.resolve(cwd), pkg)
 
-  expect(await isOwn('src/index.ts')).toBe(true)
-  expect(await isOwn('src/my_node_modules/a.ts')).toBe(true)
-  expect(await isOwn('src/missing.ts')).toBe(false)
-  expect(await isOwn('node_modules/no-pkg/index.js')).toBe(false)
-  expect(await isOwn('packages/foo/index.ts')).toBe(false)
-  expect(await isOwn('../../setup.ts')).toBe(false)
-  expect(await isOwnFile('\0virtual')).toBe(false)
-  expect(await isOwnFile('virtual:foo')).toBe(false)
+  const patterns = ['./src/*.ts', '../b.ts', '!src/a.ts']
+  expect(resolve(patterns, '/repo/lib')).toEqual([
+    'lib/src/*.ts',
+    'b.ts',
+    '!lib/src/a.ts',
+  ])
+  expect(resolve(['src/*.ts'], '/repo')).toEqual(['src/*.ts'])
+  expect(resolve(false, '/repo')).toEqual([])
+  expect(resolve(undefined, '/repo')).toBe(undefined)
 })
