@@ -7,7 +7,9 @@ import {
 } from 'rolldown'
 import {
   bundleWithLightningCSS,
+  compileCssModuleWithLightningCSS,
   transformWithLightningCSS,
+  type RawLightningCssModule,
 } from './lightningcss.ts'
 import { applyLocalsConvention, modulesToEsm } from './modules.ts'
 import {
@@ -15,11 +17,20 @@ import {
   type CSSModulesOptions,
   type ResolvedCssOptions,
 } from './options.ts'
-import { CssPostPlugin, type CssStyles } from './post.ts'
-import { processWithPostCSS as runPostCSS } from './postcss.ts'
+import {
+  CssPostPlugin,
+  hasComposedCss,
+  type ComposedCssModules,
+  type CssStyles,
+} from './post.ts'
+import {
+  processWithPostCSS as runPostCSS,
+  type PostCSSCompiledDep,
+} from './postcss.ts'
 import {
   compilePreprocessor,
   disposeSassCompiler,
+  getPreprocessorLang,
   getPreprocessorLangFromId,
 } from './preprocessors.ts'
 import { findChunkImports, findPureCssChunks } from './pure-chunk.ts'
@@ -68,6 +79,13 @@ export function CssPlugin(
   }
   const styles: CssStyles = new Map()
   const modulesMap = new Map<string, Record<string, string>>()
+  const composed: ComposedCssModules = {
+    styles: new Map(),
+    deps: new Map(),
+    moduleIds: new Set(),
+  }
+  const lightningCssCache = new Map<string, Promise<RawLightningCssModule>>()
+  const postcssDepCache = new Map<string, PostCSSCompiledDep>()
 
   // Pre-user plugin: compiles CSS (preprocessors, LightningCSS/PostCSS)
   // but does NOT convert to JS — allows user plugins (e.g. Vue scoped CSS)
@@ -78,6 +96,11 @@ export function CssPlugin(
     buildStart() {
       styles.clear()
       modulesMap.clear()
+      composed.styles.clear()
+      composed.deps.clear()
+      composed.moduleIds.clear()
+      lightningCssCache.clear()
+      postcssDepCache.clear()
     },
 
     closeBundle() {
@@ -128,6 +151,7 @@ export function CssPlugin(
         const cleanId = getCleanId(id)
         if (shouldSkipTransform(id, cleanId)) return
 
+        const isInline = RE_INLINE.test(id)
         const isModule =
           cssConfig.css.modules !== false && CSS_MODULE_RE.test(id)
 
@@ -144,6 +168,9 @@ export function CssPlugin(
             cssConfig,
             logger,
             isModule,
+            isInline,
+            composed,
+            lightningCssCache,
           )
           code = result.code
           modules = result.modules
@@ -156,6 +183,9 @@ export function CssPlugin(
             deps,
             cssConfig,
             isModule,
+            isInline,
+            composed,
+            postcssDepCache,
           )
           code = result.code
           modules = result.modules
@@ -186,6 +216,9 @@ export function CssPlugin(
             modulesConfig?.getJSON?.(cleanId, modules, cleanId)
           }
           modulesMap.set(id, modules)
+          if (!isInline) {
+            composed.moduleIds.add(id)
+          }
         }
 
         // Return compiled CSS without converting to JS.
@@ -222,7 +255,7 @@ export function CssPlugin(
           }
         }
 
-        if (code.length) {
+        if (code.length || hasComposedCss(id, composed)) {
           styles.set(id, code)
         }
 
@@ -357,7 +390,7 @@ export function CssPlugin(
     postPlugins.push(injectPlugin)
   }
 
-  postPlugins.push(CssPostPlugin(cssConfig.css, styles))
+  postPlugins.push(CssPostPlugin(cssConfig.css, styles, composed))
 
   return {
     pre: [cssCompilePlugin],
@@ -413,6 +446,9 @@ async function processWithLightningCSS(
   config: CssPluginConfig,
   logger: Logger,
   isModule: boolean,
+  isInline: boolean,
+  composed: ComposedCssModules,
+  cache: Map<string, Promise<RawLightningCssModule>>,
 ): Promise<ProcessResult> {
   const lang = getPreprocessorLangFromId(id)
   const cssModules = resolveCssModulesConfig(
@@ -433,20 +469,26 @@ async function processWithLightningCSS(
     deps.push(...preResult.deps)
   }
 
-  const bundleResult = await bundleWithLightningCSS(
-    cleanId,
-    {
-      target: config.css.target,
-      lightningcss: config.css.lightningcss,
-      minify: config.css.minify,
-      cssModules,
-      preprocessorOptions: config.css.preprocessorOptions,
-      sourceMap: config.sourceMap,
-      logger,
-      neverBundle: getNeverBundle(id, config),
-    },
-    code,
-  )
+  const baseOptions = {
+    target: config.css.target,
+    lightningcss: config.css.lightningcss,
+    minify: config.css.minify,
+    cssModules,
+    preprocessorOptions: config.css.preprocessorOptions,
+    sourceMap: config.sourceMap,
+    logger,
+    neverBundle: getNeverBundle(id, config),
+  }
+
+  const bundleResult =
+    isModule && !isInline
+      ? await compileCssModuleWithLightningCSS(
+          cleanId,
+          { ...baseOptions, id, composed, cache },
+          code,
+        )
+      : await bundleWithLightningCSS(cleanId, baseOptions, code)
+
   deps.push(...bundleResult.deps)
   return {
     code: bundleResult.code,
@@ -462,6 +504,9 @@ async function processWithPostCSS(
   deps: string[],
   config: CssPluginConfig,
   isModule: boolean,
+  isInline: boolean,
+  composed: ComposedCssModules,
+  depCache: Map<string, PostCSSCompiledDep>,
 ): Promise<ProcessResult> {
   const lang = getPreprocessorLangFromId(id)
 
@@ -486,7 +531,43 @@ async function processWithPostCSS(
     config.css.postcss,
     config.cwd,
     needInlineImport,
-    isModule ? { isModule: true, config: modulesConfig } : undefined,
+    isModule
+      ? {
+          isModule: true,
+          config: modulesConfig,
+          composedContext: isInline
+            ? undefined
+            : {
+                moduleId: id,
+                composed,
+                cache: depCache,
+                ancestors: new Set([cleanId]),
+                preprocess(depCode, filePath) {
+                  const depLang = getPreprocessorLang(filePath)
+                  if (!depLang)
+                    return Promise.resolve({ code: depCode, deps: [] })
+                  return compilePreprocessor(
+                    depLang,
+                    depCode,
+                    filePath,
+                    config.css.preprocessorOptions,
+                  )
+                },
+                async finalizeCss(depCode, filePath) {
+                  const res = await transformWithLightningCSS(
+                    depCode,
+                    filePath,
+                    {
+                      target: config.css.target,
+                      lightningcss: config.css.lightningcss,
+                      minify: config.css.minify,
+                    },
+                  )
+                  return res.code
+                },
+              },
+        }
+      : undefined,
     config.sourceMap,
     getNeverBundle(id, config),
   )
