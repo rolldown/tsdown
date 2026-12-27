@@ -731,6 +731,60 @@ describe('deps', () => {
   })
 })
 
+describe('exports across configs', () => {
+  const files = {
+    'package.json': JSON.stringify({ name: 'test-pkg' }),
+    'src/index.ts': 'export const foo = 42',
+    'src/cli.ts': '#!/usr/bin/env node\nconsole.log("hello")',
+  }
+  const options = { entry: undefined, config: 'tsdown.config.ts' }
+
+  test('accepts identical exports options from separate configs', async (context) => {
+    const { testDir } = await testBuild({
+      context,
+      files: {
+        ...files,
+        'tsdown.config.ts': `export default [
+          { entry: ['src/index.ts'], exports: { bin: false } },
+          { entry: ['src/cli.ts'], exports: { bin: false } },
+        ]`,
+      },
+      options,
+      snapshot: false,
+    })
+
+    const pkg = JSON.parse(
+      await readFile(path.join(testDir, 'package.json'), 'utf8'),
+    )
+    expect(pkg.exports).toMatchObject({
+      '.': './dist/index.mjs',
+      './cli': './dist/cli.mjs',
+    })
+    expect(pkg.bin).toBeUndefined()
+  })
+
+  test('rejects different condition orders in customExports', async (context) => {
+    await expect(
+      testBuild({
+        context,
+        files: {
+          ...files,
+          'tsdown.config.ts': `export default [
+            { entry: ['src/index.ts'], exports: {
+              customExports: { '.': { import: './a.js', default: './b.js' } },
+            } },
+            { entry: ['src/cli.ts'], exports: {
+              customExports: { '.': { default: './b.js', import: './a.js' } },
+            } },
+          ]`,
+        },
+        options,
+        snapshot: false,
+      }),
+    ).rejects.toThrow('Conflicting exports options')
+  })
+})
+
 test('fromVite', async (context) => {
   const files = {
     'index.ts': `export default 10`,
