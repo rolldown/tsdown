@@ -227,6 +227,8 @@ export function DepsPlugin(
         debug('shouldExternal: %o = %o', id, shouldExternal)
 
         if (shouldExternal === true || shouldExternal === 'absolute') {
+          // `this.resolve` also reports `sideEffects: false` from package.json,
+          // which would drop imports of external packages, so it's not used here.
           return {
             id,
             external: shouldExternal,
@@ -238,7 +240,8 @@ export function DepsPlugin(
         if (resolved) {
           return {
             ...resolved,
-            moduleSideEffects,
+            // may come from another plugin's `resolveId`
+            moduleSideEffects: moduleSideEffects ?? resolved.moduleSideEffects,
           }
         }
       },
