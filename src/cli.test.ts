@@ -49,4 +49,42 @@ describe('parseCLI', () => {
     expect(parse('--fail-on-warn').failOnWarn).toBe(true)
     expect(parse('--no-fail-on-warn').failOnWarn).toBe(false)
   })
+
+  it('coerces boolean string values for dotted flags', () => {
+    expect(parse('--dts.bundle=false').dts).toEqual({ bundle: false })
+    expect(parse('--dts.bundle', 'false').dts).toEqual({ bundle: false })
+    expect(parse('--no-dts.bundle').dts).toEqual({ bundle: false })
+    expect(parse('--dts.bundle=true').dts).toEqual({ bundle: true })
+    expect(parse('--dts.dts-only=false').dts).toEqual({ dtsOnly: false })
+    expect(parse('--dts.sourcemap=false', '--dts.generator=oxc').dts).toEqual({
+      sourcemap: false,
+      generator: 'oxc',
+    })
+    expect(parse('--dts.tsc.incremental=false').dts).toEqual({
+      tsc: { incremental: false },
+    })
+    expect(parse('--format.esm.dts.bundle=false').format).toEqual({
+      esm: { dts: { bundle: false } },
+    })
+    expect(parse('--report.summary=true').report).toEqual({ summary: true })
+  })
+
+  it('does not coerce boolean strings or keys in verbatim option maps', () => {
+    const options = parse(
+      '--env.DEBUG=false',
+      '--define.FLAG=true',
+      '--format.cjs.define.DEBUG=false',
+      '--format.esm.env.my-var=false',
+      '--input-options.transform.define.X=true',
+    )
+    expect(options.env).toEqual({ DEBUG: 'false' })
+    expect(options.define).toEqual({ FLAG: 'true' })
+    expect(options.format).toEqual({
+      cjs: { define: { DEBUG: 'false' } },
+      esm: { env: { 'my-var': 'false' } },
+    })
+    expect(options.inputOptions).toEqual({
+      transform: { define: { X: 'true' } },
+    })
+  })
 })
