@@ -87,6 +87,59 @@ describe('plugin migrations', () => {
 })
 
 describe('option transformations', () => {
+  test.each([
+    ['multiple configs', 'export default [{ clean: LIST }, { clean: [] }]'],
+    [
+      'config callback',
+      'export default defineConfig(() => ({ "clean": LIST }))',
+    ],
+    ...[
+      '"entry": []',
+      "format: 'cjs'",
+      "outDir: 'dist'",
+      'dts',
+      'get entry() { return [] }',
+    ].map((key) => [
+      `shared options with ${key}`,
+      `const base = { clean: LIST, ${key} }; export default { ...base }`,
+    ]),
+  ])('disables literal clean lists in %s', (_, config) => {
+    const list = '["**/*", "!styles.css"]'
+    const { code, warnings } = transformTsupConfig(
+      config.replace('LIST', list),
+      'tsup.config.ts',
+    )
+    expect(code).toMatch(/clean"?\s*:\s*false/)
+    expect(code).not.toContain(list)
+    expect(code).not.toContain('clean: []')
+    expect(warnings).toContainEqual(expect.stringContaining(list))
+    if (config.includes('{ clean: [] }')) {
+      expect(code).toContain('clean: true')
+      expect(warnings).not.toContainEqual(
+        expect.stringContaining('`clean: []`'),
+      )
+    }
+  })
+
+  test.each([
+    ['["dist/*.js"]', true],
+    ['[]', true],
+    ['["**/*", "!styles.css"]', false],
+    ['["../types"]', false],
+    ['["dist", 123]', false],
+    ['["dist", , "nested"]', false],
+    [String.raw`["\u0021styles.css"]`, false],
+    [String.raw`["dist\\nested"]`, false],
+  ])('migrates clean list %s to %s', (list, expected) => {
+    const { code, warnings } = transformTsupConfig(
+      `export default { clean: ${list} }`,
+      'tsup.config.ts',
+    )
+    expect(code).toContain(`clean: ${expected}`)
+    if (expected) expect(warnings).toEqual([])
+    else expect(warnings).toContainEqual(expect.stringContaining(list))
+  })
+
   test('entryPoints should transform to entry', () => {
     const input = `
       export default {

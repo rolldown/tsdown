@@ -3,7 +3,7 @@ import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { Lang, parse, type Edit, type SgNode } from '@ast-grep/napi'
 import consola from 'consola'
 import { createTwoFilesPatch } from 'diff'
-import { outputDiff } from '../utils.ts'
+import { cleanListWarning, outputDiff, RE_CLEAN } from '../utils.ts'
 
 export interface TransformResult {
   code: string
@@ -12,6 +12,9 @@ export interface TransformResult {
 
 const RE_TS = /\.[cm]?ts$/
 const RE_INDENT = /^[ \t]*/
+const RE_CLEAN_KEY = /^(['"]?)clean\1$/
+const RE_BUILD_KEY = /^(['"]?)(?:entry|format|outDir|dts)\1$/
+const RE_CLEAN_LIST = /\bclean\b(?!['"]?\s*:\s*(?:true|false|!+[\w$.]+)\s*[,}])/
 
 // Warning messages for unsupported options
 const WARNING_MESSAGES: Record<string, string> = {
@@ -57,6 +60,12 @@ function getConfigObjects(node: SgNode | null): (SgNode | null)[] {
   if (!node) return [null]
 
   switch (node.kind()) {
+    case 'program': {
+      const statement = node
+        .children()
+        .find((child) => child.matches('export default $C'))
+      return getConfigObjects(statement?.field('value') ?? null)
+    }
     case 'object':
       return [node]
     case 'array':
@@ -391,6 +400,23 @@ export function transformTsupConfig(
     edits.push(node.replace('unbundle: true'))
   }
 
+  const configIds = new Set(getConfigObjects(root).map((node) => node?.id()))
+  for (const list of root.findAll({ rule: { kind: 'array' } })) {
+    const [pair, object, ...parents] = list.ancestors()
+    if (!RE_CLEAN_KEY.test(pair?.field('key')?.text() ?? '')) continue
+    if (!object || parents.some((node) => node.is('pair'))) continue
+    const properties = object.namedChildren()
+    const keys = properties.map((p) => p.field('key') ?? p.field('name') ?? p)
+    const key = keys.find((node) => RE_BUILD_KEY.test(node.text()))
+    if (!key && !configIds.has(object.id())) continue
+    const tokens = list.children().slice(1, -1)
+    const items = tokens.filter((node) => !node.is('comment'))
+    // A comma in an item position makes a sparse list ineligible.
+    const clean = items.every((item, i) => i % 2 || RE_CLEAN.test(item.text()))
+    if (!clean) warnings.push(cleanListWarning(list.text()))
+    edits.push(list.replace(String(clean)))
+  }
+
   // 6. Transform removeNodeProtocol: true -> nodeProtocol: 'strip'
   const removeNodeProtocolPairs = root.findAll({
     rule: {
@@ -526,25 +552,16 @@ export function transformTsupConfig(
   // Apply dependency and default-value migrations to each exported config object.
   ast = parse(lang, code)
   root = ast.root()
-  const defaultExport = root
-    .children()
-    .find(
-      (node) =>
-        node.is('export_statement') &&
-        node.children().some((child) => child.is('default')),
-    )
   const configEdits: Edit[] = []
   let incomplete = false
-  for (const object of getConfigObjects(
-    defaultExport?.field('value') ?? null,
-  )) {
+  for (const object of getConfigObjects(root)) {
     if (!object || !migrateConfigObject(object, code, configEdits, lang)) {
       incomplete = true
     }
   }
   if (incomplete) {
     warnings.push(
-      "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including `fixedExtension: false` to keep tsup's file names, and that `external` and `noExternal` are moved into `deps`. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
+      "Part of the config could not be converted automatically. Check that every config object sets the tsup defaults, including `fixedExtension: false` to keep tsup's file names, that `external` and `noExternal` are moved into `deps`, and that patterns in a `clean` list start with the output folder. See https://tsdown.dev/guide/migrate-from-tsup#default-values",
     )
   }
 
@@ -574,6 +591,7 @@ export async function migrateTsupConfig(dryRun?: boolean): Promise<boolean> {
       file,
     )
 
+    if (RE_CLEAN_LIST.test(tsupConfig)) warnings.push(cleanListWarning())
     // Output warnings
     for (const warning of warnings) {
       consola.warn(warning)

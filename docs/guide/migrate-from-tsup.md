@@ -97,6 +97,10 @@ The following tsup options still work in tsdown for backward compatibility, but 
 
 tsdown also adds `deps.onlyBundle` for whitelisting allowed bundled packages.
 
+### Clean Patterns
+
+tsup empties `outDir` and keeps what the `!` patterns match. tsdown matches the list from `cwd`, the project directory by default, so it can delete source files. The migrator writes `true` if the list has only plain strings and none starts with `!` or `..`, and `false` with a warning for other lists it recognizes. Check any list that is left before you build, and start its patterns with the output folder, for example `['dist/**/*', '!dist/styles.css']`.
+
 ### Output Filename Differences
 
 `outExtensions` receives `'es'` instead of `'esm'` as the ESM `format`, so update any comparison with `'esm'`.
