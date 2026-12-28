@@ -265,7 +265,7 @@ async function buildSingle(
   function handleWatcher(watcher: RolldownWatcher) {
     const ready = Promise.withResolvers<void>()
     const changedFile: string[] = []
-    const staleChunks: RolldownChunk[] = []
+    const staleFiles = new Set<string>()
     let hasError = false
 
     watcher.on('change', async (id, event) => {
@@ -307,7 +307,9 @@ async function buildSingle(
 
           // Keep the previous output until the build succeeds, so that
           // packages depending on it are never built without it.
-          if (config.clean.length) staleChunks.push(...chunks)
+          if (config.clean.length) {
+            for (const chunk of chunks) staleFiles.add(chunk.fileName)
+          }
           chunks.length = 0
           hasError = false
           ready.resolve()
@@ -316,12 +318,9 @@ async function buildSingle(
 
         case 'END': {
           if (!hasError) {
-            const fileNames = new Set(chunks.map((chunk) => chunk.fileName))
-            await cleanChunks(
-              config.outDir,
-              staleChunks.filter((chunk) => !fileNames.has(chunk.fileName)),
-            )
-            staleChunks.length = 0
+            for (const chunk of chunks) staleFiles.delete(chunk.fileName)
+            await cleanChunks(config.outDir, [...staleFiles])
+            staleFiles.clear()
             debouncedPostBuild()
           }
           built.get(config)!.resolve()

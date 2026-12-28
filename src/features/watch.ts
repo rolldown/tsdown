@@ -99,12 +99,17 @@ export function resolveWatchDeps(
       return (
         depName &&
         depName !== name &&
-        // a shared directory also receives the output of this config
-        !isSubPath(dep.outDir, config.outDir) &&
-        !isSubPath(config.outDir, dep.outDir) &&
         pkgDeps.get(name)?.has(depName) &&
         // packages that depend on each other would rebuild forever
-        !dependsOn(depName, name)
+        !dependsOn(depName, name) &&
+        // and so could a directory that another package also writes to
+        configs.every(({ pkg, watch, outDir }) => {
+          return (
+            !watch ||
+            pkg?.name === depName ||
+            (!isSubPath(dep.outDir, outDir) && !isSubPath(outDir, dep.outDir))
+          )
+        })
       )
     })
     if (!deps.length) continue

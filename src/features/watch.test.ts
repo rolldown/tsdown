@@ -67,6 +67,33 @@ describe('resolveWatchDeps', () => {
     expect(resolveWatchDeps([a, b, c]).size).toBe(0)
   })
 
+  test('ignores directories written by the other configs of the package', () => {
+    const [aEsm, aCjs] = [createConfig('a'), createConfig('a')]
+    const [bEsm, bCjs] = [createConfig('b', ['a']), createConfig('b', ['a'])]
+    aEsm.outDir = bEsm.outDir = '/dist/esm'
+    aCjs.outDir = bCjs.outDir = '/dist/cjs'
+
+    expect(resolveWatchDeps([aEsm, aCjs, bEsm, bCjs]).size).toBe(0)
+  })
+
+  test('ignores directories written by other packages', () => {
+    const [a, b] = [createConfig('a'), createConfig('b', ['a'])]
+    const [c, d] = [createConfig('c'), createConfig('d', ['c'])]
+    a.outDir = d.outDir = '/x'
+    b.outDir = c.outDir = '/y'
+
+    expect(resolveWatchDeps([a, b, c, d]).size).toBe(0)
+  })
+
+  test('watches directories shared with configs that are not watched', () => {
+    const a = createConfig('a')
+    const b = createConfig('b', ['a'])
+    const once = createConfig('b', ['a'], false)
+    once.outDir = a.outDir
+
+    expect(resolveWatchDeps([a, b, once])).toEqual(new Map([[b, [a]]]))
+  })
+
   test('ignores configs that are not watched', () => {
     const a = createConfig('a', [], false)
     const b = createConfig('b', ['a'])
