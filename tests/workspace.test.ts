@@ -1,5 +1,7 @@
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import { build } from '../src/build.ts'
 import { loadConfigFile } from '../src/config/file.ts'
 import {
   resolveConfig as _resolveConfig,
@@ -445,4 +447,70 @@ describe('workspace', () => {
       new Set(['root.config.ts', 'packages/foo/package.config.ts']),
     )
   })
+
+  // #880
+  test('rebuilds dependents in watch mode', async (context) => {
+    const tsconfig = JSON.stringify({
+      compilerOptions: { module: 'esnext', moduleResolution: 'bundler' },
+    })
+    const { testDir } = await writeFixtures(context, {
+      'packages/bundled/src/index.ts': `export { value } from 'lib'`,
+      'packages/bundled/tsconfig.json': tsconfig,
+      'packages/bundled/package.json': JSON.stringify({
+        name: 'bundled',
+        devDependencies: { lib: 'workspace:*' },
+      }),
+      'packages/external/src/index.ts': `import { value } from 'lib'\nexport const copy = value`,
+      'packages/external/tsconfig.json': tsconfig,
+      'packages/external/package.json': JSON.stringify({
+        name: 'external',
+        dependencies: { lib: 'workspace:*' },
+      }),
+      'packages/lib/src/index.ts': `export const value = 'foo'`,
+      'packages/lib/tsconfig.json': tsconfig,
+      'packages/lib/package.json': JSON.stringify({
+        name: 'lib',
+        exports: { types: './dist/index.d.mts', default: './dist/index.mjs' },
+      }),
+    })
+    const resolve = (file: string) => path.resolve(testDir, 'packages', file)
+    for (const pkg of ['bundled', 'external']) {
+      await mkdir(resolve(`${pkg}/node_modules`))
+      await symlink(
+        resolve('lib'),
+        resolve(`${pkg}/node_modules/lib`),
+        'junction',
+      )
+    }
+
+    const handle = await build({
+      cwd: testDir,
+      config: false,
+      workspace: true,
+      entry: 'src/index.ts',
+      dts: true,
+      logLevel: 'silent',
+      watch: true,
+    })
+    const expectOutputs = (value: string) =>
+      vi.waitFor(
+        async () => {
+          expect(
+            await readFile(resolve('bundled/dist/index.mjs'), 'utf8'),
+          ).toContain(`const value = "${value}"`)
+          expect(
+            await readFile(resolve('external/dist/index.d.mts'), 'utf8'),
+          ).toContain(`const copy = "${value}"`)
+        },
+        { timeout: 10_000 },
+      )
+
+    try {
+      await expectOutputs('foo')
+      await writeFile(resolve('lib/src/index.ts'), `export const value = 'bar'`)
+      await expectOutputs('bar')
+    } finally {
+      await handle.watch.close()
+    }
+  }, 30_000)
 })

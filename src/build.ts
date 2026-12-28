@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import { clearRequireCache } from 'import-without-cache'
 import {
   build as rolldownBuild,
@@ -25,7 +27,7 @@ import {
   getDebugRolldownDir,
 } from './features/rolldown.ts'
 import { shortcuts } from './features/shortcuts.ts'
-import { endsWithConfig } from './features/watch.ts'
+import { endsWithConfig, resolveWatchDeps } from './features/watch.ts'
 import {
   addOutDirToChunks,
   type RolldownChunk,
@@ -122,6 +124,12 @@ export async function buildWithConfigs(
     return bundleDone(configChunksByPkg, bundle)
   }
 
+  // in watch mode, a config is built after the packages it depends on
+  const watchDeps = resolveWatchDeps(configs)
+  const built = new Map(
+    configs.map((config) => [config, Promise.withResolvers<void>()]),
+  )
+
   globalLogger.info('Build start')
   const bundles = await Promise.all(
     configs.map((options) => {
@@ -139,6 +147,8 @@ export async function buildWithConfigs(
           restart().catch((error) => globalLogger.error(error))
         },
         done,
+        watchDeps.get(options) || [],
+        built,
       )
     }),
   )
@@ -178,6 +188,8 @@ async function buildSingle(
   clean: () => Promise<void>,
   restart: () => void,
   done: (bundle: TsdownBundle) => Promise<void>,
+  watchDeps: ResolvedConfig[],
+  built: Map<ResolvedConfig, PromiseWithResolvers<void>>,
 ): Promise<TsdownBundle> {
   const { format, dts, watch, logger, outDir } = config
   const { hooks, context } = await createHooks(config)
@@ -200,11 +212,13 @@ async function buildSingle(
   }, 100)
 
   let hasBuilt = false
+  let disposed = false
   const bundle: TsdownBundle = {
     chunks,
     config,
     inlinedDeps: new Map(),
     async [Symbol.asyncDispose]() {
+      disposed = true
       debouncedPostBuild.cancel()
       ab?.abort()
       await watcher?.close()
@@ -213,8 +227,24 @@ async function buildSingle(
 
   const configs = await initBuildOptions()
   if (watch) {
-    watcher = rolldownWatch(configs)
-    await handleWatcher(watcher)
+    const start = async () => {
+      await Promise.all(
+        watchDeps.map(async (dep) => {
+          // a directory can only be watched once it exists
+          await mkdir(dep.outDir, { recursive: true })
+          await built.get(dep)!.promise
+        }),
+      )
+      if (disposed) return
+      watcher = rolldownWatch(configs)
+      await handleWatcher(watcher)
+    }
+    if (watchDeps.length) {
+      // the handle is returned without waiting for the dependencies
+      start().catch((error) => logger.error(error))
+    } else {
+      await start()
+    }
   } else {
     const outputs = await config.runBuild(() => rolldownBuild(configs))
     for (const { output } of outputs) {
@@ -235,6 +265,7 @@ async function buildSingle(
   function handleWatcher(watcher: RolldownWatcher) {
     const ready = Promise.withResolvers<void>()
     const changedFile: string[] = []
+    const staleChunks: RolldownChunk[] = []
     let hasError = false
 
     watcher.on('change', async (id, event) => {
@@ -247,7 +278,10 @@ async function buildSingle(
         debouncedPostBuild.cancel()
         ab?.abort()
       }
-      if (configDeps.has(id) || endsWithConfig.test(id)) {
+      const isDepOutput = watchDeps.some(
+        (dep) => !path.relative(dep.outDir, id).startsWith('..'),
+      )
+      if (configDeps.has(id) || (!isDepOutput && endsWithConfig.test(id))) {
         globalLogger.info(`Reload config: ${id}, restarting...`)
         restart()
       }
@@ -271,10 +305,9 @@ async function buildSingle(
         case 'START': {
           debouncedPostBuild.cancel()
 
-          if (config.clean.length) {
-            await cleanChunks(config.outDir, chunks)
-          }
-
+          // Keep the previous output until the build succeeds, so that
+          // packages depending on it are never built without it.
+          if (config.clean.length) staleChunks.push(...chunks)
           chunks.length = 0
           hasError = false
           ready.resolve()
@@ -283,8 +316,15 @@ async function buildSingle(
 
         case 'END': {
           if (!hasError) {
+            const fileNames = new Set(chunks.map((chunk) => chunk.fileName))
+            await cleanChunks(
+              config.outDir,
+              staleChunks.filter((chunk) => !fileNames.has(chunk.fileName)),
+            )
+            staleChunks.length = 0
             debouncedPostBuild()
           }
+          built.get(config)!.resolve()
           break
         }
 
