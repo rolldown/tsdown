@@ -49,4 +49,12 @@ describe('parseCLI', () => {
     expect(parse('--fail-on-warn').failOnWarn).toBe(true)
     expect(parse('--no-fail-on-warn').failOnWarn).toBe(false)
   })
+
+  it('accepts a `--sourcemap` mode', () => {
+    const inline = parseCLI(['node', 'tsdown', '--sourcemap', 'inline'])
+    expect(inline.options.sourcemap).toBe('inline')
+    expect(inline.args).toEqual([])
+    expect(parse('--sourcemap', 'hidden').sourcemap).toBe('hidden')
+    expect(parse('--sourcemap').sourcemap).toBe(true)
+  })
 })
