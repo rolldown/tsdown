@@ -9,6 +9,8 @@ import { globalLogger } from './utils/logger.ts'
 import { styleText } from './utils/style.ts'
 import type { UserConfig } from './config.ts'
 
+const RE_SOURCEMAP = /^(?:inline|hidden)$/
+
 const cli = cac('tsdown')
 cli.help().version(pkg.version)
 
@@ -41,7 +43,9 @@ cli
   )
   .option('-d, --out-dir <dir>', 'Output directory', { default: 'dist' })
   .option('--treeshake', 'Tree-shake bundle', { default: true })
-  .option('--sourcemap', 'Generate source map', { default: false })
+  .option('--sourcemap [mode]', 'Generate source map: true, inline, hidden', {
+    default: false,
+  })
   .option('--shims', 'Enable cjs and esm shims ', { default: false })
   .option('--platform <platform>', 'Target platform', {
     default: 'node',
@@ -90,6 +94,14 @@ cli
       ](`rolldown v${rolldownVersion}`)}`,
     )
     const { build } = await import('./build.ts')
+    // `--sourcemap [mode]` also swallows a following entry file
+    if (
+      typeof flags.sourcemap === 'string' &&
+      !RE_SOURCEMAP.test(flags.sourcemap)
+    ) {
+      input.push(flags.sourcemap)
+      flags.sourcemap = true
+    }
     if (input.length > 0) flags.entry = input
     await build(flags)
   })
