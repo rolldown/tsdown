@@ -1,6 +1,6 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { build } from '../src/index.ts'
 import { fsExists } from '../src/utils/fs.ts'
 import { chdir, getTestDir, testBuild, writeFixtures } from './utils.ts'
@@ -315,6 +315,66 @@ describe('clean', () => {
 
     try {
       expect(await promise).toEqual(['index.mjs'])
+    } finally {
+      await handle.watch.close()
+      restoreCwd()
+    }
+  })
+
+  test('should clean chunks of failed builds in watch mode', async (context) => {
+    const { testDir } = await writeFixtures(context, {
+      'index.ts': 'export const hello = "world"',
+    })
+    const restoreCwd = chdir(testDir)
+    let name = 'initial'
+
+    const handle = await build({
+      entry: 'index.ts',
+      config: false,
+      dts: false,
+      logLevel: 'silent',
+      watch: true,
+      plugins: [
+        {
+          name: 'fail',
+          buildStart() {
+            this.emitFile({
+              type: 'asset',
+              fileName: `${name}.txt`,
+              source: '',
+            })
+          },
+          writeBundle(_, bundle) {
+            if (Object.keys(bundle).some((file) => file.startsWith('fail'))) {
+              throw new Error('failed')
+            }
+          },
+        },
+      ],
+    })
+    const dist = () => readdir(path.join(testDir, 'dist'))
+    const rebuild = async (newName: string, files: string[]) => {
+      name = newName
+      await writeFile(
+        path.join(testDir, 'index.ts'),
+        `export const hello = "${name}"`,
+      )
+      await vi.waitFor(
+        async () => expect(await dist()).toEqual(expect.arrayContaining(files)),
+        { timeout: 5000 },
+      )
+    }
+
+    try {
+      await vi.waitFor(async () => expect(await dist()).toContain('index.mjs'))
+      await rebuild('fail-1', ['initial.txt', 'fail-1.txt'])
+      await rebuild('fail-2', ['initial.txt', 'fail-1.txt', 'fail-2.txt'])
+      await rebuild('done', ['done.txt'])
+      await vi.waitFor(
+        async () =>
+          expect((await dist()).toSorted()).toEqual(['done.txt', 'index.mjs']),
+        { timeout: 5000 },
+      )
     } finally {
       await handle.watch.close()
       restoreCwd()

@@ -31,6 +31,10 @@ tsdown --watch ./src
 tsdown --watch ./src/index.ts
 ```
 
+### Workspace Dependencies
+
+When several packages are built together, for example with the [`--workspace`](../reference/cli.md#w-workspace-dir) option, a package that lists another one in its `package.json` dependencies is built after it, and is rebuilt whenever the output of that package changes. Packages that depend on each other are not rebuilt this way.
+
 > [!TIP]
 > Watch mode is ideal for development workflows, as it eliminates the need to manually rebuild your project after every change.
 
