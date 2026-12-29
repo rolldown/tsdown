@@ -271,7 +271,7 @@ function scanPreambleAtRule(
     else if (depth === 0 && char === ';') {
       return {
         name: nameMatch[1].toLowerCase(),
-        text: code.slice(index, i + 1).trim(),
+        text: code.slice(0, i + 1).trim(),
         length: i + 1,
       }
     }
