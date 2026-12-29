@@ -77,3 +77,21 @@ test('bundleWithLightningCSS tracks @import-ed files as dependencies', async (co
 
   expect(result.deps).toContain(path.join(testDir, 'partial.css'))
 })
+
+test('bundleWithLightningCSS inlines @import after other at-rules', async (context) => {
+  const { testDir } = await writeFixtures(context, {
+    'styles.css': `@source "../index.ts";\n@import './partial.css';`,
+    'partial.css': `body { color: red }`,
+  })
+
+  const result = await bundleWithLightningCSS(
+    path.join(testDir, 'styles.css'),
+    {
+      logger: globalLogger,
+    },
+  )
+
+  expect(result.code).toContain('color: red')
+  expect(result.code).not.toContain('@import')
+  expect(result.deps).toContain(path.join(testDir, 'partial.css'))
+})

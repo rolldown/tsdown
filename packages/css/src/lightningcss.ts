@@ -113,7 +113,7 @@ export async function bundleWithLightningCSS(
           deps.push(filePath)
         }
         // The supplied source is already preprocessed.
-        if (code != null && filePath === filename) return code
+        if (code != null && filePath === filename) return hoistImports(code)
         // Note: LightningCSS explicitly recommends using `readFileSync` instead
         // of `readFile` for better performance.
         const fileCode = readFileSync(filePath, 'utf8')
@@ -126,9 +126,9 @@ export async function bundleWithLightningCSS(
             options.preprocessorOptions,
           )
           deps.push(...preprocessed.deps)
-          return preprocessed.code
+          return hoistImports(preprocessed.code)
         }
-        return fileCode
+        return hoistImports(fileCode)
       },
       resolve(specifier: string, from: string) {
         if (
@@ -222,4 +222,96 @@ export function esbuildTargetToLightningCSS(
   }
 
   return targets
+}
+
+const RE_AT_RULE_NAME = /^@([\w-]+)/
+const RE_LEADING_WHITESPACE = /^\s+/
+
+/**
+ * Scan one leading at-rule statement (`@name ...;`) from the start of
+ * `code`, skipping leading whitespace and comments. Returns null when the
+ * preamble ends: a style rule, a block at-rule (`@media { ... }`), or an
+ * unterminated statement. Semicolons and braces inside parentheses or
+ * strings do not end the statement.
+ */
+function scanPreambleAtRule(
+  code: string,
+): { name: string; text: string; length: number } | null {
+  let index = 0
+  for (;;) {
+    const whitespace = RE_LEADING_WHITESPACE.exec(code.slice(index))
+    if (whitespace) {
+      index += whitespace[0].length
+      continue
+    }
+    if (code.startsWith('/*', index)) {
+      const end = code.indexOf('*/', index + 2)
+      if (end === -1) return null
+      index = end + 2
+      continue
+    }
+    break
+  }
+
+  const nameMatch = RE_AT_RULE_NAME.exec(code.slice(index))
+  if (!nameMatch) return null
+
+  let depth = 0
+  let quote: string | null = null
+  for (let i = index + nameMatch[0].length; i < code.length; i++) {
+    const char = code[i]
+    if (quote) {
+      if (char === '\\') i++
+      else if (char === quote) quote = null
+      continue
+    }
+    if (char === '"' || char === "'") quote = char
+    else if (char === '(') depth++
+    else if (char === ')') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && char === '{') return null
+    else if (depth === 0 && char === ';') {
+      return {
+        name: nameMatch[1].toLowerCase(),
+        text: code.slice(0, i + 1).trim(),
+        length: i + 1,
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Lightning CSS only inlines `@import` rules that precede all other rules
+ * (except `@charset` and `@layer`), per the CSS spec. Tool-specific
+ * at-rules such as Tailwind's `@source` are commonly written before local
+ * `@import`s, which would otherwise be left in the output pointing at a
+ * file that is not emitted. Hoist `@import`s within the leading at-rule
+ * preamble above those at-rules so they can be inlined. Imports after a
+ * style rule or a block at-rule are left untouched.
+ */
+function hoistImports(code: string): string {
+  if (!code.includes('@import')) return code
+
+  const statements: { name: string; text: string }[] = []
+  let rest = code
+  let statement: ReturnType<typeof scanPreambleAtRule>
+  while ((statement = scanPreambleAtRule(rest))) {
+    statements.push({ name: statement.name, text: statement.text })
+    rest = rest.slice(statement.length)
+  }
+
+  const firstOther = statements.findIndex(
+    ({ name }) => name !== 'charset' && name !== 'layer' && name !== 'import',
+  )
+  const hasLateImport =
+    firstOther !== -1 &&
+    statements.some(
+      ({ name }, index) => name === 'import' && index > firstOther,
+    )
+  if (!hasLateImport) return code
+
+  const rank = (name: string): number =>
+    name === 'charset' ? 0 : name === 'layer' ? 1 : name === 'import' ? 2 : 3
+  const sorted = statements.toSorted((a, b) => rank(a.name) - rank(b.name))
+  return `${sorted.map(({ text }) => text).join('\n')}\n${rest.trimStart()}`
 }
