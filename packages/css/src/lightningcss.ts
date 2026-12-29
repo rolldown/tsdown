@@ -113,7 +113,7 @@ export async function bundleWithLightningCSS(
           deps.push(filePath)
         }
         // The supplied source is already preprocessed.
-        if (code != null && filePath === filename) return code
+        if (code != null && filePath === filename) return hoistImports(code)
         // Note: LightningCSS explicitly recommends using `readFileSync` instead
         // of `readFile` for better performance.
         const fileCode = readFileSync(filePath, 'utf8')
@@ -126,9 +126,9 @@ export async function bundleWithLightningCSS(
             options.preprocessorOptions,
           )
           deps.push(...preprocessed.deps)
-          return preprocessed.code
+          return hoistImports(preprocessed.code)
         }
-        return fileCode
+        return hoistImports(fileCode)
       },
       resolve(specifier: string, from: string) {
         if (
@@ -222,4 +222,43 @@ export function esbuildTargetToLightningCSS(
   }
 
   return targets
+}
+
+const RE_PREAMBLE_AT_RULE =
+  /^(\s*(?:\/\*[\s\S]*?\*\/\s*)*)@([\w-]+)(?:[^;{]|\([^)]*\))*;/
+
+/**
+ * Lightning CSS only inlines `@import` rules that precede all other rules
+ * (except `@charset` and `@layer`), per the CSS spec. Tool-specific
+ * at-rules such as Tailwind's `@source` are commonly written before local
+ * `@import`s, which would otherwise be left in the output pointing at a
+ * file that is not emitted. Hoist `@import`s within the leading at-rule
+ * preamble above those at-rules so they can be inlined. Imports after a
+ * style rule or a block at-rule are left untouched.
+ */
+function hoistImports(code: string): string {
+  if (!code.includes('@import')) return code
+
+  const statements: { name: string; text: string }[] = []
+  let rest = code
+  let match: RegExpExecArray | null
+  while ((match = RE_PREAMBLE_AT_RULE.exec(rest))) {
+    statements.push({ name: match[2].toLowerCase(), text: match[0].trim() })
+    rest = rest.slice(match[0].length)
+  }
+
+  const firstOther = statements.findIndex(
+    ({ name }) => name !== 'charset' && name !== 'layer' && name !== 'import',
+  )
+  const hasLateImport =
+    firstOther !== -1 &&
+    statements.some(
+      ({ name }, index) => name === 'import' && index > firstOther,
+    )
+  if (!hasLateImport) return code
+
+  const rank = (name: string): number =>
+    name === 'charset' ? 0 : name === 'layer' ? 1 : name === 'import' ? 2 : 3
+  const sorted = [...statements].sort((a, b) => rank(a.name) - rank(b.name))
+  return `${sorted.map(({ text }) => text).join('\n')}\n${rest.trimStart()}`
 }
