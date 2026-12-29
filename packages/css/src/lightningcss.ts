@@ -225,6 +225,7 @@ export function esbuildTargetToLightningCSS(
 }
 
 const RE_AT_RULE_NAME = /^@([\w-]+)/
+const RE_LEADING_WHITESPACE = /^\s+/
 
 /**
  * Scan one leading at-rule statement (`@name ...;`) from the start of
@@ -238,7 +239,7 @@ function scanPreambleAtRule(
 ): { name: string; text: string; length: number } | null {
   let index = 0
   for (;;) {
-    const whitespace = /^\s+/.exec(code.slice(index))
+    const whitespace = RE_LEADING_WHITESPACE.exec(code.slice(index))
     if (whitespace) {
       index += whitespace[0].length
       continue
