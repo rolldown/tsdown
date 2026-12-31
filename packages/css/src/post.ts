@@ -3,8 +3,14 @@ import { defaultCssBundleName, type ResolvedCssOptions } from './options.ts'
 import { removePureCssChunks } from './pure-chunk.ts'
 import { hoistImports, joinCss, toCssFileName } from './utils.ts'
 import type { Plugin } from 'rolldown'
+import type { ResolvedConfig } from 'tsdown'
 
 export type CssStyles = Map<string, string>
+
+// Both are only valid at the very start of a file
+const RE_BOM_CHARSET = /^\u{FEFF}?(?:@charset[^;]*;(?:\r?\n)?)?/iu
+// Rolldown's numbered placeholder for a hash that is not computed yet
+const RE_HASH_PLACEHOLDER = /!~\{[\w$]+\}~/g
 
 export function CssPostPlugin(
   config: Pick<
@@ -12,8 +18,29 @@ export function CssPostPlugin(
     'splitting' | 'fileName' | 'minify' | 'target' | 'lightningcss'
   >,
   styles: CssStyles,
+  {
+    banner,
+    footer,
+    format,
+  }: Pick<ResolvedConfig, 'banner' | 'footer' | 'format'>,
 ): Plugin {
   let entryNames: string[] = []
+
+  function resolveAddon(addon: typeof banner, fileName: string) {
+    const resolved =
+      typeof addon === 'function' ? addon({ format, fileName }) : addon
+    // A plain string is usually meant for JS, e.g. `'use client'`
+    return typeof resolved === 'string' ? undefined : resolved?.css
+  }
+
+  function applyAddons(css: string, fileName: string): string {
+    const start = resolveAddon(banner, fileName)
+    const end = resolveAddon(footer, fileName)
+    if (start) {
+      css = css.replace(RE_BOM_CHARSET, (head) => `${head}${start}\n`)
+    }
+    return end ? `${css}${end}\n` : css
+  }
 
   async function finalizeCss(css: string): Promise<string> {
     css = hoistImports(css)
@@ -46,7 +73,10 @@ export function CssPostPlugin(
     // CSS. Without this, a content hash stays the same when only CSS changes.
     augmentChunkHash(chunk) {
       if (!config.splitting) return
-      return chunk.moduleIds.map((id) => styles.get(id) ?? '').join('')
+      const css = chunk.moduleIds.map((id) => styles.get(id) ?? '').join('')
+      // The number depends on the other chunks, so keep it out of the hash
+      const fileName = chunk.fileName.replaceAll(RE_HASH_PLACEHOLDER, '')
+      return css && applyAddons(css, toCssFileName(fileName))
     },
 
     async generateBundle(outputOptions, bundle) {
@@ -66,7 +96,7 @@ export function CssPostPlugin(
           this.emitFile({
             type: 'asset',
             fileName: cssAssetFileName,
-            source: chunkCSS,
+            source: applyAddons(chunkCSS, cssAssetFileName),
           })
         }
       } else if (styles.size > 0) {
@@ -126,7 +156,7 @@ export function CssPostPlugin(
           this.emitFile({
             type: 'asset',
             fileName: config.fileName,
-            source: allCSS,
+            source: applyAddons(allCSS, config.fileName),
             originalFileName: defaultCssBundleName,
           })
         }

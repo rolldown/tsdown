@@ -357,7 +357,7 @@ export function CssPlugin(
     postPlugins.push(injectPlugin)
   }
 
-  postPlugins.push(CssPostPlugin(cssConfig.css, styles))
+  postPlugins.push(CssPostPlugin(cssConfig.css, styles, config))
 
   return {
     pre: [cssCompilePlugin],
