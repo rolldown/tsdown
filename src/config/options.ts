@@ -498,11 +498,10 @@ function filterConfig(
   let cwd = path.relative(process.cwd(), configCwd)
   if (cwd === '') cwd = '.'
 
-  if (filter instanceof RegExp) {
-    return (name && filter.test(name)) || filter.test(cwd)
-  }
-
-  return toArray(filter).some(
-    (value) => (name && name === value) || cwd === value,
-  )
+  return toArray<RegExp | string>(filter).some((value) => {
+    const pattern = resolveRegex(value)
+    return pattern instanceof RegExp
+      ? (name && pattern.test(name)) || pattern.test(cwd)
+      : (name && name === pattern) || cwd === pattern
+  })
 }
