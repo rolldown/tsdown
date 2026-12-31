@@ -296,6 +296,40 @@ describe('workspace', () => {
     expect(fileMap['packages/bar/dist/main.mjs']).toContain('"original"')
   })
 
+  test.for<[string, InlineConfig['filter'], string[]]>([
+    ['regex string on name', '/^@x/bar/', ['@x/bar', '@x/bar-utils']],
+    ['regex string on cwd', '/packages.foo$/', ['@x/foo']],
+    ['regex string and name', ['/foo$/', '@x/bar'], ['@x/bar', '@x/foo']],
+    ['exact name', '@x/bar', ['@x/bar']],
+    [
+      'exact cwd',
+      path.normalize('tests/temp/workspace/filter-by-exact-cwd/packages/foo'),
+      ['@x/foo'],
+    ],
+    ['RegExp', /foo$/, ['@x/foo']],
+  ])('filter by %s', async ([, filter, expected], context) => {
+    const { testDir } = await writeFixtures(context, {
+      'package.json': JSON.stringify({ name: 'workspace' }),
+      'packages/foo/package.json': JSON.stringify({ name: '@x/foo' }),
+      'packages/foo/index.ts': '',
+      'packages/bar/package.json': JSON.stringify({ name: '@x/bar' }),
+      'packages/bar/index.ts': '',
+      'packages/bar-utils/package.json': JSON.stringify({
+        name: '@x/bar-utils',
+      }),
+      'packages/bar-utils/index.ts': '',
+    })
+    const { configs } = await resolveConfig({
+      cwd: testDir,
+      config: false,
+      workspace: ['packages/*'],
+      entry: 'index.ts',
+      logLevel: 'silent',
+      filter,
+    })
+    expect(configs.map(({ name }) => name).toSorted()).toEqual(expected)
+  })
+
   test('config: false', async (context) => {
     const files = {
       'package.json': JSON.stringify({ name: 'workspace' }),
