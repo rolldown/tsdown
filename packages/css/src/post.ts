@@ -36,10 +36,13 @@ export function CssPostPlugin(
   function applyAddons(css: string, fileName: string): string {
     const start = resolveAddon(banner, fileName)
     const end = resolveAddon(footer, fileName)
-    if (start) {
-      css = css.replace(RE_BOM_CHARSET, (head) => `${head}${start}\n`)
-    }
-    return end ? `${css}${end}\n` : css
+    if (!start && !end) return css
+    const head = RE_BOM_CHARSET.exec(css)![0]
+    let body = css.slice(head.length)
+    if (start) body = `${start}\n${body}`
+    if (end) body += `${end}\n`
+    // Browsers ignore an `@import` after a rule, and the addons can contain both
+    return head + hoistImports(body)
   }
 
   async function finalizeCss(css: string): Promise<string> {
@@ -74,8 +77,11 @@ export function CssPostPlugin(
     augmentChunkHash(chunk) {
       if (!config.splitting) return
       const css = chunk.moduleIds.map((id) => styles.get(id) ?? '').join('')
-      // The number depends on the other chunks, so keep it out of the hash
-      const fileName = chunk.fileName.replaceAll(RE_HASH_PLACEHOLDER, '')
+      // The number depends on the other chunks, so keep it out of the hash. The
+      // placeholder is as long as the hash, so the name keeps its shape.
+      const fileName = chunk.fileName.replaceAll(RE_HASH_PLACEHOLDER, (match) =>
+        '0'.repeat(match.length),
+      )
       return css && applyAddons(css, toCssFileName(fileName))
     },
 

@@ -2575,6 +2575,32 @@ describe('css', () => {
       )
     })
 
+    test.for([
+      ['merged', false],
+      ['split', true],
+    ] as const)(
+      '@import stays before rules with banner and footer in %s css',
+      async ([, splitting], context) => {
+        const { outputDir } = await testBuild({
+          context,
+          files: {
+            'style.css': `@charset "utf-8";\n@import "https://example.com/a.css";\n.a { color: red }`,
+          },
+          options: {
+            entry: ['style.css'],
+            target: false,
+            banner: { css: ':root { --theme-color: red; }' },
+            footer: { css: '@import "https://example.com/b.css";' },
+            css: { splitting, transformer: 'postcss' },
+          },
+          snapshot: false,
+        })
+        expect(await readFile(path.join(outputDir, 'style.css'), 'utf8')).toBe(
+          '@charset "utf-8";\n@import "https://example.com/a.css";\n@import "https://example.com/b.css";\n:root { --theme-color: red; }\n.a { color: red }\n',
+        )
+      },
+    )
+
     test('@charset followed by CRLF', async (context) => {
       const { outputDir } = await testBuild({
         context,
@@ -2648,6 +2674,29 @@ describe('css', () => {
       expect(v1).toBeDefined()
       expect(await build('/* v2 */')).not.toBe(v1)
       expect(await build('/* v1 */')).toBe(v1)
+    })
+
+    test('content hash changes with banner for hashed file names', async (context) => {
+      const build = async (css: string) => {
+        const { outputDir } = await testBuild({
+          context,
+          files,
+          options: {
+            banner: ({ fileName }) =>
+              /^async-[\da-f]{8}\.css$/.test(fileName) ? { css } : undefined,
+            hash: 'content',
+            css: { splitting: true },
+          },
+          snapshot: false,
+        })
+        const outputFiles = await readdir(outputDir)
+        const file = outputFiles.find((file) => /^async-.*\.css$/.test(file))!
+        expect(await readFile(path.join(outputDir, file), 'utf8')).toContain(
+          css,
+        )
+        return file
+      }
+      expect(await build('/* v1 */')).not.toBe(await build('/* v2 */'))
     })
 
     test('content hash ignores unrelated chunks', async (context) => {
