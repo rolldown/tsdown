@@ -2504,6 +2504,232 @@ describe('css', () => {
     })
   })
 
+  describe('banner and footer', () => {
+    const banner = { js: '/* js banner */', css: '/* css banner */' }
+    const footer = { js: '/* js footer */', css: '/* css footer */' }
+    const files = {
+      'index.ts': `import './a.css'\nexport const load = () => import('./async')`,
+      'async.ts': `import './b.css'\nexport const a = 1`,
+      'a.css': `.a { color: red }`,
+      'b.css': `.b { color: red }`,
+    }
+
+    test('merged css', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files,
+        options: { banner, footer, format: ['esm', 'cjs'], dts: true },
+      })
+      expect(fileMap['style.css']).toBe(
+        '/* css banner */\n.a {\n  color: red;\n}\n.b {\n  color: red;\n}\n/* css footer */\n',
+      )
+    })
+
+    test('split css', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files,
+        options: {
+          banner: ({ format, fileName }) => ({
+            css: `/* ${format} ${fileName} */`,
+          }),
+          footer,
+          hash: false,
+          css: { splitting: true },
+        },
+      })
+      expect(fileMap['index.css']).toBe(
+        '/* es index.css */\n.a {\n  color: red;\n}\n/* css footer */\n',
+      )
+      expect(fileMap['async.css']).toBe(
+        '/* es async.css */\n.b {\n  color: red;\n}\n/* css footer */\n',
+      )
+    })
+
+    test('minified css', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files,
+        options: { banner, footer, css: { minify: true } },
+      })
+      expect(fileMap['style.css']).toBe(
+        '/* css banner */\n.a,.b{color:red}\n/* css footer */\n',
+      )
+    })
+
+    test('@charset and @import stay valid', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files: {
+          'style.css': `@charset "utf-8";\n@layer a, b;\n@import "https://example.com/a.css" layer(a);\n.a { color: red }`,
+        },
+        options: {
+          entry: ['style.css'],
+          target: false,
+          banner,
+          css: { transformer: 'postcss' },
+        },
+      })
+      expect(fileMap['style.css']).toBe(
+        '@charset "utf-8";\n/* css banner */\n@layer a, b;\n@import "https://example.com/a.css" layer(a);\n.a { color: red }\n',
+      )
+    })
+
+    test.for([
+      ['merged', false],
+      ['split', true],
+    ] as const)(
+      '@import stays before rules with banner and footer in %s css',
+      async ([, splitting], context) => {
+        const { outputDir } = await testBuild({
+          context,
+          files: {
+            'style.css': `@charset "utf-8";\n@import "https://example.com/a.css";\n.a { color: red }`,
+          },
+          options: {
+            entry: ['style.css'],
+            target: false,
+            banner: { css: ':root { --theme-color: red; }' },
+            footer: { css: '@import "https://example.com/b.css";' },
+            css: { splitting, transformer: 'postcss' },
+          },
+          snapshot: false,
+        })
+        expect(await readFile(path.join(outputDir, 'style.css'), 'utf8')).toBe(
+          '@charset "utf-8";\n@import "https://example.com/a.css";\n@import "https://example.com/b.css";\n:root { --theme-color: red; }\n.a { color: red }\n',
+        )
+      },
+    )
+
+    test('@charset followed by CRLF', async (context) => {
+      const { outputDir } = await testBuild({
+        context,
+        files: { 'style.css': `@charset "utf-8";\r\n.a { color: red }\r\n` },
+        options: {
+          entry: ['style.css'],
+          target: false,
+          banner,
+          css: { transformer: 'postcss' },
+        },
+        snapshot: false,
+      })
+      expect(await readFile(path.join(outputDir, 'style.css'), 'utf8')).toBe(
+        '@charset "utf-8";\r\n/* css banner */\n.a { color: red }\r\n',
+      )
+    })
+
+    test('byte order mark stays first', async (context) => {
+      const { fileMap } = await testBuild({
+        context,
+        files: { 'style.scss': `.a::before { content: 'é' }` },
+        options: {
+          entry: ['style.scss'],
+          target: false,
+          banner,
+          css: {
+            transformer: 'postcss',
+            preprocessorOptions: { scss: { style: 'compressed' } },
+          },
+        },
+      })
+      expect(fileMap['style.css']).toBe(
+        '\u{FEFF}/* css banner */\n.a::before{content:"é"}\n',
+      )
+    })
+
+    test.for([
+      ['string', `'use client'`],
+      ['function', () => `'use client'`],
+    ] as const)(
+      'plain string from %s is not added to css',
+      async ([, banner], context) => {
+        const { fileMap } = await testBuild({
+          context,
+          files: { 'index.ts': `import './a.css'`, 'a.css': files['a.css'] },
+          options: { banner, footer },
+        })
+        expect(fileMap['index.mjs']).toMatch(/^'use client'/)
+        expect(fileMap['style.css']).toBe(
+          '.a {\n  color: red;\n}\n/* css footer */\n',
+        )
+      },
+    )
+
+    test('content hash changes with banner', async (context) => {
+      const build = async (css: string) => {
+        const { outputDir } = await testBuild({
+          context,
+          files,
+          options: {
+            banner: { css },
+            hash: 'content',
+            css: { splitting: true },
+          },
+          snapshot: false,
+        })
+        const files_ = await readdir(outputDir)
+        return files_.find((file) => /^async-.*\.css$/.test(file))
+      }
+      const v1 = await build('/* v1 */')
+      expect(v1).toBeDefined()
+      expect(await build('/* v2 */')).not.toBe(v1)
+      expect(await build('/* v1 */')).toBe(v1)
+    })
+
+    test('content hash changes with banner for hashed file names', async (context) => {
+      const build = async (css: string) => {
+        const { outputDir } = await testBuild({
+          context,
+          files,
+          options: {
+            banner: ({ fileName }) =>
+              /^async-[\da-f]{8}\.css$/.test(fileName) ? { css } : undefined,
+            hash: 'content',
+            css: { splitting: true },
+          },
+          snapshot: false,
+        })
+        const outputFiles = await readdir(outputDir)
+        const file = outputFiles.find((file) => /^async-.*\.css$/.test(file))!
+        expect(await readFile(path.join(outputDir, file), 'utf8')).toContain(
+          css,
+        )
+        return file
+      }
+      expect(await build('/* v1 */')).not.toBe(await build('/* v2 */'))
+    })
+
+    test('content hash ignores unrelated chunks', async (context) => {
+      const build = async (index: string) => {
+        const { outputDir } = await testBuild({
+          context,
+          files: {
+            ...files,
+            'index.ts': index,
+            'aaa.ts': `export const b = 1`,
+          },
+          options: {
+            banner: ({ fileName }) => ({ css: `/* ${fileName} */` }),
+            hash: 'content',
+            css: { splitting: true },
+          },
+          snapshot: false,
+        })
+        const outputFiles = await readdir(outputDir)
+        const file = outputFiles.find((file) => /^async-.*\.css$/.test(file))!
+        const css = await readFile(path.join(outputDir, file), 'utf8')
+        expect(css).toContain(`/* ${file} */`)
+        return file
+      }
+      const before = await build(files['index.ts'])
+      expect(
+        await build(
+          `export const other = () => import('./aaa')\n${files['index.ts']}`,
+        ),
+      ).toBe(before)
+    })
+  })
+
   describe('sourcemap', () => {
     function sourcemapWarnings(warnings: { code?: string }[]) {
       return warnings.filter((warning) => warning.code === 'SOURCEMAP_BROKEN')
